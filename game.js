@@ -925,7 +925,7 @@ function initGameLoop() {
             camera.lookAt(carGroup.position.x, 1.0, carGroup.position.z);
         }
 
-        mctx.clearRect(0, 0, 102, 102);
+            mctx.clearRect(0, 0, 102, 102);
         mctx.save();
         mctx.translate(51, 51);
         mctx.rotate(heading - Math.PI);
@@ -937,7 +937,6 @@ function initGameLoop() {
         mctx.fillStyle = '#1e293b';
         for (let gx = -GRID_RADIUS; gx <= GRID_RADIUS; gx++) {
             if (gx === 3) continue;
-            for (let gz = -GRID_RADIUS; gz <= GRID_
             for (let gz = -GRID_RADIUS; gz <= GRID_RADIUS; gz++) {
                 const bx = (gx * BLOCK_SIZE - carGroup.position.x) * scale;
                 const bz = (gz * BLOCK_SIZE - carGroup.position.z) * scale;
