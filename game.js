@@ -1,4 +1,3 @@
-// --- 0. ГЛОБАЛЬНЫЕ ОБРАБОТЧИКИ КНОПОК ---
 let isPlaying = false;
 let money = 3500;
 let fuel = 100.0;
@@ -29,7 +28,6 @@ window.openSettingsFromTitle = function(tab) {
     if (window.openGameModal) window.openGameModal(tab);
 };
 
-// --- 1. АВТОПАРК ИЗ 10 РЕАЛЬНЫХ МАРОК ТАКСИ ---
 const CARS_DB = [
     { id: 'logan',   name: 'Renault Logan',         tariff: 'Эконом',   price: 0,     maxSpd: 34, accel: 21, color: 0xeab308, owned: true },
     { id: 'rio',     name: 'Kia Rio',               tariff: 'Эконом',   price: 1800,  maxSpd: 36, accel: 23, color: 0xf8fafc, owned: false },
@@ -44,7 +42,6 @@ const CARS_DB = [
 ];
 let activeCarId = 'logan';
 
-// --- 2. ЗВУКОВОЙ ДВИЖОК ---
 let audioCtx = null, engineOsc = null, engineGain = null, soundEnabled = true;
 
 function initAudio() {
@@ -110,7 +107,6 @@ function showToast(text, isGood = false) {
     el._timer = setTimeout(() => { el.style.display = 'none'; }, 2500);
 }
 
-// --- 3. АВТОЗАГРУЗЧИК THREE.JS И ЗАПУСК 3D-МИРА ---
 function loadThreeScript(url) {
     return new Promise((resolve, reject) => {
         const s = document.createElement('script');
@@ -124,9 +120,10 @@ function loadThreeScript(url) {
 (async function startEngine() {
     if (typeof THREE === 'undefined') {
         const mirrors = [
-            "https:" + "jsdelivr.net",
-            "https:" + "unpkg.com",
-            "https:" + "cloudflare.com"
+            './three.min.js',
+            ['https:/', 'cloudflare.com', 'ajax', 'libs', 'three.js', 'r128', 'three.min.js'].join('/'),
+            ['https:/', 'cdn.jsdelivr.net', 'npm', 'three@0.128.0', 'build', 'three.min.js'].join('/'),
+            ['https:/', 'unpkg.com', 'three@0.128.0', 'build', 'three.min.js'].join('/')
         ];
         for (let i = 0; i < mirrors.length; i++) {
             try {
@@ -420,6 +417,7 @@ function initWorld() {
                 tier1.position.set(cx, h1 / 2, cz); tier1.castShadow = true;
                 const tier2 = new THREE.Mesh(new THREE.BoxGeometry(19, 18, 19), matModernConcrete);
                 tier2.position.set(cx, h1 + 9, cz);
+                const spire = new THREE.Mesh(new
                 const spire = new THREE.Mesh(new THREE.ConeGeometry(1.2, 12, 8), railMat);
                 spire.position.set(cx, h1 + 24, cz);
                 scene.add(tier1, tier2, spire);
@@ -435,8 +433,7 @@ function initWorld() {
             }
         }
     }
-// --- КОНЕЦ ЧАСТИ 1 ---
-    // --- 4. АВТОМОБИЛЬ И ПОЛНЫЙ 3D-САЛОН СОВРЕМЕННОГО АВТО ---
+
     const carGroup = new THREE.Group();
     carGroup.position.set(BLOCK_SIZE / 2 + 3.2, 0, BLOCK_SIZE / 2);
     scene.add(carGroup);
@@ -513,7 +510,6 @@ function initWorld() {
     taxiSign.position.set(0, 1.64, -0.25);
     carGroup.add(taxiSign);
 
-    // --- ПОЛНЫЙ ДЕТАЛИЗИРОВАННЫЙ 3D-САЛОН (ВИД ОТ 1-ГО ЛИЦА) ---
     const cockpitGroup = new THREE.Group();
     cockpitGroup.visible = false;
 
@@ -586,7 +582,6 @@ function initWorld() {
     });
     window.paintCar = function(hex) { bodyMat.color.setHex(hex); };
 
-    // --- 5. ПАССАЖИР И УМНЫЙ ТРАФИК С НАСТРОЙКОЙ ПЛОТНОСТИ ---
     const passengerGroup = new THREE.Group();
     const pTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.85, 10), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
     pTorso.position.y = 0.95;
@@ -656,7 +651,6 @@ function initWorld() {
     };
     window.setTrafficDensity(trafficCount);
 
-    // --- 6. ЗАКАЗЫ И НАВИГАТОР ---
     const markerGeo = new THREE.RingGeometry(2.3, 3.6, 32).rotateX(-Math.PI / 2);
     const markerMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide });
     const targetMarker = new THREE.Mesh(markerGeo, markerMat);
@@ -751,7 +745,6 @@ function initWorld() {
     };
     generateOrders();
 
-    // --- 7. МОДАЛЬНЫЕ ОКНА, ГАРАЖ И НАСТРОЙКИ ---
     window.openGameModal = function(tab) { document.getElementById('main-modal').classList.add('open'); switchModalTab(tab || 'modes'); };
     window.closeGameModal = function() { document.getElementById('main-modal').classList.remove('open'); };
     window.switchModalTab = function(tab) {
@@ -891,7 +884,6 @@ function initWorld() {
         roofPanel.visible = (camMode !== 1);
     };
 
-    // --- 8. ГЛАВНЫЙ ИГРОВОЙ ЦИКЛ ---
     let speed = 0, heading = 0, steerAngle = 0;
     const mapCanvas = document.getElementById('minimap');
     const mctx = mapCanvas.getContext('2d');
@@ -1236,5 +1228,4 @@ function initWorld() {
     requestAnimationFrame(animate);
 }
 
-    
-    
+                                             
