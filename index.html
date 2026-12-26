@@ -4,38 +4,29 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="mobile-web-app-capable" content="yes">
-    <title>Kiklaud Taxi Evo</title>
+    <title>Kiklaud Taxi Evo · Realistic World</title>
+    <link rel="manifest" href="manifest.json">
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
         html, body {
             width: 100%; height: 100%; overflow: hidden;
             background: #04070f; color: #f8fafc;
-            font-family: "Segoe UI", Roboto, -apple-system, BlinkMacSystemFont, sans-serif;
+            font-family: "Segoe UI", Roboto, -apple-system, sans-serif;
             touch-action: none;
         }
         #game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
 
-        /* Стартовый экран поверх живой 3D-сцены (как в мобильных играх) */
         #title-overlay {
             position: fixed; inset: 0; z-index: 40;
-            background: linear-gradient(90deg, rgba(4, 7, 15, 0.85) 0%, rgba(4, 7, 15, 0.25) 55%, rgba(4, 7, 15, 0.6) 100%);
+            background: linear-gradient(95deg, rgba(4, 7, 15, 0.86) 0%, rgba(4, 7, 15, 0.2) 55%, rgba(4, 7, 15, 0.55) 100%);
             display: flex; flex-direction: column; justify-content: space-between;
             padding: max(20px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
         }
         #title-overlay.hidden { display: none; }
 
-        .game-brand { max-width: 380px; }
-        .game-tag {
-            display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: 2px;
-            color: #facc15; text-transform: uppercase; margin-bottom: 6px;
-        }
-        .game-logo {
-            font-size: 38px; font-weight: 900; line-height: 1.05; letter-spacing: -1px;
-            text-transform: uppercase; color: #ffffff;
-            text-shadow: 0 4px 24px rgba(0, 0, 0, 0.8);
-        }
+        .game-tag { font-size: 11px; font-weight: 800; letter-spacing: 2px; color: #facc15; text-transform: uppercase; margin-bottom: 6px; }
+        .game-logo { font-size: 38px; font-weight: 900; line-height: 1.05; text-transform: uppercase; text-shadow: 0 4px 24px rgba(0,0,0,0.8); }
         .game-logo span { color: #38bdf8; }
 
         .menu-stack { display: flex; flex-direction: column; gap: 10px; max-width: 280px; }
@@ -43,21 +34,17 @@
             background: linear-gradient(135deg, #facc15 0%, #f97316 100%);
             color: #090d16; border: none; border-radius: 14px;
             padding: 15px 22px; font-size: 17px; font-weight: 900;
-            text-transform: uppercase; letter-spacing: 0.8px; cursor: pointer;
+            text-transform: uppercase; cursor: pointer;
             box-shadow: 0 10px 28px rgba(249, 115, 22, 0.45);
-            text-align: left; display: flex; justify-content: space-between; align-items: center;
-        }
-        .sub-menu-btn {
-            background: rgba(15, 23, 42, 0.72);
-            backdrop-filter: blur(12px);
-            border: 1px solid rgba(255, 255, 255, 0.16);
-            color: #f1f5f9; border-radius: 12px;
-            padding: 12px 18px; font-size: 14px; font-weight: 700;
-            cursor: pointer; text-align: left;
             display: flex; justify-content: space-between; align-items: center;
         }
+        .sub-menu-btn {
+            background: rgba(15, 23, 42, 0.72); backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.16); color: #f1f5f9;
+            border-radius: 12px; padding: 12px 18px; font-size: 14px; font-weight: 700;
+            cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+        }
 
-        /* Игровой HUD (только компактные иконки и приборы) */
         .hud-layer { display: none; }
         .hud-layer.active { display: block; }
 
@@ -69,18 +56,16 @@
         .hud-cluster { display: flex; gap: 8px; align-items: center; pointer-events: auto; }
 
         #minimap {
-            width: 96px; height: 96px; border-radius: 50%;
-            border: 2px solid rgba(255, 255, 255, 0.35);
-            background: rgba(6, 11, 22, 0.88);
-            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+            width: 104px; height: 104px; border-radius: 50%;
+            border: 2px solid rgba(56, 189, 248, 0.7);
+            background: rgba(6, 11, 22, 0.9);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65);
         }
 
         .pill-gauge {
-            background: rgba(8, 13, 26, 0.72);
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.14);
-            border-radius: 14px; padding: 7px 13px;
-            display: flex; gap: 14px; align-items: center;
+            background: rgba(8, 13, 26, 0.76); backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 14px;
+            padding: 7px 13px; display: flex; gap: 14px; align-items: center;
         }
         .g-item { display: flex; flex-direction: column; }
         .g-lbl { font-size: 9px; color: #94a3b8; font-weight: 700; text-transform: uppercase; }
@@ -88,72 +73,49 @@
 
         .icon-btn {
             width: 42px; height: 42px; border-radius: 13px;
-            background: rgba(8, 13, 26, 0.76);
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.18);
-            color: #fff; font-size: 18px;
-            display: flex; align-items: center; justify-content: center;
-            cursor: pointer; position: relative;
+            background: rgba(8, 13, 26, 0.78); backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.18); color: #fff; font-size: 18px;
+            display: flex; align-items: center; justify-content: center; cursor: pointer; position: relative;
         }
-        .icon-btn.phone-alert {
-            background: linear-gradient(135deg, #0284c7, #2563eb);
-            border-color: #7dd3fc;
-        }
+        .icon-btn.phone-alert { background: linear-gradient(135deg, #0284c7, #2563eb); border-color: #7dd3fc; }
         .badge-dot {
-            position: absolute; top: -4px; right: -4px;
-            background: #ef4444; color: #fff; font-size: 10px; font-weight: 900;
-            min-width: 18px; height: 18px; border-radius: 9px;
+            position: absolute; top: -4px; right: -4px; background: #ef4444; color: #fff;
+            font-size: 10px; font-weight: 900; min-width: 18px; height: 18px; border-radius: 9px;
             display: flex; align-items: center; justify-content: center; padding: 0 4px;
         }
 
         .nav-bar-top {
             position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%;
             transform: translateX(-50%); z-index: 9;
-            background: rgba(8, 13, 26, 0.8);
-            border: 1px solid rgba(250, 204, 21, 0.4);
-            border-radius: 12px; padding: 6px 14px;
-            font-size: 12px; font-weight: 700; color: #fde047;
+            background: rgba(8, 13, 26, 0.84); border: 1px solid rgba(250, 204, 21, 0.45);
+            border-radius: 12px; padding: 6px 14px; font-size: 12px; font-weight: 700; color: #fde047;
             pointer-events: none; white-space: nowrap;
         }
 
-        /* Игровой смартфон заказов */
         #driver-phone {
             display: none; position: fixed; right: 14px; top: 64px;
             width: 290px; max-width: calc(100vw - 28px); max-height: 64vh;
-            z-index: 30; background: #070b14;
-            border: 2px solid #334155; border-radius: 24px;
-            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85);
-            overflow: hidden; flex-direction: column;
+            z-index: 30; background: #070b14; border: 2px solid #334155; border-radius: 24px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85); overflow: hidden; flex-direction: column;
         }
         #driver-phone.open { display: flex; }
         .phone-head {
-            background: #0f172a; padding: 10px 14px;
-            display: flex; justify-content: space-between; align-items: center;
-            font-size: 12px; font-weight: 800; border-bottom: 1px solid rgba(255,255,255,0.1);
+            background: #0f172a; padding: 10px 14px; display: flex; justify-content: space-between;
+            align-items: center; font-size: 12px; font-weight: 800; border-bottom: 1px solid rgba(255,255,255,0.1);
         }
         .phone-list { padding: 10px; overflow-y: auto; flex: 1; }
-        .job-item {
-            background: rgba(30, 41, 59, 0.65); border: 1px solid rgba(255,255,255,0.1);
-            border-radius: 14px; padding: 10px; margin-bottom: 8px;
-        }
-        .job-btn {
-            width: 100%; margin-top: 8px; padding: 8px; border: none; border-radius: 9px;
-            background: #22c55e; color: #052e16; font-weight: 800; font-size: 12px; cursor: pointer;
-        }
+        .job-item { background: rgba(30, 41, 59, 0.65); border: 1px solid rgba(255,255,255,0.1); border-radius: 14px; padding: 10px; margin-bottom: 8px; }
+        .job-btn { width: 100%; margin-top: 8px; padding: 8px; border: none; border-radius: 9px; background: #22c55e; color: #052e16; font-weight: 800; font-size: 12px; cursor: pointer; }
 
-        /* Нижние педали и руль */
         .controls-bottom {
             position: fixed; bottom: max(12px, env(safe-area-inset-bottom)); left: 16px; right: 16px;
-            z-index: 10; display: flex; justify-content: space-between; align-items: flex-end;
-            pointer-events: none;
+            z-index: 10; display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none;
         }
         .ctrl-cluster { display: flex; gap: 12px; pointer-events: auto; align-items: flex-end; }
         .pedal-btn {
             width: 68px; height: 68px; border-radius: 18px;
-            background: rgba(10, 16, 32, 0.62);
-            backdrop-filter: blur(8px);
-            border: 2px solid rgba(255, 255, 255, 0.22);
-            color: #fff; font-size: 20px; font-weight: 900;
+            background: rgba(10, 16, 32, 0.64); backdrop-filter: blur(8px);
+            border: 2px solid rgba(255, 255, 255, 0.22); color: #fff; font-size: 20px; font-weight: 900;
             display: flex; align-items: center; justify-content: center; cursor: pointer;
         }
         .pedal-btn:active, .pedal-btn.pressed { background: rgba(56, 189, 248, 0.45); border-color: #38bdf8; transform: scale(0.95); }
@@ -166,21 +128,15 @@
             background: radial-gradient(circle, rgba(10,16,32,0.5) 28%, rgba(56,189,248,0.18) 100%);
             position: relative; pointer-events: auto;
         }
-        #wheel-ctrl::after {
-            content: ""; position: absolute; top: 50%; left: 6px; right: 6px; height: 8px;
-            background: rgba(255,255,255,0.45); transform: translateY(-50%);
-        }
+        #wheel-ctrl::after { content: ""; position: absolute; top: 50%; left: 6px; right: 6px; height: 8px; background: rgba(255,255,255,0.45); transform: translateY(-50%); }
 
         .dash-cluster {
-            pointer-events: none;
-            background: rgba(8, 13, 26, 0.78);
-            border: 1px solid rgba(255, 255, 255, 0.14);
-            border-radius: 18px; padding: 7px 18px; text-align: center;
+            pointer-events: none; background: rgba(8, 13, 26, 0.78);
+            border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 18px; padding: 7px 18px; text-align: center;
         }
         .dash-spd { font-size: 28px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
         .dash-sub { font-size: 10px; color: #94a3b8; font-weight: 700; }
 
-        /* Игровое модальное окно (Пауза / Гараж / Настройки) */
         .modal-bg {
             display: none; position: fixed; inset: 0; z-index: 60;
             background: rgba(4, 7, 15, 0.82); backdrop-filter: blur(12px);
@@ -189,8 +145,7 @@
         .modal-bg.open { display: flex; }
         .modal-box {
             background: #0b1222; border: 1px solid rgba(255,255,255,0.18);
-            border-radius: 22px; padding: 20px; max-width: 460px; width: 100%;
-            max-height: 85vh; overflow-y: auto;
+            border-radius: 22px; padding: 20px; max-width: 460px; width: 100%; max-height: 85vh; overflow-y: auto;
         }
         .tab-row { display: flex; gap: 6px; margin-bottom: 14px; }
         .t-btn {
@@ -212,7 +167,7 @@
 <body>
 <canvas id="game-canvas"></canvas>
 
-<!-- Стартовый игровой экран поверх 3D-сцены -->
+<!-- Стартовый игровой экран поверх живой 3D-сцены -->
 <div id="title-overlay">
     <div class="game-brand">
         <div class="game-tag">Open World Driving Sim</div>
@@ -243,7 +198,7 @@
 <div class="hud-layer" id="hud-layer">
     <div class="hud-top">
         <div class="hud-cluster">
-            <canvas id="minimap" width="96" height="96"></canvas>
+            <canvas id="minimap" width="104" height="104"></canvas>
             <div class="pill-gauge">
                 <div class="g-item">
                     <span class="g-lbl">Счёт</span>
@@ -312,15 +267,15 @@
 
         <div id="msec-modes" class="m-sec">
             <div class="opt-card selected" id="mode-career" onclick="setGameMode('career')">
-                <div><strong>🚖 Карьера таксиста</strong><div style="font-size:11px; color:#94a3b8;">Заказы через телефон, классы авто и заработок</div></div>
+                <div><strong>🚖 Карьера таксиста</strong><div style="font-size:11px; color:#94a3b8;">Заказы через телефон, GPS-навигатор и заработок</div></div>
                 <span>✓</span>
             </div>
             <div class="opt-card" id="mode-freeroam" onclick="setGameMode('freeroam')">
-                <div><strong>🛣 Свободная езда</strong><div style="font-size:11px; color:#94a3b8;">Свободный город без ограничений</div></div>
+                <div><strong>🛣 Свободный город</strong><div style="font-size:11px; color:#94a3b8;">Мосты, набережная и кольцевая без ограничений</div></div>
                 <span>→</span>
             </div>
             <div class="opt-card" id="mode-timeattack" onclick="setGameMode('timeattack')">
-                <div><strong>⏱ Чекпоинты на время</strong><div style="font-size:11px; color:#94a3b8;">Скоростные кольца по проспектам</div></div>
+                <div><strong>⏱ Чекпоинты на время</strong><div style="font-size:11px; color:#94a3b8;">Скоростные кольца по городу</div></div>
                 <span>→</span>
             </div>
             <button class="sub-menu-btn" style="width:100%; justify-content:center; margin-top:8px;" onclick="returnToTitle()">В главное меню</button>
@@ -344,7 +299,7 @@
                 <div><strong>🔥 Ultra (Galaxy Z Fold 5)</strong><div style="font-size:11px; color:#94a3b8;">Тени, 100% разрешение, дальний горизонт</div></div>
             </div>
             <div class="opt-card selected" data-preset="high" onclick="applyGraphicsPreset('high')">
-                <div><strong>💎 High (iPhone 11)</strong><div style="font-size:11px; color:#94a3b8;">Мягкое освещение, 60 FPS</div></div>
+                <div><strong>💎 High (iPhone 11)</strong><div style="font-size:11px; color:#94a3b8;">Сбалансированный свет, 60 FPS</div></div>
             </div>
             <div class="opt-card" data-preset="medium" onclick="applyGraphicsPreset('medium')">
                 <div><strong>⚡ Medium (Samsung A15)</strong><div style="font-size:11px; color:#94a3b8;">Без теней, 80% рендер</div></div>
@@ -368,6 +323,10 @@
 </div>
 
 <script>
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+
     function loadScript(src) {
         return new Promise((res, rej) => {
             const s = document.createElement('script');
@@ -392,191 +351,270 @@
 
         const scene = new THREE.Scene();
         scene.background = new THREE.Color(0x131d31);
-        scene.fog = new THREE.FogExp2(0x131d31, 0.0038);
+        scene.fog = new THREE.FogExp2(0x131d31, 0.0034);
 
-        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.3, 520);
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.3, 550);
 
         const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x1e293b, 1.05);
         scene.add(hemiLight);
 
-        const dirLight = new THREE.DirectionalLight(0xffedd5, 1.4);
-        dirLight.position.set(90, 160, 70);
+        const dirLight = new THREE.DirectionalLight(0xffedd5, 1.45);
+        dirLight.position.set(100, 170, 80);
         dirLight.castShadow = true;
         dirLight.shadow.mapSize.width = 1024;
         dirLight.shadow.mapSize.height = 1024;
-        const d = 120;
+        const d = 130;
         dirLight.shadow.camera.left = -d; dirLight.shadow.camera.right = d;
         dirLight.shadow.camera.top = d; dirLight.shadow.camera.bottom = -d;
         scene.add(dirLight);
 
-        // --- ПРОЦЕДУРНАЯ ТЕКСТУРА РЕАЛИСТИЧНОГО АСФАЛЬТА И ДОРОЖНОЙ РАЗМЕТКИ ---
-        function createRoadTileTexture() {
+        // --- 1. ТЕКСТУРА ДОРОЖНОЙ СЕТКИ ---
+        const BLOCK_SIZE = 52;
+        const GRID_RADIUS = 5; // от -5 до +5 (11x11 кварталов)
+        const CITY_SPAN = BLOCK_SIZE * (GRID_RADIUS * 2 + 1);
+        const HALF_CITY = CITY_SPAN / 2;
+
+        function createAsphaltTexture() {
             const c = document.createElement('canvas');
             c.width = 512; c.height = 512;
             const ctx = c.getContext('2d');
 
             // Зернистый асфальт
-            ctx.fillStyle = '#232832';
+            ctx.fillStyle = '#222731';
             ctx.fillRect(0, 0, 512, 512);
-            for (let i = 0; i < 4500; i++) {
-                const v = 30 + Math.floor(Math.random() * 18);
+            for (let i = 0; i < 4200; i++) {
+                const v = 28 + Math.floor(Math.random() * 18);
                 ctx.fillStyle = `rgb(${v},${v + 3},${v + 8})`;
                 ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
             }
 
-            // Тротуары по углам квартала (дорога шириной 140px по краям тайла)
-            const roadPx = 140;
-            const sidewalkPad = 14;
-            ctx.fillStyle = '#475569';
-            ctx.fillRect(roadPx / 2, roadPx / 2, 512 - roadPx, 512 - roadPx);
-
-            // Газон внутри тротуара
-            ctx.fillStyle = '#1e3a2f';
-            ctx.fillRect(roadPx / 2 + sidewalkPad, roadPx / 2 + sidewalkPad, 512 - roadPx - sidewalkPad * 2, 512 - roadPx - sidewalkPad * 2);
-
-            // Белая разметка по центру дорог (вдоль краёв тайла)
-            ctx.strokeStyle = 'rgba(248, 250, 252, 0.78)';
-            ctx.lineWidth = 4;
-            ctx.setLineDash([22, 18]);
+            // Остров квартала в центре тайла (оставляем широкую дорогу по всем 4 краям тайла)
+            const margin = 74;
+            ctx.fillStyle = '#475569'; // Бордюр/тротуар
             ctx.beginPath();
-            ctx.moveTo(roadPx / 2, 0); ctx.lineTo(512 - roadPx / 2, 0);
-            ctx.moveTo(0, roadPx / 2); ctx.lineTo(0, 512 - roadPx / 2);
+            ctx.roundRect(margin, margin, 512 - margin * 2, 512 - margin * 2, 28);
+            ctx.fill();
+
+            ctx.fillStyle = '#1d352c'; // Газон со скруглёнными углами
+            ctx.beginPath();
+            ctx.roundRect(margin + 14, margin + 14, 512 - (margin + 14) * 2, 512 - (margin + 14) * 2, 20);
+            ctx.fill();
+
+            // Двойная жёлтая осевая и белые разделительные
+            ctx.strokeStyle = 'rgba(250, 204, 21, 0.75)';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(margin, 4); ctx.lineTo(512 - margin, 4);
+            ctx.moveTo(4, margin); ctx.lineTo(4, 512 - margin);
             ctx.stroke();
 
-            // Пешеходные переходы («зебра») на перекрёстке
-            ctx.setLineDash([]);
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-            for (let s = 12; s < roadPx - 12; s += 16) {
-                ctx.fillRect(s, roadPx + 4, 9, 22);
-                ctx.fillRect(roadPx + 4, s, 22, 9);
+            // Зебра на перекрёстках
+            ctx.fillStyle = 'rgba(248, 250, 252, 0.85)';
+            for (let s = 14; s < margin * 2 - 14; s += 16) {
+                ctx.fillRect(s, margin + 6, 8, 20);
+                ctx.fillRect(margin + 6, s, 20, 8);
             }
 
             const tex = new THREE.CanvasTexture(c);
             tex.wrapS = THREE.RepeatWrapping;
             tex.wrapT = THREE.RepeatWrapping;
-            tex.repeat.set(11, 11);
+            tex.repeat.set(GRID_RADIUS * 2 + 1, GRID_RADIUS * 2 + 1);
             tex.anisotropy = 4;
             return tex;
         }
 
-        const CITY_BLOCKS = 11;
-        const BLOCK_SIZE = 48;
-        const ROAD_WIDTH = 14;
-        const HALF_CITY = (CITY_BLOCKS * BLOCK_SIZE) / 2;
-
         const ground = new THREE.Mesh(
-            new THREE.PlaneGeometry(CITY_BLOCKS * BLOCK_SIZE, CITY_BLOCKS * BLOCK_SIZE),
-            new THREE.MeshStandardMaterial({ map: createRoadTileTexture(), roughness: 0.88 })
+            new THREE.PlaneGeometry(CITY_SPAN, CITY_SPAN),
+            new THREE.MeshStandardMaterial({ map: createAsphaltTexture(), roughness: 0.88 })
         );
         ground.rotation.x = -Math.PI / 2;
         ground.receiveShadow = true;
         scene.add(ground);
 
-        // Внешняя пригородная земля
-        const outerGround = new THREE.Mesh(
-            new THREE.PlaneGeometry(1400, 1400),
-            new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 1 })
-        );
-        outerGround.rotation.x = -Math.PI / 2;
-        outerGround.position.y = -0.05;
-        scene.add(outerGround);
+        // --- 2. РЕКА, НАБЕРЕЖНАЯ И АРОЧНЫЕ МОСТЫ (ПО ЛИНИИ X = 2 * BLOCK_SIZE) ---
+        const RIVER_X = 2 * BLOCK_SIZE;
+        const RIVER_WIDTH = 28;
+        const riverMat = new THREE.MeshStandardMaterial({
+            color: 0x0369a1, emissive: 0x0c4a6e, emissiveIntensity: 0.4,
+            metalness: 0.85, roughness: 0.15
+        });
+        const riverMesh = new THREE.Mesh(new THREE.PlaneGeometry(RIVER_WIDTH, CITY_SPAN + 200), riverMat);
+        riverMesh.rotation.x = -Math.PI / 2;
+        riverMesh.position.set(RIVER_X, 0.04, 0);
+        scene.add(riverMesh);
 
-        // --- РЕАЛИСТИЧНАЯ ЗАСТРОЙКА, ДЕРЕВЬЯ, ФОНАРИ И СВЕТОФОРЫ ---
+        // Гранитные набережные по берегам реки
+        const quayMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.7 });
+        [-1, 1].forEach(side => {
+            const quay = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.8, CITY_SPAN), quayMat);
+            quay.position.set(RIVER_X + side * (RIVER_WIDTH / 2 + 1), 0.35, 0);
+            scene.add(quay);
+        });
+
+        // Мосты на пересечениях дорог с рекой (Z = k * BLOCK_SIZE + BLOCK_SIZE/2)
+        const bridgeRoadMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 });
+        const bridgeArchMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.5 });
+        for (let gz = -GRID_RADIUS; gz < GRID_RADIUS; gz++) {
+            const bz = gz * BLOCK_SIZE + BLOCK_SIZE / 2;
+            const deck = new THREE.Mesh(new THREE.BoxGeometry(RIVER_WIDTH + 6, 0.45, 14), bridgeRoadMat);
+            deck.position.set(RIVER_X, 0.22, bz);
+            scene.add(deck);
+
+            // Декоративные арки моста
+            [-6.6, 6.6].forEach(zOff => {
+                const arch = new THREE.Mesh(new THREE.TorusGeometry(RIVER_WIDTH / 2, 0.35, 8, 24, Math.PI), bridgeArchMat);
+                arch.position.set(RIVER_X, 0.3, bz + zOff);
+                scene.add(arch);
+            });
+        }
+
+        // --- 3. ЦЕНТРАЛЬНАЯ КОЛЬЦЕВАЯ ПЛОЩАДЬ (X = -BLOCK_SIZE/2, Z = -BLOCK_SIZE/2) ---
+        const ROUND_X = -BLOCK_SIZE / 2;
+        const ROUND_Z = -BLOCK_SIZE / 2;
+        const roundaboutIsland = new THREE.Mesh(
+            new THREE.CylinderGeometry(11, 11.5, 0.5, 32),
+            new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.8 })
+        );
+        roundaboutIsland.position.set(ROUND_X, 0.25, ROUND_Z);
+        scene.add(roundaboutIsland);
+
+        const monumentBase = new THREE.Mesh(
+            new THREE.CylinderGeometry(2.5, 3.8, 3.5, 16),
+            new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.4 })
+        );
+        monumentBase.position.set(ROUND_X, 2.0, ROUND_Z);
+        const monumentSpire = new THREE.Mesh(
+            new THREE.ConeGeometry(1.4, 14, 16),
+            new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.4, metalness: 0.7 })
+        );
+        monumentSpire.position.set(ROUND_X, 10.5, ROUND_Z);
+        scene.add(monumentBase, monumentSpire);
+
+        // --- 4. РАЗНООБРАЗНАЯ НЕ-КВАДРАТНАЯ АРХИТЕКТУРА, ДЕРЕВЬЯ И СВЕТОФОРЫ ---
         const colliders = [];
         const roadNodes = [];
         const trafficLights = [];
         const districtNames = ["Тверской проспект", "Арбатская площадь", "Москва-Сити", "Кремлёвская набережная", "Парк Горького", "Ленинградский вокзал", "Садовое кольцо"];
 
-        const facadeStyles = [
-            new THREE.MeshStandardMaterial({ color: 0x2a3954, roughness: 0.55 }),
-            new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.25 }), // Стеклянный БЦ
-            new THREE.MeshStandardMaterial({ color: 0x3b4252, roughness: 0.7 }),
-            new THREE.MeshStandardMaterial({ color: 0x473832, roughness: 0.75 })  // Кирпичный дом
-        ];
+        const matConcrete = new THREE.MeshStandardMaterial({ color: 0x2c3a52, roughness: 0.6 });
+        const matGlass = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, metalness: 0.75, roughness: 0.15 });
+        const matTerracotta = new THREE.MeshStandardMaterial({ color: 0x4b3832, roughness: 0.75 });
         const litWinMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.55 });
-        const blueGlassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.35 });
-
+        const cyanNeonMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.65 });
         const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3525 });
-        const crownMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.85 });
-        const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6 });
+        const crownMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.85 });
 
-        for (let gx = -5; gx <= 5; gx++) {
-            for (let gz = -5; gz <= 5; gz++) {
+        colliders.push({ minX: ROUND_X - 11.5, maxX: ROUND_X + 11.5, minZ: ROUND_Z - 11.5, maxZ: ROUND_Z + 11.5 });
+
+        for (let gx = -GRID_RADIUS; gx <= GRID_RADIUS; gx++) {
+            for (let gz = -GRID_RADIUS; gz <= GRID_RADIUS; gz++) {
                 const cx = gx * BLOCK_SIZE;
                 const cz = gz * BLOCK_SIZE;
                 const areaName = districtNames[Math.abs(gx * 3 + gz * 5) % districtNames.length];
-                roadNodes.push({ x: cx + BLOCK_SIZE / 2, z: cz + BLOCK_SIZE / 2, area: areaName });
 
-                // Светофор на перекрёстке (каждый второй квартал для оптимизации)
-                if ((gx + gz) % 2 === 0 && gx < 5 && gz < 5) {
-                    const tlX = cx + BLOCK_SIZE / 2 - 7.5;
-                    const tlZ = cz + BLOCK_SIZE / 2 - 7.5;
-                    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 4.6, 8), poleMat);
-                    pole.position.set(tlX, 2.3, tlZ);
-                    scene.add(pole);
+                // Узлы дорог на перекрёстках (строго по сетке дорог!)
+                if (gx < GRID_RADIUS && gz < GRID_RADIUS) {
+                    const rx = cx + BLOCK_SIZE / 2;
+                    const rz = cz + BLOCK_SIZE / 2;
+                    // Исключаем центр круговой развязки
+                    if (Math.hypot(rx - ROUND_X, rz - ROUND_Z) > 15) {
+                        roadNodes.push({ x: rx, z: rz, area: areaName });
+                    }
 
-                    const bulbMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
-                    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), bulbMat);
-                    bulb.position.set(tlX, 4.3, tlZ);
-                    scene.add(bulb);
-                    trafficLights.push({ mat: bulbMat, offset: (gx + gz) * 3 });
+                    // Светофоры
+                    if ((gx + gz) % 2 === 0 && Math.abs(rx - RIVER_X) > 12) {
+                        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 4.5, 8), matConcrete);
+                        pole.position.set(rx - 7.5, 2.25, rz - 7.5);
+                        const bulbMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+                        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), bulbMat);
+                        bulb.position.set(rx - 7.5, 4.3, rz - 7.5);
+                        scene.add(pole, bulb);
+                        trafficLights.push({ mat: bulbMat });
+                    }
                 }
 
-                // Парковый сквер вместо здания в 2 кварталах
-                if ((gx === 1 && gz === 1) || (gx === -2 && gz === -1)) {
-                    for (let t = -1; t <= 1; t++) {
-                        for (let k = -1; k <= 1; k++) {
-                            const tx = cx + t * 8, tz = cz + k * 8;
-                            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 2.4, 6), trunkMat);
-                            trunk.position.set(tx, 1.2, tz);
-                            const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(2.1, 1), crownMat);
-                            crown.position.set(tx, 3.3, tz);
-                            scene.add(trunk, crown);
+                // Пропускаем квартал, по которому проходит река
+                if (gx === 2) continue;
+
+                const hash = Math.abs(gx * 11 + gz * 17);
+                const archType = hash % 4; // 0: Цилиндрический небоскрёб, 1: Ступенчатая башня со шпилем, 2: Угловой ЖК, 3: Сквер с деревьями
+
+                if (archType === 3) {
+                    // Зелёный парк с группой деревьев
+                    for (let tx = -1; tx <= 1; tx += 2) {
+                        for (let tz = -1; tz <= 1; tz += 2) {
+                            const px = cx + tx * 7, pz = cz + tz * 7;
+                            const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 2.5, 6), trunkMat);
+                            tr.position.set(px, 1.25, pz);
+                            const cr = new THREE.Mesh(new THREE.DodecahedronGeometry(2.4, 1), crownMat);
+                            cr.position.set(px, 3.6, pz);
+                            scene.add(tr, cr);
                         }
                     }
                     continue;
                 }
 
-                // Здание в квартале
-                const bW = BLOCK_SIZE - ROAD_WIDTH - 4;
-                const bH = 14 + Math.abs((gx * 7 + gz * 13) % 48);
-                const styleIdx = Math.abs(gx + gz) % facadeStyles.length;
-                const bMesh = new THREE.Mesh(new THREE.BoxGeometry(bW, bH, bW), facadeStyles[styleIdx]);
-                bMesh.position.set(cx, bH / 2, cz);
-                bMesh.castShadow = true;
-                bMesh.receiveShadow = true;
-                scene.add(bMesh);
+                if (archType === 0) {
+                    // Цилиндрическая стеклянная башня (не квадратная!)
+                    const rad = 13.5;
+                    const h = 32 + (hash % 36);
+                    const tower = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad + 1, h, 20), matGlass);
+                    tower.position.set(cx, h / 2, cz);
+                    tower.castShadow = true; tower.receiveShadow = true;
+                    scene.add(tower);
 
-                // Архитектурные ярусы и светящиеся окна
-                const winStyle = styleIdx === 1 ? blueGlassMat : litWinMat;
-                for (let wy = 5; wy < bH - 3; wy += 6) {
-                    const band = new THREE.Mesh(new THREE.BoxGeometry(bW + 0.25, 1.2, bW + 0.25), winStyle);
-                    band.position.set(cx, wy, cz);
-                    scene.add(band);
+                    // Светящиеся неоновые кольца
+                    for (let y = 8; y < h - 4; y += 9) {
+                        const ring = new THREE.Mesh(new THREE.TorusGeometry(rad + 0.35, 0.25, 6, 24), cyanNeonMat);
+                        ring.rotation.x = Math.PI / 2;
+                        ring.position.set(cx, y, cz);
+                        scene.add(ring);
+                    }
+                    colliders.push({ minX: cx - rad - 1, maxX: cx + rad + 1, minZ: cz - rad - 1, maxZ: cz + rad + 1 });
+                } else if (archType === 1) {
+                    // Ступенчатый небоскрёб со шпилем (в духе сталинских высоток / Сити)
+                    const h1 = 22 + (hash % 14);
+                    const tier1 = new THREE.Mesh(new THREE.BoxGeometry(28, h1, 28), matConcrete);
+                    tier1.position.set(cx, h1 / 2, cz);
+                    tier1.castShadow = true;
+                    const tier2 = new THREE.Mesh(new THREE.BoxGeometry(18, 16, 18), matConcrete);
+                    tier2.position.set(cx, h1 + 8, cz);
+                    const spire = new THREE.Mesh(new THREE.ConeGeometry(1.5, 12, 8), cyanNeonMat);
+                    spire.position.set(cx, h1 + 22, cz);
+                    const winBand = new THREE.Mesh(new THREE.BoxGeometry(28.3, 1.5, 28.3), litWinMat);
+                    winBand.position.set(cx, h1 - 4, cz);
+                    scene.add(tier1, tier2, spire, winBand);
+                    colliders.push({ minX: cx - 15, maxX: cx + 15, minZ: cz - 15, maxZ: cz + 15 });
+                } else {
+                    // Жилой комплекс с покатой крышей и деревьями у подъезда
+                    const h = 15 + (hash % 16);
+                    const house = new THREE.Mesh(new THREE.BoxGeometry(28, h, 24), matTerracotta);
+                    house.position.set(cx, h / 2, cz);
+                    house.castShadow = true;
+                    const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 19, 5, 4), matConcrete);
+                    roof.rotation.y = Math.PI / 4;
+                    roof.position.set(cx, h + 2.5, cz);
+                    const winStrip = new THREE.Mesh(new THREE.BoxGeometry(28.3, 1.2, 24.3), litWinMat);
+                    winStrip.position.set(cx, h - 3.5, cz);
+                    scene.add(house, roof, winStrip);
+                    colliders.push({ minX: cx - 15, maxX: cx + 15, minZ: cz - 13, maxZ: cz + 13 });
                 }
 
-                // Деревья вдоль тротуара
-                const treeX = cx + bW / 2 + 1.2;
-                const treeZ = cz + bW / 2 + 1.2;
+                // Деревья на углах квартала
                 const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 2.0, 6), trunkMat);
-                tr.position.set(treeX, 1.0, treeZ);
-                const cr = new THREE.Mesh(new THREE.DodecahedronGeometry(1.6, 0), crownMat);
-                cr.position.set(treeX, 2.7, treeZ);
+                tr.position.set(cx + 16, 1.0, cz + 16);
+                const cr = new THREE.Mesh(new THREE.DodecahedronGeometry(1.7, 1), crownMat);
+                cr.position.set(cx + 16, 2.8, cz + 16);
                 scene.add(tr, cr);
-
-                colliders.push({
-                    minX: cx - bW / 2 - 1.3, maxX: cx + bW / 2 + 1.3,
-                    minZ: cz - bW / 2 - 1.3, maxZ: cz + bW / 2 + 1.3
-                });
             }
         }
 
-        // --- АВТОМОБИЛЬ И 3D-САЛОН С РУЛЁМ ---
+        // --- 5. СГЛАЖЕННЫЙ 3D-АВТОМОБИЛЬ (НЕ КВАДРАТНЫЙ!) ---
         const CARS_DB = [
-            { id: 'vesta', name: 'Lada Vesta Taxi', tariff: 'Эконом', price: 0, maxSpd: 35, accel: 22, owned: true },
-            { id: 'sonata', name: 'Hyundai Sonata', tariff: 'Комфорт', price: 3500, maxSpd: 42, accel: 27, owned: false },
-            { id: 'bmw5', name: 'BMW 5 Series', tariff: 'Бизнес', price: 8500, maxSpd: 50, accel: 33, owned: false },
-            { id: 'taycan', name: 'Porsche Taycan', tariff: 'Бизнес+', price: 16000, maxSpd: 58, accel: 40, owned: false }
+            { id: 'vesta', name: 'Lada Vesta Taxi', tariff: 'Эконом', price: 0, maxSpd: 36, accel: 23, owned: true },
+            { id: 'sonata', name: 'Hyundai Sonata', tariff: 'Комфорт', price: 3500, maxSpd: 43, accel: 28, owned: false },
+            { id: 'bmw5', name: 'BMW 5 Series', tariff: 'Бизнес', price: 8500, maxSpd: 51, accel: 34, owned: false },
+            { id: 'taycan', name: 'Porsche Taycan', tariff: 'Бизнес+', price: 16000, maxSpd: 59, accel: 42, owned: false }
         ];
         let activeCarId = 'vesta';
 
@@ -584,75 +622,106 @@
         carGroup.position.set(BLOCK_SIZE / 2, 0, BLOCK_SIZE / 2);
         scene.add(carGroup);
 
-        const bodyMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.4, roughness: 0.25 });
-        const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.72, 4.4), bodyMat);
-        chassis.position.y = 0.65; chassis.castShadow = true;
+        // Аэродинамический профиль кузова через ExtrudeGeometry с фасками
+        const carShape = new THREE.Shape();
+        carShape.moveTo(-2.25, 0.32); // Задний бампер низ
+        carShape.lineTo(-2.25, 0.85); // Задний бампер верх
+        carShape.lineTo(-1.85, 0.98); // Багажник
+        carShape.lineTo(-1.15, 1.46); // Заднее стекло (покатое)
+        carShape.lineTo(0.45, 1.48);  // Крыша
+        carShape.lineTo(1.25, 0.98);  // Лобовое стекло (покатое)
+        carShape.lineTo(2.22, 0.82);  // Капот
+        carShape.lineTo(2.28, 0.32);  // Передний бампер
+        carShape.closePath();
+
+        const extrudeSettings = { depth: 1.76, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.14, bevelThickness: 0.14 };
+        const carGeo = new THREE.ExtrudeGeometry(carShape, extrudeSettings);
+        // Центрируем и поворачиваем профиль вдоль оси Z
+        carGeo.translate(0, 0, -0.88);
+        carGeo.rotateY(-Math.PI / 2);
+
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.45, roughness: 0.22 });
+        const chassis = new THREE.Mesh(carGeo, bodyMat);
+        chassis.castShadow = true;
         carGroup.add(chassis);
 
-        const cabin = new THREE.Mesh(
-            new THREE.BoxGeometry(1.85, 0.6, 2.25),
-            new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.85, roughness: 0.12 })
+        // Тонированное остекление кабины (обтекаемый купол)
+        const glassDome = new THREE.Mesh(
+            new THREE.BoxGeometry(1.74, 0.44, 1.85),
+            new THREE.MeshStandardMaterial({ color: 0x090e1a, metalness: 0.9, roughness: 0.1 })
         );
-        cabin.position.set(0, 1.26, -0.15); cabin.castShadow = true;
-        carGroup.add(cabin);
+        glassDome.position.set(0, 1.24, -0.22);
+        carGroup.add(glassDome);
 
+        // Светодиодные фары и задние фонари
+        const headLightMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
+        [-0.65, 0.65].forEach(lx => {
+            const hl = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), headLightMat);
+            hl.scale.set(1.5, 0.7, 0.5);
+            hl.position.set(lx, 0.68, 2.35);
+            carGroup.add(hl);
+        });
+        const tailMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+        const tailBar = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.12, 0.08), tailMat);
+        tailBar.position.set(0, 0.78, -2.35);
+        carGroup.add(tailBar);
+
+        // Светящийся шашечный плафон TAXI
         const taxiSign = new THREE.Mesh(
-            new THREE.BoxGeometry(0.75, 0.22, 0.34),
+            new THREE.BoxGeometry(0.76, 0.2, 0.32),
             new THREE.MeshStandardMaterial({ color: 0xff6a00, emissive: 0xff6a00, emissiveIntensity: 0.95 })
         );
-        taxiSign.position.set(0, 1.67, -0.1);
+        taxiSign.position.set(0, 1.66, -0.15);
         carGroup.add(taxiSign);
 
-        // 3D-торпеда и руль для вида из салона (камера от 1-го лица)
+        // 3D-салон с рулём для камеры от 1-го лица
         const cockpitGroup = new THREE.Group();
         cockpitGroup.visible = false;
-        const dashMesh = new THREE.Mesh(
-            new THREE.BoxGeometry(1.65, 0.35, 0.55),
-            new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.7 })
-        );
+        const dashMesh = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.35, 0.55), new THREE.MeshStandardMaterial({ color: 0x111827 }));
         dashMesh.position.set(0, 0.95, 0.75);
-        cockpitGroup.add(dashMesh);
-
-        const steeringWheel = new THREE.Mesh(
-            new THREE.TorusGeometry(0.21, 0.03, 8, 20),
-            new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 })
-        );
+        const steeringWheel = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.03, 8, 20), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
         steeringWheel.position.set(-0.38, 1.15, 0.48);
         steeringWheel.rotation.x = -0.35;
-        cockpitGroup.add(steeringWheel);
+        cockpitGroup.add(dashMesh, steeringWheel);
         carGroup.add(cockpitGroup);
 
+        // Колёса с литыми дисками
         const wheels = [];
-        const wheelGeo = new THREE.CylinderGeometry(0.4, 0.4, 0.32, 16);
-        wheelGeo.rotateZ(Math.PI / 2);
-        const wheelMat = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.8 });
-        [[-1.05, 0.4, 1.35], [1.05, 0.4, 1.35], [-1.05, 0.4, -1.35], [1.05, 0.4, -1.35]].forEach(pos => {
-            const w = new THREE.Mesh(wheelGeo, wheelMat);
-            w.position.set(...pos); carGroup.add(w); wheels.push(w);
+        const tireGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.32, 20);
+        tireGeo.rotateZ(Math.PI / 2);
+        const tireMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 });
+        const rimGeo = new THREE.CylinderGeometry(0.26, 0.26, 0.34, 14);
+        rimGeo.rotateZ(Math.PI / 2);
+        const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.2 });
+
+        [[-1.02, 0.42, 1.4], [1.02, 0.42, 1.4], [-1.02, 0.42, -1.4], [1.02, 0.42, -1.4]].forEach(pos => {
+            const wGroup = new THREE.Group();
+            wGroup.add(new THREE.Mesh(tireGeo, tireMat), new THREE.Mesh(rimGeo, rimMat));
+            wGroup.position.set(...pos);
+            carGroup.add(wGroup);
+            wheels.push(wGroup);
         });
 
         window.paintCar = function(hex) { bodyMat.color.setHex(hex); };
 
-        // --- ТРАФИК ---
+        // --- 6. СГЛАЖЕННЫЙ ТРАФИК ---
         const trafficCars = [];
         let trafficEnabled = true;
         const tColors = [0x94a3b8, 0x3b82f6, 0xef4444, 0xf8fafc, 0x10b981];
         for (let i = 0; i < 16; i++) {
-            const tm = new THREE.Mesh(
-                new THREE.BoxGeometry(2.0, 1.25, 4.1),
-                new THREE.MeshStandardMaterial({ color: tColors[i % tColors.length], roughness: 0.35 })
-            );
-            const node = roadNodes[(i * 7) % roadNodes.length];
+            const tm = new THREE.Mesh(carGeo, new THREE.MeshStandardMaterial({ color: tColors[i % tColors.length], metalness: 0.4, roughness: 0.3 }));
+            tm.scale.set(0.95, 0.95, 0.95);
+            const node = roadNodes[(i * 5) % roadNodes.length];
             const axis = i % 2 === 0 ? 'x' : 'z';
             const dir = i % 4 < 2 ? 1 : -1;
-            tm.position.set(node.x, 0.65, node.z);
-            if (axis === 'x') tm.rotation.y = Math.PI / 2;
+            tm.position.set(node.x, 0, node.z);
+            tm.rotation.y = axis === 'x' ? (dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (dir > 0 ? 0 : Math.PI);
             scene.add(tm);
             trafficCars.push({ mesh: tm, axis, dir, spd: 11 + (i % 5) });
         }
         window.toggleTraffic = function(v) { trafficEnabled = v; trafficCars.forEach(t => t.mesh.visible = v); };
 
-        // --- ЗАКАЗЫ ЧЕРЕЗ ИГРОВОЙ ТЕЛЕФОН ---
+        // --- 7. GPS-ЛИНИЯ МАРШРУТА И СМАРТФОН ЗАКАЗОВ ---
         let isPlaying = false;
         let money = 2500;
         let gameMode = 'career';
@@ -660,13 +729,20 @@
         let missionStage = 'none';
         let availableOrders = [];
 
-        const markerGeo = new THREE.RingGeometry(2.2, 3.4, 32);
+        const markerGeo = new THREE.RingGeometry(2.3, 3.6, 32);
         markerGeo.rotateX(-Math.PI / 2);
         const markerMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide });
         const targetMarker = new THREE.Mesh(markerGeo, markerMat);
         targetMarker.position.y = 0.08;
         targetMarker.visible = false;
         scene.add(targetMarker);
+
+        // Светящаяся 3D-линия GPS-навигатора на дороге от машины до цели
+        const gpsLineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]);
+        const gpsLineMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, linewidth: 3 });
+        const gpsLine = new THREE.Line(gpsLineGeo, gpsLineMat);
+        gpsLine.visible = false;
+        scene.add(gpsLine);
 
         const clients = ["Алексей", "Мария", "Дмитрий", "Елена", "Артём", "София", "Максим"];
 
@@ -677,13 +753,13 @@
                 const pNode = roadNodes[Math.floor(Math.random() * roadNodes.length)];
                 let dNode;
                 do { dNode = roadNodes[Math.floor(Math.random() * roadNodes.length)]; }
-                while (Math.hypot(dNode.x - pNode.x, dNode.z - pNode.z) < 75);
+                while (Math.hypot(dNode.x - pNode.x, dNode.z - pNode.z) < 80);
 
                 const dist = Math.round(Math.hypot(dNode.x - pNode.x, dNode.z - pNode.z) * 3);
                 const tariffs = ['Эконом', 'Комфорт', 'Бизнес'];
                 const tariff = tariffs[i % 3];
                 const mult = tariff === 'Бизнес' ? 2.1 : (tariff === 'Комфорт' ? 1.45 : 1.0);
-                const reward = Math.round((280 + dist * 0.55) * mult);
+                const reward = Math.round((300 + dist * 0.55) * mult);
 
                 availableOrders.push({
                     client: clients[(i + Math.floor(Math.random() * 5)) % clients.length],
@@ -717,7 +793,7 @@
                     <div style="font-weight:700; font-size:13px;">${o.client} · ${o.dist} м</div>
                     <div style="font-size:11px; color:#94a3b8;">${o.pickup.area} → ${o.dropoff.area}</div>
                     ${o.locked
-                        ? `<button class="job-btn" style="background:#334155; color:#94a3b8;" disabled>Требуется Комфорт/Бизнес</button>`
+                        ? `<button class="job-btn" style="background:#334155; color:#94a3b8;" disabled>Нужно авто Комфорт/Бизнес</button>`
                         : `<button class="job-btn" onclick="acceptOrder(${idx})">Принять заказ</button>`}
                 </div>
             `).join('');
@@ -728,6 +804,7 @@
             activeOrder = availableOrders[idx];
             missionStage = 'pickup';
             targetMarker.visible = true;
+            gpsLine.visible = true;
             markerMat.color.setHex(0x22c55e);
             targetMarker.position.set(activeOrder.pickup.x, 0.08, activeOrder.pickup.z);
             document.getElementById('mission-text').textContent = `🟢 Заберите ${activeOrder.client} (${activeOrder.pickup.area})`;
@@ -735,7 +812,7 @@
             renderPhoneOrders();
         };
         window.cancelOrder = function() {
-            activeOrder = null; missionStage = 'none'; targetMarker.visible = false;
+            activeOrder = null; missionStage = 'none'; targetMarker.visible = false; gpsLine.visible = false;
             document.getElementById('mission-text').textContent = '📱 Откройте смартфон и примите заказ';
             generateOrders();
         };
@@ -754,13 +831,8 @@
             document.getElementById('hud-layer').classList.remove('active');
             document.getElementById('title-overlay').classList.remove('hidden');
         };
-        window.openSettingsFromTitle = function(tab) {
-            openGameModal(tab);
-        };
-        window.openGameModal = function(tab) {
-            document.getElementById('main-modal').classList.add('open');
-            switchModalTab(tab || 'modes');
-        };
+        window.openSettingsFromTitle = function(tab) { openGameModal(tab); };
+        window.openGameModal = function(tab) { document.getElementById('main-modal').classList.add('open'); switchModalTab(tab || 'modes'); };
         window.closeGameModal = function() { document.getElementById('main-modal').classList.remove('open'); };
         window.switchModalTab = function(tab) {
             document.querySelectorAll('.m-sec').forEach(el => el.style.display = 'none');
@@ -776,12 +848,12 @@
             document.getElementById('mode-' + mode).classList.add('selected');
             activeOrder = null;
             if (mode === 'freeroam') {
-                missionStage = 'none'; targetMarker.visible = false;
-                document.getElementById('mission-text').textContent = '🛣 Свободный город';
+                missionStage = 'none'; targetMarker.visible = false; gpsLine.visible = false;
+                document.getElementById('mission-text').textContent = '🛣 Свободный город · Мосты, набережная и центр';
             } else if (mode === 'timeattack') {
                 spawnNextCheckpoint();
             } else {
-                missionStage = 'none'; targetMarker.visible = false;
+                missionStage = 'none'; targetMarker.visible = false; gpsLine.visible = false;
                 document.getElementById('mission-text').textContent = '📱 Откройте смартфон справа и примите заказ';
             }
             closeGameModal();
@@ -791,9 +863,10 @@
             missionStage = 'checkpoint';
             const cp = roadNodes[Math.floor(Math.random() * roadNodes.length)];
             targetMarker.visible = true;
+            gpsLine.visible = true;
             markerMat.color.setHex(0x38bdf8);
             targetMarker.position.set(cp.x, 0.08, cp.z);
-            document.getElementById('mission-text').textContent = '⏱ Чекпоинт! Проедьте через кольцо (+300 ₽)';
+            document.getElementById('mission-text').textContent = '⏱ Чекпоинт! Следуйте по синей линии GPS (+300 ₽)';
         }
 
         function renderGarage() {
@@ -825,13 +898,13 @@
             document.querySelectorAll('#msec-settings .opt-card').forEach(b => b.classList.toggle('selected', b.dataset.preset === preset));
             const dpr = window.devicePixelRatio || 1;
             if (preset === 'ultra') {
-                renderer.setPixelRatio(Math.min(dpr, 2)); renderer.shadowMap.enabled = true; camera.far = 520; scene.fog.density = 0.003;
+                renderer.setPixelRatio(Math.min(dpr, 2)); renderer.shadowMap.enabled = true; camera.far = 550; scene.fog.density = 0.0028;
             } else if (preset === 'high') {
-                renderer.setPixelRatio(Math.min(dpr, 1.5)); renderer.shadowMap.enabled = true; camera.far = 400; scene.fog.density = 0.0038;
+                renderer.setPixelRatio(Math.min(dpr, 1.5)); renderer.shadowMap.enabled = true; camera.far = 420; scene.fog.density = 0.0034;
             } else if (preset === 'medium') {
-                renderer.setPixelRatio(1.0); renderer.shadowMap.enabled = false; camera.far = 260; scene.fog.density = 0.006;
+                renderer.setPixelRatio(1.0); renderer.shadowMap.enabled = false; camera.far = 270; scene.fog.density = 0.0055;
             } else {
-                renderer.setPixelRatio(0.75); renderer.shadowMap.enabled = false; camera.far = 180; scene.fog.density = 0.0085;
+                renderer.setPixelRatio(0.75); renderer.shadowMap.enabled = false; camera.far = 190; scene.fog.density = 0.008;
             }
             camera.updateProjectionMatrix();
             renderer.setSize(window.innerWidth, window.innerHeight);
@@ -881,19 +954,19 @@
         let timeMode = 0;
         window.cycleTimeOfDay = function() {
             timeMode = (timeMode + 1) % 3;
-            if (timeMode === 0) { scene.background.setHex(0x131d31); scene.fog.color.setHex(0x131d31); dirLight.intensity = 1.4; }
+            if (timeMode === 0) { scene.background.setHex(0x131d31); scene.fog.color.setHex(0x131d31); dirLight.intensity = 1.45; }
             else if (timeMode === 1) { scene.background.setHex(0x04070f); scene.fog.color.setHex(0x04070f); dirLight.intensity = 0.45; }
-            else { scene.background.setHex(0x38bdf8); scene.fog.color.setHex(0x7dd3fc); dirLight.intensity = 1.75; }
+            else { scene.background.setHex(0x38bdf8); scene.fog.color.setHex(0x7dd3fc); dirLight.intensity = 1.8; }
         };
 
-        let camMode = 0; // 0: 3-е лицо, 1: Салон (1-е лицо с рулём), 2: Обзор
+        let camMode = 0;
         window.cycleCamera = function() {
             camMode = (camMode + 1) % 3;
             cockpitGroup.visible = (camMode === 1);
-            cabin.visible = (camMode !== 1);
+            glassDome.visible = (camMode !== 1);
         };
 
-        // --- ГЛАВНЫЙ ЦИКЛ ---
+        // --- ГЛАВНЫЙ ЦИКЛ ФИЗИКИ, GPS-ЛИНИИ И СИНХРОННОГО РАДАРА ---
         let speed = 0, heading = 0, steerAngle = 0;
         const mapCanvas = document.getElementById('minimap');
         const mctx = mapCanvas.getContext('2d');
@@ -910,7 +983,6 @@
                 frames = 0; fpsAcc = 0;
             }
 
-            // Переключение фаз светофоров каждые 6 секунд
             const phase = Math.floor(now / 6000) % 2;
             trafficLights.forEach((tl, idx) => {
                 tl.mat.color.setHex((idx + phase) % 2 === 0 ? 0x22c55e : 0xef4444);
@@ -919,17 +991,19 @@
             if (trafficEnabled) {
                 trafficCars.forEach(tc => {
                     tc.mesh.position[tc.axis] += tc.dir * tc.spd * dt;
-                    if (Math.abs(tc.mesh.position[tc.axis]) > HALF_CITY + 20) tc.dir *= -1;
+                    if (Math.abs(tc.mesh.position[tc.axis]) > HALF_CITY - 18) {
+                        tc.dir *= -1;
+                        tc.mesh.rotation.y += Math.PI;
+                    }
                 });
             }
 
-            // Если мы на стартовом экране — кинематографический облёт камеры вокруг такси
             if (!isPlaying) {
                 const orbitAng = now * 0.00045;
                 camera.position.set(
-                    carGroup.position.x + Math.sin(orbitAng) * 7.5,
+                    carGroup.position.x + Math.sin(orbitAng) * 7.8,
                     3.2,
-                    carGroup.position.z + Math.cos(orbitAng) * 7.5
+                    carGroup.position.z + Math.cos(orbitAng) * 7.8
                 );
                 camera.lookAt(carGroup.position.x, 1.1, carGroup.position.z);
                 renderer.render(scene, camera);
@@ -955,104 +1029,142 @@
             const nextX = carGroup.position.x + Math.sin(heading) * speed * dt;
             const nextZ = carGroup.position.z + Math.cos(heading) * speed * dt;
 
-            let hit = Math.abs(nextX) > HALF_CITY + 25 || Math.abs(nextZ) > HALF_CITY + 25;
+            // Проверка на попадание в воду реки (вне мостов)
+            let inRiver = false;
+            if (Math.abs(nextX - RIVER_X) < RIVER_WIDTH / 2 - 1.2) {
+                let onBridge = false;
+                for (let gz = -GRID_RADIUS; gz < GRID_RADIUS; gz++) {
+                    const bz = gz * BLOCK_SIZE + BLOCK_SIZE / 2;
+                    if (Math.abs(nextZ - bz) < 6.8) { onBridge = true; break; }
+                }
+                if (!onBridge) inRiver = true;
+            }
+
+            let hit = inRiver || Math.abs(nextX) > HALF_CITY - 6 || Math.abs(nextZ) > HALF_CITY - 6;
             if (!hit) {
                 for (let i = 0; i < colliders.length; i++) {
-        const c = colliders[i];
-        if (nextX > c.minX && nextX < c.maxX && nextZ > c.minZ && nextZ < c.maxZ) { hit = true; break; }
-    }
-}
-if (!hit) { carGroup.position.x = nextX; carGroup.position.z = nextZ; }
-else { speed = -speed * 0.35; }
+                    const c = colliders[i];
+                    if (nextX > c.minX && nextX < c.maxX && nextZ > c.minZ && nextZ < c.maxZ) { hit = true; break; }
+                }
+            }
+            if (!hit) { carGroup.position.x = nextX; carGroup.position.z = nextZ; }
+            else { speed = -speed * 0.35; }
 
-carGroup.rotation.y = heading;
-chassis.rotation.z = -steerAngle * (speed / carSpec.maxSpd) * 0.12;
-cabin.rotation.z = chassis.rotation.z;
-steeringWheel.rotation.z = -steerAngle * 2.4;
-wheels.forEach((w, idx) => { w.rotation.x += speed * dt * 2.2; if (idx < 2) w.rotation.y = steerAngle * 0.5; });
+            carGroup.rotation.y = heading;
+            chassis.rotation.z = -steerAngle * (speed / carSpec.maxSpd) * 0.1;
+            steeringWheel.rotation.z = -steerAngle * 2.4;
+            wheels.forEach((w, idx) => { w.rotation.x += speed * dt * 2.2; if (idx < 2) w.rotation.y = steerAngle * 0.5; });
 
-const kmh = Math.round(Math.abs(speed) * 3.4);
-document.getElementById('speed-val').textContent = kmh;
-document.getElementById('gear-val').textContent = speed < -0.2 ? 'R' : (kmh === 0 ? 'P' : 'D');
+            const kmh = Math.round(Math.abs(speed) * 3.4);
+            document.getElementById('speed-val').textContent = kmh;
+            document.getElementById('gear-val').textContent = speed < -0.2 ? 'R' : (kmh === 0 ? 'P' : 'D');
 
-if (targetMarker.visible) {
-    targetMarker.scale.setScalar(1 + Math.sin(now * 0.006) * 0.12);
-    const distToM = Math.hypot(targetMarker.position.x - carGroup.position.x, targetMarker.position.z - carGroup.position.z);
+            // Обновление 3D GPS-маршрута по улицам (Г-образная траектория по сетке дорог)
+            if (targetMarker.visible) {
+                targetMarker.scale.setScalar(1 + Math.sin(now * 0.006) * 0.12);
+                const pStart = new THREE.Vector3(carGroup.position.x, 0.18, carGroup.position.z);
+                const pMid = new THREE.Vector3(targetMarker.position.x, 0.18, carGroup.position.z);
+                const pEnd = new THREE.Vector3(targetMarker.position.x, 0.18, targetMarker.position.z);
+                gpsLine.geometry.setFromPoints([pStart, pMid, pEnd]);
 
-    if (missionStage === 'pickup' && distToM < 4.8 && kmh < 18) {
-        missionStage = 'dropoff';
-        markerMat.color.setHex(0xfacc15);
-        targetMarker.position.set(activeOrder.dropoff.x, 0.08, activeOrder.dropoff.z);
-        document.getElementById('mission-text').textContent = `🟡 Везите ${activeOrder.client} → ${activeOrder.dropoff.area}`;
-    } else if (missionStage === 'dropoff' && distToM < 4.8 && kmh < 18) {
-        money += activeOrder.reward;
-        document.getElementById('hud-money').textContent = money.toLocaleString('ru-RU') + ' ₽';
-        document.getElementById('mission-text').textContent = `✅ Доставлено! +${activeOrder.reward} ₽`;
-        activeOrder = null; missionStage = 'none'; targetMarker.visible = false;
-        generateOrders();
-    } else if (missionStage === 'checkpoint' && distToM < 5.6) {
-        money += 300;
-        document.getElementById('hud-money').textContent = money.toLocaleString('ru-RU') + ' ₽';
-        spawnNextCheckpoint();
-    }
-}
+                const distToM = Math.hypot(targetMarker.position.x - carGroup.position.x, targetMarker.position.z - carGroup.position.z);
 
-if (camMode === 0) {
-    const idealX = carGroup.position.x - Math.sin(heading) * 8.4;
-    const idealZ = carGroup.position.z - Math.cos(heading) * 8.4;
-    camera.position.lerp(new THREE.Vector3(idealX, 3.8, idealZ), Math.min(1, dt * 8));
-    camera.lookAt(carGroup.position.x + Math.sin(heading) * 6, 1.3, carGroup.position.z + Math.cos(heading) * 6);
-} else if (camMode === 1) {
-    const driverOffsetX = Math.cos(heading) * (-0.38) + Math.sin(heading) * 0.1;
-    const driverOffsetZ = -Math.sin(heading) * (-0.38) + Math.cos(heading) * 0.1;
-    camera.position.set(carGroup.position.x + driverOffsetX, 1.42, carGroup.position.z + driverOffsetZ);
-    camera.lookAt(
-        carGroup.position.x + driverOffsetX + Math.sin(heading) * 20,
-        1.28,
-        carGroup.position.z + driverOffsetZ + Math.cos(heading) * 20
-    );
-} else {
-    const idealX = carGroup.position.x - Math.sin(heading) * 14.5;
-    const idealZ = carGroup.position.z - Math.cos(heading) * 14.5;
-    camera.position.lerp(new THREE.Vector3(idealX, 7.6, idealZ), Math.min(1, dt * 7));
-    camera.lookAt(carGroup.position.x, 1.0, carGroup.position.z);
-}
+                if (missionStage === 'pickup' && distToM < 5.0 && kmh < 18) {
+                    missionStage = 'dropoff';
+                    markerMat.color.setHex(0xfacc15);
+                    gpsLineMat.color.setHex(0xfacc15);
+                    targetMarker.position.set(activeOrder.dropoff.x, 0.08, activeOrder.dropoff.z);
+                    document.getElementById('mission-text').textContent = `🟡 Везите ${activeOrder.client} → ${activeOrder.dropoff.area}`;
+                } else if (missionStage === 'dropoff' && distToM < 5.0 && kmh < 18) {
+                    money += activeOrder.reward;
+                    document.getElementById('hud-money').textContent = money.toLocaleString('ru-RU') + ' ₽';
+                    document.getElementById('mission-text').textContent = `✅ Доставлено! +${activeOrder.reward} ₽`;
+                    activeOrder = null; missionStage = 'none'; targetMarker.visible = false; gpsLine.visible = false;
+                    generateOrders();
+                } else if (missionStage === 'checkpoint' && distToM < 5.8) {
+                    money += 300;
+                    document.getElementById('hud-money').textContent = money.toLocaleString('ru-RU') + ' ₽';
+                    spawnNextCheckpoint();
+                }
+            }
 
-// Мини-радар
-mctx.clearRect(0, 0, 96, 96);
-mctx.save();
-mctx.translate(48, 48);
-mctx.rotate(heading);
-const scale = 0.36;
-mctx.fillStyle = '#1e293b';
-for (let gx = -5; gx <= 5; gx++) {
-    for (let gz = -5; gz <= 5; gz++) {
-        const bx = (gx * BLOCK_SIZE - carGroup.position.x) * scale;
-        const bz = (gz * BLOCK_SIZE - carGroup.position.z) * scale;
-        const bw = (BLOCK_SIZE - ROAD_WIDTH) * scale;
-        mctx.fillRect(bx - bw / 2, bz - bw / 2, bw, bw);
-    }
-}
-if (targetMarker.visible) {
-    const tx = (targetMarker.position.x - carGroup.position.x) * scale;
-    const tz = (targetMarker.position.z - carGroup.position.z) * scale;
-    const clamped = Math.min(Math.hypot(tx, tz), 39);
-    const ang = Math.atan2(tz, tx);
-    mctx.fillStyle = missionStage === 'pickup' ? '#22c55e' : (missionStage === 'dropoff' ? '#facc15' : '#38bdf8');
-    mctx.beginPath(); mctx.arc(Math.cos(ang) * clamped, Math.sin(ang) * clamped, 4.5, 0, Math.PI * 2); mctx.fill();
-}
-mctx.restore();
-mctx.fillStyle = '#facc15';
-mctx.beginPath(); mctx.moveTo(48, 42); mctx.lineTo(53, 53); mctx.lineTo(48, 50); mctx.lineTo(43, 53); mctx.closePath(); mctx.fill();
+            if (camMode === 0) {
+                const idealX = carGroup.position.x - Math.sin(heading) * 8.4;
+                const idealZ = carGroup.position.z - Math.cos(heading) * 8.4;
+                camera.position.lerp(new THREE.Vector3(idealX, 3.8, idealZ), Math.min(1, dt * 8));
+                camera.lookAt(carGroup.position.x + Math.sin(heading) * 6, 1.3, carGroup.position.z + Math.cos(heading) * 6);
+            } else if (camMode === 1) {
+                const driverOffsetX = Math.cos(heading) * (-0.38) + Math.sin(heading) * 0.1;
+                const driverOffsetZ = -Math.sin(heading) * (-0.38) + Math.cos(heading) * 0.1;
+                camera.position.set(carGroup.position.x + driverOffsetX, 1.42, carGroup.position.z + driverOffsetZ);
+                camera.lookAt(carGroup.position.x + driverOffsetX + Math.sin(heading) * 20, 1.28, carGroup.position.z + driverOffsetZ + Math.cos(heading) * 20);
+            } else {
+                const idealX = carGroup.position.x - Math.sin(heading) * 14.5;
+                const idealZ = carGroup.position.z - Math.cos(heading) * 14.5;
+                camera.position.lerp(new THREE.Vector3(idealX, 7.6, idealZ), Math.min(1, dt * 7));
+                camera.lookAt(carGroup.position.x, 1.0, carGroup.position.z);
+            }
 
-    renderer.render(scene, camera);
-}
+            // --- ИСПРАВЛЕННЫЙ СИНХРОННЫЙ РАДАР С РЕКОЙ, КОЛЬЦОМ И GPS-ЛИНИЕЙ ---
+            mctx.clearRect(0, 0, 104, 104);
+            mctx.save();
+            mctx.translate(52, 52);
+            // Корректный поворот карты относительно взгляда камеры (вперёд по heading = вверх на радаре)
+            mctx.rotate(heading - Math.PI);
 
-window.addEventListener('resize', () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-});
+            const scale = 0.34;
+            // Река на радаре
+            mctx.fillStyle = '#0284c7';
+            mctx.fillRect((RIVER_X - RIVER_WIDTH / 2 - carGroup.position.x) * scale, -220, RIVER_WIDTH * scale, 440);
+
+            // Кварталы
+            mctx.fillStyle = '#1e293b';
+            for (let gx = -GRID_RADIUS; gx <= GRID_RADIUS; gx++) {
+                if (gx === 2) continue;
+                for (let gz = -GRID_RADIUS; gz <= GRID_RADIUS; gz++) {
+                    const bx = (gx * BLOCK_SIZE - carGroup.position.x) * scale;
+                    const bz = (gz * BLOCK_SIZE - carGroup.position.z) * scale;
+                    const bw = (BLOCK_SIZE - 16) * scale;
+                    mctx.fillRect(bx - bw / 2, bz - bw / 2, bw, bw);
+                }
+            }
+
+            // Кольцевая площадь на радаре
+            mctx.fillStyle = '#15803d';
+            mctx.beginPath();
+            mctx.arc((ROUND_X - carGroup.position.x) * scale, (ROUND_Z - carGroup.position.z) * scale, 11 * scale, 0, Math.PI * 2);
+            mctx.fill();
+
+            // GPS-линия и точка цели на радаре
+            if (targetMarker.visible) {
+                const tx = (targetMarker.position.x - carGroup.position.x) * scale;
+                const tz = (targetMarker.position.z - carGroup.position.z) * scale;
+                mctx.strokeStyle = missionStage === 'pickup' ? '#22c55e' : '#facc15';
+                mctx.lineWidth = 2.5;
+                mctx.beginPath();
+                mctx.move
+                mctx.moveTo(0, 0); mctx.lineTo(tx, 0); mctx.lineTo(tx, tz);
+                mctx.stroke();
+
+                const clamped = Math.min(Math.hypot(tx, tz), 42);
+                const ang = Math.atan2(tz, tx);
+                mctx.fillStyle = missionStage === 'pickup' ? '#22c55e' : (missionStage === 'dropoff' ? '#facc15' : '#38bdf8');
+                mctx.beginPath(); mctx.arc(Math.cos(ang) * clamped, Math.sin(ang) * clamped, 4.5, 0, Math.PI * 2); mctx.fill();
+            }
+            mctx.restore();
+
+            // Стрелка игрока строго вверх
+            mctx.fillStyle = '#facc15';
+            mctx.beginPath(); mctx.moveTo(52, 45); mctx.lineTo(57, 57); mctx.lineTo(52, 54); mctx.lineTo(47, 57); mctx.closePath(); mctx.fill();
+
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
 
         requestAnimationFrame(animate);
     }
