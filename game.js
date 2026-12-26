@@ -1,4 +1,4 @@
-// --- 0. ГЛОБАЛЬНЫЕ ОБРАБОТЧИКИ КНОПОК (РАБОТАЮТ СРАЗУ) ---
+// --- 0. ГЛОБАЛЬНЫЕ ОБРАБОТЧИКИ КНОПОК ---
 let isPlaying = false;
 let money = 3500;
 let fuel = 100.0;
@@ -110,8 +110,35 @@ function showToast(text, isGood = false) {
     el._timer = setTimeout(() => { el.style.display = 'none'; }, 2500);
 }
 
-// --- 3. ИНИЦИАЛИЗАЦИЯ 3D-МИРА ---
-if (typeof THREE !== 'undefined') {
+// --- 3. АВТОЗАГРУЗЧИК THREE.JS И ЗАПУСК 3D-МИРА ---
+function loadThreeScript(url) {
+    return new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = url;
+        s.onload = resolve;
+        s.onerror = reject;
+        document.head.appendChild(s);
+    });
+}
+
+(async function startEngine() {
+    if (typeof THREE === 'undefined') {
+        const mirrors = [
+            "https:" + "jsdelivr.net",
+            "https:" + "unpkg.com",
+            "https:" + "cloudflare.com"
+        ];
+        for (let i = 0; i < mirrors.length; i++) {
+            try {
+                await loadThreeScript(mirrors[i]);
+                if (typeof THREE !== 'undefined') break;
+            } catch (e) {}
+        }
+    }
+    if (typeof THREE !== 'undefined') initWorld();
+})();
+
+function initWorld() {
     const canvas = document.getElementById('game-canvas');
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
@@ -486,16 +513,14 @@ if (typeof THREE !== 'undefined') {
     taxiSign.position.set(0, 1.64, -0.25);
     carGroup.add(taxiSign);
 
-    // --- ПОЛНЫЙ ДЕТАЛИЗИРОВАННЫЙ 3D-САЛОН (КАК В СОВРЕМЕННЫХ АВТО) ---
+    // --- ПОЛНЫЙ ДЕТАЛИЗИРОВАННЫЙ 3D-САЛОН (ВИД ОТ 1-ГО ЛИЦА) ---
     const cockpitGroup = new THREE.Group();
     cockpitGroup.visible = false;
 
-    // 1. Передняя панель (торпеда) во всю ширину салона
     const dashBase = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.34, 0.56), trimMat);
     dashBase.position.set(0, 0.94, 0.78);
     cockpitGroup.add(dashBase);
 
-    // 2. Козырёк и светящаяся цифровая приборная панель перед водителем (слева X = +0.40)
     const clusterHood = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.15, 0.22), leatherMat);
     clusterHood.position.set(0.40, 1.14, 0.68);
     const digitalCluster = new THREE.Mesh(
@@ -506,7 +531,6 @@ if (typeof THREE !== 'undefined') {
     digitalCluster.rotation.y = Math.PI;
     cockpitGroup.add(clusterHood, digitalCluster);
 
-    // 3. Мультимедиа-экран навигатора/таксометра по центру торпеды
     const screenFrame = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.20, 0.04), trimMat);
     screenFrame.position.set(-0.02, 1.16, 0.66);
     screenFrame.rotation.y = 0.18;
@@ -518,14 +542,12 @@ if (typeof THREE !== 'undefined') {
     screenDisplay.rotation.y = Math.PI + 0.18;
     cockpitGroup.add(screenFrame, screenDisplay);
 
-    // 4. Центральный тоннель и селектор АКПП
     const centerTunnel = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 1.1), leatherMat);
     centerTunnel.position.set(0, 0.74, 0.25);
     const gearKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.025, 0.14, 10), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.8 }));
     gearKnob.position.set(0, 0.91, 0.38);
     cockpitGroup.add(centerTunnel, gearKnob);
 
-    // 5. Левая и правая передние стойки лобового стекла + потолок + зеркало заднего вида
     [-0.76, 0.76].forEach(px => {
         const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.62, 0.08), leatherMat);
         pillar.position.set(px, 1.24, 0.68);
@@ -536,7 +558,6 @@ if (typeof THREE !== 'undefined') {
     rearViewMirror.position.set(0, 1.42, 0.56);
     cockpitGroup.add(rearViewMirror);
 
-    // 6. Вращающийся 3D-руль со спицами (перед водителем X = +0.40)
     const steeringGroup = new THREE.Group();
     steeringGroup.position.set(0.40, 1.08, 0.46);
     steeringGroup.rotation.x = -0.36;
@@ -551,7 +572,6 @@ if (typeof THREE !== 'undefined') {
 
     carGroup.add(cockpitGroup);
 
-    // Колёса с литыми дисками
     const wheels = [];
     const tireGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.32, 22).rotateZ(Math.PI / 2);
     const tireMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.82 });
@@ -1142,7 +1162,6 @@ if (typeof THREE !== 'undefined') {
             camera.position.lerp(new THREE.Vector3(idealX, 3.8, idealZ), Math.min(1, dt * 8));
             camera.lookAt(carGroup.position.x + Math.sin(heading) * 6, 1.3, carGroup.position.z + Math.cos(heading) * 6);
         } else if (camMode === 1) {
-            // Вид глазами водителя из полноценного 3D-салона (виден капот, стойки, торпеда и руль)
             const driverOffsetX = Math.cos(heading) * 0.40 + Math.sin(heading) * 0.08;
             const driverOffsetZ = -Math.sin(heading) * 0.40 + Math.cos(heading) * 0.08;
             camera.position.set(carGroup.position.x + driverOffsetX, 1.32, carGroup.position.z + driverOffsetZ);
@@ -1217,4 +1236,5 @@ if (typeof THREE !== 'undefined') {
     requestAnimationFrame(animate);
 }
 
-  
+    
+    
