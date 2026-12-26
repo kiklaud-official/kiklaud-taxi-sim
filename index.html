@@ -5,28 +5,28 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
-    <title>Kiklaud Taxi Evo · Realistic World</title>
+    <title>Kiklaud Taxi Evo</title>
     <link rel="manifest" href="manifest.json">
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
         html, body {
             width: 100%; height: 100%; overflow: hidden;
-            background: #04070f; color: #f8fafc;
-            font-family: "Segoe UI", Roboto, -apple-system, sans-serif;
+            background: #060913; color: #f8fafc;
+            font-family: "Segoe UI", Roboto, -apple-system, BlinkMacSystemFont, sans-serif;
             touch-action: none;
         }
         #game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
 
         #title-overlay {
             position: fixed; inset: 0; z-index: 40;
-            background: linear-gradient(95deg, rgba(4, 7, 15, 0.86) 0%, rgba(4, 7, 15, 0.2) 55%, rgba(4, 7, 15, 0.55) 100%);
+            background: linear-gradient(95deg, rgba(6, 9, 19, 0.85) 0%, rgba(6, 9, 19, 0.18) 55%, rgba(6, 9, 19, 0.52) 100%);
             display: flex; flex-direction: column; justify-content: space-between;
             padding: max(20px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
         }
         #title-overlay.hidden { display: none; }
 
-        .game-tag { font-size: 11px; font-weight: 800; letter-spacing: 2px; color: #facc15; text-transform: uppercase; margin-bottom: 6px; }
-        .game-logo { font-size: 38px; font-weight: 900; line-height: 1.05; text-transform: uppercase; text-shadow: 0 4px 24px rgba(0,0,0,0.8); }
+        .game-tag { font-size: 11px; font-weight: 800; letter-spacing: 2.2px; color: #facc15; text-transform: uppercase; margin-bottom: 6px; }
+        .game-logo { font-size: 38px; font-weight: 900; line-height: 1.05; text-transform: uppercase; text-shadow: 0 4px 24px rgba(0,0,0,0.85); }
         .game-logo span { color: #38bdf8; }
 
         .menu-stack { display: flex; flex-direction: column; gap: 10px; max-width: 280px; }
@@ -39,7 +39,7 @@
             display: flex; justify-content: space-between; align-items: center;
         }
         .sub-menu-btn {
-            background: rgba(15, 23, 42, 0.72); backdrop-filter: blur(12px);
+            background: rgba(15, 23, 42, 0.74); backdrop-filter: blur(12px);
             border: 1px solid rgba(255, 255, 255, 0.16); color: #f1f5f9;
             border-radius: 12px; padding: 12px 18px; font-size: 14px; font-weight: 700;
             cursor: pointer; display: flex; justify-content: space-between; align-items: center;
@@ -57,8 +57,8 @@
 
         #minimap {
             width: 104px; height: 104px; border-radius: 50%;
-            border: 2px solid rgba(56, 189, 248, 0.7);
-            background: rgba(6, 11, 22, 0.9);
+            border: 2px solid rgba(255, 255, 255, 0.35);
+            background: rgba(8, 12, 22, 0.9);
             box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65);
         }
 
@@ -271,11 +271,11 @@
                 <span>✓</span>
             </div>
             <div class="opt-card" id="mode-freeroam" onclick="setGameMode('freeroam')">
-                <div><strong>🛣 Свободный город</strong><div style="font-size:11px; color:#94a3b8;">Мосты, набережная и кольцевая без ограничений</div></div>
+                <div><strong>🛣 Свободный город</strong><div style="font-size:11px; color:#94a3b8;">Мосты, набережная и центр без ограничений</div></div>
                 <span>→</span>
             </div>
             <div class="opt-card" id="mode-timeattack" onclick="setGameMode('timeattack')">
-                <div><strong>⏱ Чекпоинты на время</strong><div style="font-size:11px; color:#94a3b8;">Скоростные кольца по городу</div></div>
+                <div><strong>⏱ Чекпоинты на время</strong><div style="font-size:11px; color:#94a3b8;">Скоростные кольца по проспектам</div></div>
                 <span>→</span>
             </div>
             <button class="sub-menu-btn" style="width:100%; justify-content:center; margin-top:8px;" onclick="returnToTitle()">В главное меню</button>
@@ -285,7 +285,7 @@
             <div id="cars-list"></div>
             <div style="font-size:12px; color:#94a3b8; margin-top:10px;">Покраска кузова:</div>
             <div class="color-row">
-                <div class="swatch" style="background:#facc15;" onclick="paintCar(0xfacc15)"></div>
+                <div class="swatch" style="background:#eab308;" onclick="paintCar(0xeab308)"></div>
                 <div class="swatch" style="background:#f8fafc;" onclick="paintCar(0xf8fafc)"></div>
                 <div class="swatch" style="background:#1e293b;" onclick="paintCar(0x1e293b)"></div>
                 <div class="swatch" style="background:#0284c7;" onclick="paintCar(0x0284c7)"></div>
@@ -295,17 +295,18 @@
         </div>
 
         <div id="msec-settings" class="m-sec" style="display:none;">
+            <div style="font-size:12px; color:#94a3b8; margin-bottom:8px;">Качество графики:</div>
             <div class="opt-card" data-preset="ultra" onclick="applyGraphicsPreset('ultra')">
-                <div><strong>🔥 Ultra (Galaxy Z Fold 5)</strong><div style="font-size:11px; color:#94a3b8;">Тени, 100% разрешение, дальний горизонт</div></div>
+                <div><strong>🔥 Ультра</strong><div style="font-size:11px; color:#94a3b8;">Максимальное разрешение, тени высокого качества, дальний горизонт</div></div>
             </div>
             <div class="opt-card selected" data-preset="high" onclick="applyGraphicsPreset('high')">
-                <div><strong>💎 High (iPhone 11)</strong><div style="font-size:11px; color:#94a3b8;">Сбалансированный свет, 60 FPS</div></div>
+                <div><strong>💎 Отлично</strong><div style="font-size:11px; color:#94a3b8;">Мягкие тени, реалистичный свет, стабильные 60 FPS</div></div>
             </div>
             <div class="opt-card" data-preset="medium" onclick="applyGraphicsPreset('medium')">
-                <div><strong>⚡ Medium (Samsung A15)</strong><div style="font-size:11px; color:#94a3b8;">Без теней, 80% рендер</div></div>
+                <div><strong>⚡ Хорошо</strong><div style="font-size:11px; color:#94a3b8;">Оптимизированное освещение без динамических теней</div></div>
             </div>
             <div class="opt-card" data-preset="low" onclick="applyGraphicsPreset('low')">
-                <div><strong>🚀 Low (Redmi / слабые)</strong><div style="font-size:11px; color:#94a3b8;">Максимальный FPS, 60% рендер</div></div>
+                <div><strong>🚀 Низко</strong><div style="font-size:11px; color:#94a3b8;">Максимальная производительность для слабых устройств</div></div>
             </div>
             <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 0; font-size:13px;">
                 <span>Управление рулём</span>
@@ -348,29 +349,56 @@
         renderer.setSize(window.innerWidth, window.innerHeight);
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.08;
 
         const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x131d31);
-        scene.fog = new THREE.FogExp2(0x131d31, 0.0034);
 
-        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.3, 550);
+        // --- ПРОЦЕДУРНОЕ НЕБО С АТМОСФЕРНЫМ ГРАДИЕНТОМ ---
+        function createSkyTexture(topHex, midHex, botHex) {
+            const c = document.createElement('canvas');
+            c.width = 32; c.height = 256;
+            const ctx = c.getContext('2d');
+            const g = ctx.createLinearGradient(0, 0, 0, 256);
+            g.addColorStop(0, topHex);
+            g.addColorStop(0.55, midHex);
+            g.addColorStop(1, botHex);
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, 32, 256);
+            return new THREE.CanvasTexture(c);
+        }
 
-        const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x1e293b, 1.05);
+        const skyPresets = [
+            { top: '#0f1c38', mid: '#2c4975', bot: '#d97736', fog: 0x3b4863, sunCol: 0xffd6a5, sunInt: 1.55, hemiInt: 0.9 }, // Закат
+            { top: '#03060f', mid: '#091124', bot: '#162440', fog: 0x091124, sunCol: 0x7dd3fc, sunInt: 0.5, hemiInt: 0.45 }, // Ночь
+            { top: '#1d4ed8', mid: '#60a5fa', bot: '#dbeafe', fog: 0x93c5fd, sunCol: 0xffffff, sunInt: 1.85, hemiInt: 1.15 }  // Ясный день
+        ];
+
+        const skyDome = new THREE.Mesh(
+            new THREE.SphereGeometry(480, 24, 16),
+            new THREE.MeshBasicMaterial({ map: createSkyTexture(skyPresets[0].top, skyPresets[0].mid, skyPresets[0].bot), side: THREE.BackSide, depthWrite: false })
+        );
+        scene.add(skyDome);
+        scene.fog = new THREE.FogExp2(skyPresets[0].fog, 0.0028);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.3, 560);
+
+        const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x1e293b, skyPresets[0].hemiInt);
         scene.add(hemiLight);
 
-        const dirLight = new THREE.DirectionalLight(0xffedd5, 1.45);
-        dirLight.position.set(100, 170, 80);
+        const dirLight = new THREE.DirectionalLight(skyPresets[0].sunCol, skyPresets[0].sunInt);
+        dirLight.position.set(110, 180, 90);
         dirLight.castShadow = true;
         dirLight.shadow.mapSize.width = 1024;
         dirLight.shadow.mapSize.height = 1024;
-        const d = 130;
+        const d = 135;
         dirLight.shadow.camera.left = -d; dirLight.shadow.camera.right = d;
         dirLight.shadow.camera.top = d; dirLight.shadow.camera.bottom = -d;
         scene.add(dirLight);
 
-        // --- 1. ТЕКСТУРА ДОРОЖНОЙ СЕТКИ ---
+        // --- РЕАЛИСТИЧНАЯ ТЕКСТУРА ДОРОЖНОГО ПОКРЫТИЯ И ТРОТУАРОВ ---
         const BLOCK_SIZE = 52;
-        const GRID_RADIUS = 5; // от -5 до +5 (11x11 кварталов)
+        const GRID_RADIUS = 5;
         const CITY_SPAN = BLOCK_SIZE * (GRID_RADIUS * 2 + 1);
         const HALF_CITY = CITY_SPAN / 2;
 
@@ -379,37 +407,43 @@
             c.width = 512; c.height = 512;
             const ctx = c.getContext('2d');
 
-            // Зернистый асфальт
-            ctx.fillStyle = '#222731';
+            // Темно-серый текстурированный асфальт
+            ctx.fillStyle = '#1f242d';
             ctx.fillRect(0, 0, 512, 512);
-            for (let i = 0; i < 4200; i++) {
-                const v = 28 + Math.floor(Math.random() * 18);
-                ctx.fillStyle = `rgb(${v},${v + 3},${v + 8})`;
+            for (let i = 0; i < 6500; i++) {
+                const v = 24 + Math.floor(Math.random() * 20);
+                ctx.fillStyle = `rgb(${v},${v + 2},${v + 6})`;
                 ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
             }
 
-            // Остров квартала в центре тайла (оставляем широкую дорогу по всем 4 краям тайла)
+            // Потёртости от колёс на полосах движения
+            ctx.fillStyle = 'rgba(12, 15, 22, 0.28)';
+            ctx.fillRect(0, 18, 512, 24);
+            ctx.fillRect(0, 470, 512, 24);
+            ctx.fillRect(18, 0, 24, 512);
+            ctx.fillRect(470, 0, 24, 512);
+
+            // Тротуарная плитка и газон
             const margin = 74;
-            ctx.fillStyle = '#475569'; // Бордюр/тротуар
+            ctx.fillStyle = '#475569';
             ctx.beginPath();
-            ctx.roundRect(margin, margin, 512 - margin * 2, 512 - margin * 2, 28);
+            ctx.roundRect(margin, margin, 512 - margin * 2, 512 - margin * 2, 26);
             ctx.fill();
 
-            ctx.fillStyle = '#1d352c'; // Газон со скруглёнными углами
+            ctx.fillStyle = '#1e382b';
             ctx.beginPath();
-            ctx.roundRect(margin + 14, margin + 14, 512 - (margin + 14) * 2, 512 - (margin + 14) * 2, 20);
+            ctx.roundRect(margin + 12, margin + 12, 512 - (margin + 12) * 2, 512 - (margin + 12) * 2, 18);
             ctx.fill();
 
-            // Двойная жёлтая осевая и белые разделительные
-            ctx.strokeStyle = 'rgba(250, 204, 21, 0.75)';
+            // Двойная сплошная и белые стоп-линии
+            ctx.strokeStyle = 'rgba(234, 179, 8, 0.8)';
             ctx.lineWidth = 3;
             ctx.beginPath();
-            ctx.moveTo(margin, 4); ctx.lineTo(512 - margin, 4);
-            ctx.moveTo(4, margin); ctx.lineTo(4, 512 - margin);
+            ctx.moveTo(margin, 3); ctx.lineTo(512 - margin, 3);
+            ctx.moveTo(3, margin); ctx.lineTo(3, 512 - margin);
             ctx.stroke();
 
-            // Зебра на перекрёстках
-            ctx.fillStyle = 'rgba(248, 250, 252, 0.85)';
+            ctx.fillStyle = 'rgba(241, 245, 249, 0.82)';
             for (let s = 14; s < margin * 2 - 14; s += 16) {
                 ctx.fillRect(s, margin + 6, 8, 20);
                 ctx.fillRect(margin + 6, s, 20, 8);
@@ -419,90 +453,139 @@
             tex.wrapS = THREE.RepeatWrapping;
             tex.wrapT = THREE.RepeatWrapping;
             tex.repeat.set(GRID_RADIUS * 2 + 1, GRID_RADIUS * 2 + 1);
-            tex.anisotropy = 4;
+            tex.anisotropy = 8;
             return tex;
         }
 
         const ground = new THREE.Mesh(
             new THREE.PlaneGeometry(CITY_SPAN, CITY_SPAN),
-            new THREE.MeshStandardMaterial({ map: createAsphaltTexture(), roughness: 0.88 })
+            new THREE.MeshStandardMaterial({ map: createAsphaltTexture(), roughness: 0.86, metalness: 0.08 })
         );
         ground.rotation.x = -Math.PI / 2;
         ground.receiveShadow = true;
         scene.add(ground);
 
-        // --- 2. РЕКА, НАБЕРЕЖНАЯ И АРОЧНЫЕ МОСТЫ (ПО ЛИНИИ X = 2 * BLOCK_SIZE) ---
+        // --- РЕАЛИСТИЧНАЯ ТЕКСТУРА ФАСАДОВ ЗДАНИЙ С ОКНАМИ ---
+        function createFacadeTexture(baseColor, glassTint) {
+            const c = document.createElement('canvas');
+            c.width = 256; c.height = 512;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = baseColor;
+            ctx.fillRect(0, 0, 256, 512);
+
+            const cols = 6, rows = 14;
+            const padX = 12, padY = 10;
+            const wW = (256 - padX * (cols + 1)) / cols;
+            const wH = (512 - padY * (rows + 1)) / rows;
+
+            for (let r = 0; r < rows; r++) {
+                for (let col = 0; col < cols; col++) {
+                    const x = padX + col * (wW + padX);
+                    const y = padY + r * (wH + padY);
+                    const isLit = ((r * 7 + col * 13) % 5 === 0);
+                    ctx.fillStyle = isLit ? '#fde68a' : glassTint;
+                    ctx.fillRect(x, y, wW, wH);
+                    ctx.strokeStyle = 'rgba(15, 23, 42, 0.6)';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(x, y, wW, wH);
+                }
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            return tex;
+        }
+
+        const matTowerGlass = new THREE.MeshStandardMaterial({
+            map: createFacadeTexture('#16263e', '#254875'),
+            metalness: 0.65, roughness: 0.22
+        });
+        const matModernConcrete = new THREE.MeshStandardMaterial({
+            map: createFacadeTexture('#2b3545', '#172030'),
+            roughness: 0.6
+        });
+        const matWarmBrick = new THREE.MeshStandardMaterial({
+            map: createFacadeTexture('#473630', '#1a2232'),
+            roughness: 0.72
+        });
+
+        // --- РЕКА, ГРАНИТНАЯ НАБЕРЕЖНАЯ И РЕАЛИСТИЧНЫЙ БАЛОЧНЫЙ МОСТ ---
         const RIVER_X = 2 * BLOCK_SIZE;
         const RIVER_WIDTH = 28;
-        const riverMat = new THREE.MeshStandardMaterial({
-            color: 0x0369a1, emissive: 0x0c4a6e, emissiveIntensity: 0.4,
-            metalness: 0.85, roughness: 0.15
-        });
-        const riverMesh = new THREE.Mesh(new THREE.PlaneGeometry(RIVER_WIDTH, CITY_SPAN + 200), riverMat);
+        const riverMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(RIVER_WIDTH, CITY_SPAN + 240),
+            new THREE.MeshStandardMaterial({ color: 0x073b5c, metalness: 0.9, roughness: 0.12 })
+        );
         riverMesh.rotation.x = -Math.PI / 2;
         riverMesh.position.set(RIVER_X, 0.04, 0);
         scene.add(riverMesh);
 
-        // Гранитные набережные по берегам реки
-        const quayMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.7 });
+        const quayMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.75 });
         [-1, 1].forEach(side => {
-            const quay = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.8, CITY_SPAN), quayMat);
-            quay.position.set(RIVER_X + side * (RIVER_WIDTH / 2 + 1), 0.35, 0);
+            const quay = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.9, CITY_SPAN), quayMat);
+            quay.position.set(RIVER_X + side * (RIVER_WIDTH / 2 + 1), 0.4, 0);
             scene.add(quay);
         });
 
-        // Мосты на пересечениях дорог с рекой (Z = k * BLOCK_SIZE + BLOCK_SIZE/2)
-        const bridgeRoadMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 });
-        const bridgeArchMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.5 });
+        const bridgeDeckMat = new THREE.MeshStandardMaterial({ color: 0x2d3646, roughness: 0.8 });
+        const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.6, roughness: 0.35 });
+        const lampGlowMat = new THREE.MeshBasicMaterial({ color: 0xfef3c7 });
+
         for (let gz = -GRID_RADIUS; gz < GRID_RADIUS; gz++) {
             const bz = gz * BLOCK_SIZE + BLOCK_SIZE / 2;
-            const deck = new THREE.Mesh(new THREE.BoxGeometry(RIVER_WIDTH + 6, 0.45, 14), bridgeRoadMat);
-            deck.position.set(RIVER_X, 0.22, bz);
+            const deck = new THREE.Mesh(new THREE.BoxGeometry(RIVER_WIDTH + 6, 0.5, 14.5), bridgeDeckMat);
+            deck.position.set(RIVER_X, 0.25, bz);
+            deck.receiveShadow = true;
             scene.add(deck);
 
-            // Декоративные арки моста
-            [-6.6, 6.6].forEach(zOff => {
-                const arch = new THREE.Mesh(new THREE.TorusGeometry(RIVER_WIDTH / 2, 0.35, 8, 24, Math.PI), bridgeArchMat);
-                arch.position.set(RIVER_X, 0.3, bz + zOff);
-                scene.add(arch);
+            // Бетонные быки-опоры под мостом и стальные отбойники с фонарями
+            [-7, 7].forEach(px => {
+                const pier = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 1.2, 12), quayMat);
+                pier.position.set(RIVER_X + px, 0.1, bz);
+                scene.add(pier);
+            });
+            [-6.9, 6.9].forEach(zOff => {
+                const rail = new THREE.Mesh(new THREE.BoxGeometry(RIVER_WIDTH + 6, 0.85, 0.35), railMat);
+                rail.position.set(RIVER_X, 0.75, bz + zOff);
+                scene.add(rail);
+
+                [-8, 8].forEach(lx => {
+                    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 3.6, 8), railMat);
+                    post.position.set(RIVER_X + lx, 2.2, bz + zOff);
+                    const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.14, 0.25), lampGlowMat);
+                    bulb.position.set(RIVER_X + lx, 4.0, bz + zOff * 0.92);
+                    scene.add(post, bulb);
+                });
             });
         }
 
-        // --- 3. ЦЕНТРАЛЬНАЯ КОЛЬЦЕВАЯ ПЛОЩАДЬ (X = -BLOCK_SIZE/2, Z = -BLOCK_SIZE/2) ---
+        // --- ЦЕНТРАЛЬНАЯ КОЛЬЦЕВАЯ ПЛОЩАДЬ ---
         const ROUND_X = -BLOCK_SIZE / 2;
         const ROUND_Z = -BLOCK_SIZE / 2;
         const roundaboutIsland = new THREE.Mesh(
             new THREE.CylinderGeometry(11, 11.5, 0.5, 32),
-            new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.8 })
+            new THREE.MeshStandardMaterial({ color: 0x1c3d2e, roughness: 0.85 })
         );
         roundaboutIsland.position.set(ROUND_X, 0.25, ROUND_Z);
         scene.add(roundaboutIsland);
 
-        const monumentBase = new THREE.Mesh(
-            new THREE.CylinderGeometry(2.5, 3.8, 3.5, 16),
-            new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.4 })
-        );
-        monumentBase.position.set(ROUND_X, 2.0, ROUND_Z);
+        const monumentBase = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 3.8, 3.2, 16), quayMat);
+        monumentBase.position.set(ROUND_X, 1.8, ROUND_Z);
         const monumentSpire = new THREE.Mesh(
-            new THREE.ConeGeometry(1.4, 14, 16),
-            new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.4, metalness: 0.7 })
+            new THREE.ConeGeometry(1.3, 13, 16),
+            new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.8, roughness: 0.25 })
         );
-        monumentSpire.position.set(ROUND_X, 10.5, ROUND_Z);
+        monumentSpire.position.set(ROUND_X, 9.8, ROUND_Z);
         scene.add(monumentBase, monumentSpire);
 
-        // --- 4. РАЗНООБРАЗНАЯ НЕ-КВАДРАТНАЯ АРХИТЕКТУРА, ДЕРЕВЬЯ И СВЕТОФОРЫ ---
+        // --- ЗАСТРОЙКА, ДЕРЕВЬЯ И СВЕТОФОРЫ ---
         const colliders = [];
         const roadNodes = [];
         const trafficLights = [];
         const districtNames = ["Тверской проспект", "Арбатская площадь", "Москва-Сити", "Кремлёвская набережная", "Парк Горького", "Ленинградский вокзал", "Садовое кольцо"];
 
-        const matConcrete = new THREE.MeshStandardMaterial({ color: 0x2c3a52, roughness: 0.6 });
-        const matGlass = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, metalness: 0.75, roughness: 0.15 });
-        const matTerracotta = new THREE.MeshStandardMaterial({ color: 0x4b3832, roughness: 0.75 });
-        const litWinMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.55 });
-        const cyanNeonMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.65 });
-        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3525 });
-        const crownMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.85 });
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x453020, roughness: 0.9 });
+        const crownMat = new THREE.MeshStandardMaterial({ color: 0x1a4d2e, roughness: 0.88 });
 
         colliders.push({ minX: ROUND_X - 11.5, maxX: ROUND_X + 11.5, minZ: ROUND_Z - 11.5, maxZ: ROUND_Z + 11.5 });
 
@@ -512,41 +595,35 @@
                 const cz = gz * BLOCK_SIZE;
                 const areaName = districtNames[Math.abs(gx * 3 + gz * 5) % districtNames.length];
 
-                // Узлы дорог на перекрёстках (строго по сетке дорог!)
                 if (gx < GRID_RADIUS && gz < GRID_RADIUS) {
                     const rx = cx + BLOCK_SIZE / 2;
                     const rz = cz + BLOCK_SIZE / 2;
-                    // Исключаем центр круговой развязки
                     if (Math.hypot(rx - ROUND_X, rz - ROUND_Z) > 15) {
                         roadNodes.push({ x: rx, z: rz, area: areaName });
                     }
-
-                    // Светофоры
                     if ((gx + gz) % 2 === 0 && Math.abs(rx - RIVER_X) > 12) {
-                        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 4.5, 8), matConcrete);
-                        pole.position.set(rx - 7.5, 2.25, rz - 7.5);
+                        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 4.4, 8), railMat);
+                        pole.position.set(rx - 7.5, 2.2, rz - 7.5);
                         const bulbMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
-                        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), bulbMat);
-                        bulb.position.set(rx - 7.5, 4.3, rz - 7.5);
+                        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), bulbMat);
+                        bulb.position.set(rx - 7.5, 4.2, rz - 7.5);
                         scene.add(pole, bulb);
                         trafficLights.push({ mat: bulbMat });
                     }
                 }
 
-                // Пропускаем квартал, по которому проходит река
                 if (gx === 2) continue;
 
                 const hash = Math.abs(gx * 11 + gz * 17);
-                const archType = hash % 4; // 0: Цилиндрический небоскрёб, 1: Ступенчатая башня со шпилем, 2: Угловой ЖК, 3: Сквер с деревьями
+                const archType = hash % 4;
 
                 if (archType === 3) {
-                    // Зелёный парк с группой деревьев
                     for (let tx = -1; tx <= 1; tx += 2) {
                         for (let tz = -1; tz <= 1; tz += 2) {
                             const px = cx + tx * 7, pz = cz + tz * 7;
-                            const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 2.5, 6), trunkMat);
-                            tr.position.set(px, 1.25, pz);
-                            const cr = new THREE.Mesh(new THREE.DodecahedronGeometry(2.4, 1), crownMat);
+                            const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 2.6, 6), trunkMat);
+                            tr.position.set(px, 1.3, pz);
+                            const cr = new THREE.Mesh(new THREE.DodecahedronGeometry(2.3, 1), crownMat);
                             cr.position.set(px, 3.6, pz);
                             scene.add(tr, cr);
                         }
@@ -555,52 +632,38 @@
                 }
 
                 if (archType === 0) {
-                    // Цилиндрическая стеклянная башня (не квадратная!)
                     const rad = 13.5;
-                    const h = 32 + (hash % 36);
-                    const tower = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad + 1, h, 20), matGlass);
+                    const h = 34 + (hash % 36);
+                    const tower = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad + 0.8, h, 24), matTowerGlass);
                     tower.position.set(cx, h / 2, cz);
                     tower.castShadow = true; tower.receiveShadow = true;
-                    scene.add(tower);
-
-                    // Светящиеся неоновые кольца
-                    for (let y = 8; y < h - 4; y += 9) {
-                        const ring = new THREE.Mesh(new THREE.TorusGeometry(rad + 0.35, 0.25, 6, 24), cyanNeonMat);
-                        ring.rotation.x = Math.PI / 2;
-                        ring.position.set(cx, y, cz);
-                        scene.add(ring);
-                    }
+                    const roofCap = new THREE.Mesh(new THREE.CylinderGeometry(rad - 1.5, rad, 1.5, 24), railMat);
+                    roofCap.position.set(cx, h + 0.75, cz);
+                    scene.add(tower, roofCap);
                     colliders.push({ minX: cx - rad - 1, maxX: cx + rad + 1, minZ: cz - rad - 1, maxZ: cz + rad + 1 });
                 } else if (archType === 1) {
-                    // Ступенчатый небоскрёб со шпилем (в духе сталинских высоток / Сити)
-                    const h1 = 22 + (hash % 14);
-                    const tier1 = new THREE.Mesh(new THREE.BoxGeometry(28, h1, 28), matConcrete);
+                    const h1 = 24 + (hash % 14);
+                    const tier1 = new THREE.Mesh(new THREE.BoxGeometry(28, h1, 28), matModernConcrete);
                     tier1.position.set(cx, h1 / 2, cz);
                     tier1.castShadow = true;
-                    const tier2 = new THREE.Mesh(new THREE.BoxGeometry(18, 16, 18), matConcrete);
+                    const tier2 = new THREE.Mesh(new THREE.BoxGeometry(18, 16, 18), matModernConcrete);
                     tier2.position.set(cx, h1 + 8, cz);
-                    const spire = new THREE.Mesh(new THREE.ConeGeometry(1.5, 12, 8), cyanNeonMat);
-                    spire.position.set(cx, h1 + 22, cz);
-                    const winBand = new THREE.Mesh(new THREE.BoxGeometry(28.3, 1.5, 28.3), litWinMat);
-                    winBand.position.set(cx, h1 - 4, cz);
-                    scene.add(tier1, tier2, spire, winBand);
+                    const spire = new THREE.Mesh(new THREE.ConeGeometry(1.2, 11, 8), railMat);
+                    spire.position.set(cx, h1 + 21.5, cz);
+                    scene.add(tier1, tier2, spire);
                     colliders.push({ minX: cx - 15, maxX: cx + 15, minZ: cz - 15, maxZ: cz + 15 });
                 } else {
-                    // Жилой комплекс с покатой крышей и деревьями у подъезда
-                    const h = 15 + (hash % 16);
-                    const house = new THREE.Mesh(new THREE.BoxGeometry(28, h, 24), matTerracotta);
+                    const h = 16 + (hash % 16);
+                    const house = new THREE.Mesh(new THREE.BoxGeometry(28, h, 24), matWarmBrick);
                     house.position.set(cx, h / 2, cz);
                     house.castShadow = true;
-                    const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 19, 5, 4), matConcrete);
+                    const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 19.2, 4.5, 4), railMat);
                     roof.rotation.y = Math.PI / 4;
-                    roof.position.set(cx, h + 2.5, cz);
-                    const winStrip = new THREE.Mesh(new THREE.BoxGeometry(28.3, 1.2, 24.3), litWinMat);
-                    winStrip.position.set(cx, h - 3.5, cz);
-                    scene.add(house, roof, winStrip);
+                    roof.position.set(cx, h + 2.25, cz);
+                    scene.add(house, roof);
                     colliders.push({ minX: cx - 15, maxX: cx + 15, minZ: cz - 13, maxZ: cz + 13 });
                 }
 
-                // Деревья на углах квартала
                 const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 2.0, 6), trunkMat);
                 tr.position.set(cx + 16, 1.0, cz + 16);
                 const cr = new THREE.Mesh(new THREE.DodecahedronGeometry(1.7, 1), crownMat);
@@ -609,7 +672,7 @@
             }
         }
 
-        // --- 5. СГЛАЖЕННЫЙ 3D-АВТОМОБИЛЬ (НЕ КВАДРАТНЫЙ!) ---
+        // --- РЕАЛИСТИЧНЫЙ 3D-АВТОМОБИЛЬ (С ПОЛНОЦЕННЫМ ОСТЕКЛЕНИЕМ, ЗЕРКАЛАМИ И ДИФФУЗОРОМ) ---
         const CARS_DB = [
             { id: 'vesta', name: 'Lada Vesta Taxi', tariff: 'Эконом', price: 0, maxSpd: 36, accel: 23, owned: true },
             { id: 'sonata', name: 'Hyundai Sonata', tariff: 'Комфорт', price: 3500, maxSpd: 43, accel: 28, owned: false },
@@ -622,79 +685,99 @@
         carGroup.position.set(BLOCK_SIZE / 2, 0, BLOCK_SIZE / 2);
         scene.add(carGroup);
 
-        // Аэродинамический профиль кузова через ExtrudeGeometry с фасками
-        const carShape = new THREE.Shape();
-        carShape.moveTo(-2.25, 0.32); // Задний бампер низ
-        carShape.lineTo(-2.25, 0.85); // Задний бампер верх
-        carShape.lineTo(-1.85, 0.98); // Багажник
-        carShape.lineTo(-1.15, 1.46); // Заднее стекло (покатое)
-        carShape.lineTo(0.45, 1.48);  // Крыша
-        carShape.lineTo(1.25, 0.98);  // Лобовое стекло (покатое)
-        carShape.lineTo(2.22, 0.82);  // Капот
-        carShape.lineTo(2.28, 0.32);  // Передний бампер
-        carShape.closePath();
+        // Нижняя часть кузова (капот, двери, крылья, багажник)
+        const lowerShape = new THREE.Shape();
+        lowerShape.moveTo(-2.28, 0.30);
+        lowerShape.lineTo(-2.24, 0.94); // Крышка багажника
+        lowerShape.lineTo(1.22, 0.96);  // Поясная линия окон
+        lowerShape.lineTo(2.24, 0.80);  // Покатый капот
+        lowerShape.lineTo(2.30, 0.30);  // Передний бампер
+        lowerShape.closePath();
 
-        const extrudeSettings = { depth: 1.76, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.14, bevelThickness: 0.14 };
-        const carGeo = new THREE.ExtrudeGeometry(carShape, extrudeSettings);
-        // Центрируем и поворачиваем профиль вдоль оси Z
-        carGeo.translate(0, 0, -0.88);
-        carGeo.rotateY(-Math.PI / 2);
+        const lowerGeo = new THREE.ExtrudeGeometry(lowerShape, { depth: 1.78, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.12, bevelThickness: 0.12 });
+        lowerGeo.translate(0, 0, -0.89);
+        lowerGeo.rotateY(-Math.PI / 2);
 
-        const bodyMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.45, roughness: 0.22 });
-        const chassis = new THREE.Mesh(carGeo, bodyMat);
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.55, roughness: 0.22 });
+        const chassis = new THREE.Mesh(lowerGeo, bodyMat);
         chassis.castShadow = true;
         carGroup.add(chassis);
 
-        // Тонированное остекление кабины (обтекаемый купол)
-        const glassDome = new THREE.Mesh(
-            new THREE.BoxGeometry(1.74, 0.44, 1.85),
-            new THREE.MeshStandardMaterial({ color: 0x090e1a, metalness: 0.9, roughness: 0.1 })
-        );
-        glassDome.position.set(0, 1.24, -0.22);
-        carGroup.add(glassDome);
+        // Отдельный верхний модуль кабины со скошенными стёклами (чтобы заднее стекло не тонуло в кузове!)
+        const cabinShape = new THREE.Shape();
+        cabinShape.moveTo(-1.72, 0.94); // Нижний край заднего стекла
+        cabinShape.lineTo(-1.05, 1.46); // Верх заднего стекла
+        cabinShape.lineTo(0.45, 1.48);  // Крыша
+        cabinShape.lineTo(1.18, 0.95);  // Нижний край лобового стекла
+        cabinShape.closePath();
+
+        const cabinGeo = new THREE.ExtrudeGeometry(cabinShape, { depth: 1.54, bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: 0.08, bevelThickness: 0.08 });
+        cabinGeo.translate(0, 0, -0.77);
+        cabinGeo.rotateY(-Math.PI / 2);
+
+        const glassMat = new THREE.MeshStandardMaterial({ color: 0x070b14, metalness: 0.92, roughness: 0.08 });
+        const cabinGlass = new THREE.Mesh(cabinGeo, glassMat);
+        carGroup.add(cabinGlass);
+
+        // Накладка крыши в цвет кузова
+        const roofPanel = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.06, 1.46), bodyMat);
+        roofPanel.position.set(0, 1.53, -0.30);
+        carGroup.add(roofPanel);
+
+        // Боковые зеркала заднего вида
+        [-0.98, 0.98].forEach(mx => {
+            const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.16), bodyMat);
+            mirror.position.set(mx, 1.04, 0.52);
+            carGroup.add(mirror);
+        });
+
+        // Задний чёрный диффузор, выхлопные трубы и спойлер
+        const trimMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.6 });
+        const rearDiffuser = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.22, 0.14), trimMat);
+        rearDiffuser.position.set(0, 0.34, -2.35);
+        const spoiler = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.06, 0.24), trimMat);
+        spoiler.position.set(0, 1.05, -2.18);
+        carGroup.add(rearDiffuser, spoiler);
 
         // Светодиодные фары и задние фонари
-        const headLightMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
-        [-0.65, 0.65].forEach(lx => {
-            const hl = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), headLightMat);
-            hl.scale.set(1.5, 0.7, 0.5);
-            hl.position.set(lx, 0.68, 2.35);
-            carGroup.add(hl);
+        const headLightMat = new THREE.MeshBasicMaterial({ color: 0xf0f9ff });
+        [-0.66, 0.66].forEach(lx => {
+            const hl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.1), headLightMat);
+            hl.position.set(lx, 0.68, 2.38);
+            const tl = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.14, 0.08), new THREE.MeshBasicMaterial({ color: 0xdc2626 }));
+            tl.position.set(lx, 0.78, -2.36);
+            carGroup.add(hl, tl);
         });
-        const tailMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
-        const tailBar = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.12, 0.08), tailMat);
-        tailBar.position.set(0, 0.78, -2.35);
-        carGroup.add(tailBar);
 
-        // Светящийся шашечный плафон TAXI
+        // Шашечный плафон TAXI
         const taxiSign = new THREE.Mesh(
-            new THREE.BoxGeometry(0.76, 0.2, 0.32),
-            new THREE.MeshStandardMaterial({ color: 0xff6a00, emissive: 0xff6a00, emissiveIntensity: 0.95 })
+            new THREE.BoxGeometry(0.74, 0.18, 0.30),
+            new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xf97316, emissiveIntensity: 0.85 })
         );
-        taxiSign.position.set(0, 1.66, -0.15);
+        taxiSign.position.set(0, 1.64, -0.25);
         carGroup.add(taxiSign);
 
-        // 3D-салон с рулём для камеры от 1-го лица
+        // 3D-салон с рулём
         const cockpitGroup = new THREE.Group();
         cockpitGroup.visible = false;
-        const dashMesh = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.35, 0.55), new THREE.MeshStandardMaterial({ color: 0x111827 }));
-        dashMesh.position.set(0, 0.95, 0.75);
-        const steeringWheel = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.03, 8, 20), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
-        steeringWheel.position.set(-0.38, 1.15, 0.48);
+        const dashMesh = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.34, 0.52), trimMat);
+        dashMesh.position.set(0, 0.94, 0.72);
+        const steeringWheel = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.028, 8, 20), trimMat);
+        steeringWheel.position.set(-0.38, 1.14, 0.45);
         steeringWheel.rotation.x = -0.35;
         cockpitGroup.add(dashMesh, steeringWheel);
         carGroup.add(cockpitGroup);
 
         // Колёса с литыми дисками
         const wheels = [];
-        const tireGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.32, 20);
+        const tireGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.32, 22);
         tireGeo.rotateZ(Math.PI / 2);
-        const tireMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 });
-        const rimGeo = new THREE.CylinderGeometry(0.26, 0.26, 0.34, 14);
+        const tireMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.82 });
+        const rimGeo = new THREE.CylinderGeometry(0.27, 0.27, 0.34, 16);
         rimGeo.rotateZ(Math.PI / 2);
-        const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.2 });
+        const rimMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.88, roughness: 0.18 });
 
-        [[-1.02, 0.42, 1.4], [1.02, 0.42, 1.4], [-1.02, 0.42, -1.4], [1.02, 0.42, -1.4]].forEach(pos => {
+        [[-1.0, 0.42, 1.4], [1.0, 0.42, 1.4], [-1.0, 0.42, -1.4], [1.0, 0.42, -1.4]].forEach(pos => {
             const wGroup = new THREE.Group();
             wGroup.add(new THREE.Mesh(tireGeo, tireMat), new THREE.Mesh(rimGeo, rimMat));
             wGroup.position.set(...pos);
@@ -704,24 +787,28 @@
 
         window.paintCar = function(hex) { bodyMat.color.setHex(hex); };
 
-        // --- 6. СГЛАЖЕННЫЙ ТРАФИК ---
+        // --- ТРАФИК (С ТАКИМ ЖЕ СГЛАЖЕННЫМ КУЗОВОМ И СТЁКЛАМИ) ---
         const trafficCars = [];
         let trafficEnabled = true;
-        const tColors = [0x94a3b8, 0x3b82f6, 0xef4444, 0xf8fafc, 0x10b981];
+        const tColors = [0x64748b, 0x1d4ed8, 0xb91c1c, 0xe2e8f0, 0x0f766e];
         for (let i = 0; i < 16; i++) {
-            const tm = new THREE.Mesh(carGeo, new THREE.MeshStandardMaterial({ color: tColors[i % tColors.length], metalness: 0.4, roughness: 0.3 }));
-            tm.scale.set(0.95, 0.95, 0.95);
+            const tGroup = new THREE.Group();
+            const tBody = new THREE.Mesh(lowerGeo, new THREE.MeshStandardMaterial({ color: tColors[i % tColors.length], metalness: 0.5, roughness: 0.25 }));
+            const tGlass = new THREE.Mesh(cabinGeo, glassMat);
+            tGroup.add(tBody, tGlass);
+            tGroup.scale.set(0.95, 0.95, 0.95);
+
             const node = roadNodes[(i * 5) % roadNodes.length];
             const axis = i % 2 === 0 ? 'x' : 'z';
             const dir = i % 4 < 2 ? 1 : -1;
-            tm.position.set(node.x, 0, node.z);
-            tm.rotation.y = axis === 'x' ? (dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (dir > 0 ? 0 : Math.PI);
-            scene.add(tm);
-            trafficCars.push({ mesh: tm, axis, dir, spd: 11 + (i % 5) });
+            tGroup.position.set(node.x, 0, node.z);
+            tGroup.rotation.y = axis === 'x' ? (dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (dir > 0 ? 0 : Math.PI);
+            scene.add(tGroup);
+            trafficCars.push({ mesh: tGroup, axis, dir, spd: 11 + (i % 5) });
         }
         window.toggleTraffic = function(v) { trafficEnabled = v; trafficCars.forEach(t => t.mesh.visible = v); };
 
-        // --- 7. GPS-ЛИНИЯ МАРШРУТА И СМАРТФОН ЗАКАЗОВ ---
+        // --- GPS-ЛИНИЯ И СМАРТФОН ЗАКАЗОВ ---
         let isPlaying = false;
         let money = 2500;
         let gameMode = 'career';
@@ -737,7 +824,6 @@
         targetMarker.visible = false;
         scene.add(targetMarker);
 
-        // Светящаяся 3D-линия GPS-навигатора на дороге от машины до цели
         const gpsLineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]);
         const gpsLineMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, linewidth: 3 });
         const gpsLine = new THREE.Line(gpsLineGeo, gpsLineMat);
@@ -793,7 +879,7 @@
                     <div style="font-weight:700; font-size:13px;">${o.client} · ${o.dist} м</div>
                     <div style="font-size:11px; color:#94a3b8;">${o.pickup.area} → ${o.dropoff.area}</div>
                     ${o.locked
-                        ? `<button class="job-btn" style="background:#334155; color:#94a3b8;" disabled>Нужно авто Комфорт/Бизнес</button>`
+                        ? `<button class="job-btn" style="background:#334155; color:#94a3b8;" disabled>Требуется Комфорт/Бизнес</button>`
                         : `<button class="job-btn" onclick="acceptOrder(${idx})">Принять заказ</button>`}
                 </div>
             `).join('');
@@ -898,13 +984,13 @@
             document.querySelectorAll('#msec-settings .opt-card').forEach(b => b.classList.toggle('selected', b.dataset.preset === preset));
             const dpr = window.devicePixelRatio || 1;
             if (preset === 'ultra') {
-                renderer.setPixelRatio(Math.min(dpr, 2)); renderer.shadowMap.enabled = true; camera.far = 550; scene.fog.density = 0.0028;
+                renderer.setPixelRatio(Math.min(dpr, 2)); renderer.shadowMap.enabled = true; camera.far = 560; scene.fog.density = 0.0024;
             } else if (preset === 'high') {
-                renderer.setPixelRatio(Math.min(dpr, 1.5)); renderer.shadowMap.enabled = true; camera.far = 420; scene.fog.density = 0.0034;
+                renderer.setPixelRatio(Math.min(dpr, 1.5)); renderer.shadowMap.enabled = true; camera.far = 430; scene.fog.density = 0.0030;
             } else if (preset === 'medium') {
-                renderer.setPixelRatio(1.0); renderer.shadowMap.enabled = false; camera.far = 270; scene.fog.density = 0.0055;
+                renderer.setPixelRatio(1.0); renderer.shadowMap.enabled = false; camera.far = 280; scene.fog.density = 0.0050;
             } else {
-                renderer.setPixelRatio(0.75); renderer.shadowMap.enabled = false; camera.far = 190; scene.fog.density = 0.008;
+                renderer.setPixelRatio(0.75); renderer.shadowMap.enabled = false; camera.far = 200; scene.fog.density = 0.0075;
             }
             camera.updateProjectionMatrix();
             renderer.setSize(window.innerWidth, window.innerHeight);
@@ -954,19 +1040,24 @@
         let timeMode = 0;
         window.cycleTimeOfDay = function() {
             timeMode = (timeMode + 1) % 3;
-            if (timeMode === 0) { scene.background.setHex(0x131d31); scene.fog.color.setHex(0x131d31); dirLight.intensity = 1.45; }
-            else if (timeMode === 1) { scene.background.setHex(0x04070f); scene.fog.color.setHex(0x04070f); dirLight.intensity = 0.45; }
-            else { scene.background.setHex(0x38bdf8); scene.fog.color.setHex(0x7dd3fc); dirLight.intensity = 1.8; }
+            const sp = skyPresets[timeMode];
+            skyDome.material.map = createSkyTexture(sp.top, sp.mid, sp.bot);
+            skyDome.material.needsUpdate = true;
+            scene.fog.color.setHex(sp.fog);
+            dirLight.color.setHex(sp.sunCol);
+            dirLight.intensity = sp.sunInt;
+            hemiLight.intensity = sp.hemiInt;
         };
 
         let camMode = 0;
         window.cycleCamera = function() {
             camMode = (camMode + 1) % 3;
             cockpitGroup.visible = (camMode === 1);
-            glassDome.visible = (camMode !== 1);
+            cabinGlass.visible = (camMode !== 1);
+            roofPanel.visible = (camMode !== 1);
         };
 
-        // --- ГЛАВНЫЙ ЦИКЛ ФИЗИКИ, GPS-ЛИНИИ И СИНХРОННОГО РАДАРА ---
+        // --- ГЛАВНЫЙ ЦИКЛ ФИЗИКИ И РЕНДЕРА ---
         let speed = 0, heading = 0, steerAngle = 0;
         const mapCanvas = document.getElementById('minimap');
         const mctx = mapCanvas.getContext('2d');
@@ -1002,7 +1093,7 @@
                 const orbitAng = now * 0.00045;
                 camera.position.set(
                     carGroup.position.x + Math.sin(orbitAng) * 7.8,
-                    3.2,
+                    3.1,
                     carGroup.position.z + Math.cos(orbitAng) * 7.8
                 );
                 camera.lookAt(carGroup.position.x, 1.1, carGroup.position.z);
@@ -1029,7 +1120,6 @@
             const nextX = carGroup.position.x + Math.sin(heading) * speed * dt;
             const nextZ = carGroup.position.z + Math.cos(heading) * speed * dt;
 
-            // Проверка на попадание в воду реки (вне мостов)
             let inRiver = false;
             if (Math.abs(nextX - RIVER_X) < RIVER_WIDTH / 2 - 1.2) {
                 let onBridge = false;
@@ -1059,7 +1149,6 @@
             document.getElementById('speed-val').textContent = kmh;
             document.getElementById('gear-val').textContent = speed < -0.2 ? 'R' : (kmh === 0 ? 'P' : 'D');
 
-            // Обновление 3D GPS-маршрута по улицам (Г-образная траектория по сетке дорог)
             if (targetMarker.visible) {
                 targetMarker.scale.setScalar(1 + Math.sin(now * 0.006) * 0.12);
                 const pStart = new THREE.Vector3(carGroup.position.x, 0.18, carGroup.position.z);
@@ -1078,7 +1167,8 @@
                 } else if (missionStage === 'dropoff' && distToM < 5.0 && kmh < 18) {
                     money += activeOrder.reward;
                     document.getElementById('hud-money').textContent = money.toLocaleString('ru-RU') + ' ₽';
-                    document.getElementById('mission-text').textContent = `✅ Доставлено! +${activeOrder.reward} ₽`;
+                    document.getElementById('mission-text').
+document.getElementById('mission-text').textContent = `✅ Доставлено! +${activeOrder.reward} ₽`;
                     activeOrder = null; missionStage = 'none'; targetMarker.visible = false; gpsLine.visible = false;
                     generateOrders();
                 } else if (missionStage === 'checkpoint' && distToM < 5.8) {
@@ -1105,19 +1195,15 @@
                 camera.lookAt(carGroup.position.x, 1.0, carGroup.position.z);
             }
 
-            // --- ИСПРАВЛЕННЫЙ СИНХРОННЫЙ РАДАР С РЕКОЙ, КОЛЬЦОМ И GPS-ЛИНИЕЙ ---
             mctx.clearRect(0, 0, 104, 104);
             mctx.save();
             mctx.translate(52, 52);
-            // Корректный поворот карты относительно взгляда камеры (вперёд по heading = вверх на радаре)
             mctx.rotate(heading - Math.PI);
 
             const scale = 0.34;
-            // Река на радаре
-            mctx.fillStyle = '#0284c7';
+            mctx.fillStyle = '#0369a1';
             mctx.fillRect((RIVER_X - RIVER_WIDTH / 2 - carGroup.position.x) * scale, -220, RIVER_WIDTH * scale, 440);
 
-            // Кварталы
             mctx.fillStyle = '#1e293b';
             for (let gx = -GRID_RADIUS; gx <= GRID_RADIUS; gx++) {
                 if (gx === 2) continue;
@@ -1129,20 +1215,17 @@
                 }
             }
 
-            // Кольцевая площадь на радаре
-            mctx.fillStyle = '#15803d';
+            mctx.fillStyle = '#1c3d2e';
             mctx.beginPath();
             mctx.arc((ROUND_X - carGroup.position.x) * scale, (ROUND_Z - carGroup.position.z) * scale, 11 * scale, 0, Math.PI * 2);
             mctx.fill();
 
-            // GPS-линия и точка цели на радаре
             if (targetMarker.visible) {
                 const tx = (targetMarker.position.x - carGroup.position.x) * scale;
                 const tz = (targetMarker.position.z - carGroup.position.z) * scale;
                 mctx.strokeStyle = missionStage === 'pickup' ? '#22c55e' : '#facc15';
                 mctx.lineWidth = 2.5;
                 mctx.beginPath();
-                mctx.move
                 mctx.moveTo(0, 0); mctx.lineTo(tx, 0); mctx.lineTo(tx, tz);
                 mctx.stroke();
 
@@ -1153,7 +1236,6 @@
             }
             mctx.restore();
 
-            // Стрелка игрока строго вверх
             mctx.fillStyle = '#facc15';
             mctx.beginPath(); mctx.moveTo(52, 45); mctx.lineTo(57, 57); mctx.lineTo(52, 54); mctx.lineTo(47, 57); mctx.closePath(); mctx.fill();
 
