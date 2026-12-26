@@ -87,9 +87,17 @@
         .nav-bar-top {
             position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%;
             transform: translateX(-50%); z-index: 9;
-            background: rgba(8, 13, 26, 0.84); border: 1px solid rgba(250, 204, 21, 0.45);
+            background: rgba(8, 13, 26, 0.86); border: 1px solid rgba(250, 204, 21, 0.45);
             border-radius: 12px; padding: 6px 14px; font-size: 12px; font-weight: 700; color: #fde047;
             pointer-events: none; white-space: nowrap;
+        }
+
+        /* Уведомление о штрафе / событии */
+        #toast-alert {
+            position: fixed; top: 56px; left: 50%; transform: translateX(-50%);
+            z-index: 25; padding: 7px 16px; border-radius: 10px;
+            background: rgba(220, 38, 38, 0.9); color: #fff;
+            font-size: 12px; font-weight: 800; display: none; pointer-events: none;
         }
 
         #driver-phone {
@@ -111,16 +119,17 @@
             position: fixed; bottom: max(12px, env(safe-area-inset-bottom)); left: 16px; right: 16px;
             z-index: 10; display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none;
         }
-        .ctrl-cluster { display: flex; gap: 12px; pointer-events: auto; align-items: flex-end; }
+        .ctrl-cluster { display: flex; gap: 10px; pointer-events: auto; align-items: flex-end; }
         .pedal-btn {
-            width: 68px; height: 68px; border-radius: 18px;
+            width: 66px; height: 66px; border-radius: 18px;
             background: rgba(10, 16, 32, 0.64); backdrop-filter: blur(8px);
             border: 2px solid rgba(255, 255, 255, 0.22); color: #fff; font-size: 20px; font-weight: 900;
             display: flex; align-items: center; justify-content: center; cursor: pointer;
         }
         .pedal-btn:active, .pedal-btn.pressed { background: rgba(56, 189, 248, 0.45); border-color: #38bdf8; transform: scale(0.95); }
         .gas-tall { height: 88px; width: 64px; border-color: rgba(74, 222, 128, 0.55); font-size: 13px; }
-        .brake-wide { height: 60px; width: 72px; border-color: rgba(248, 113, 113, 0.55); font-size: 12px; }
+        .brake-wide { height: 60px; width: 70px; border-color: rgba(248, 113, 113, 0.55); font-size: 12px; }
+        .horn-btn { height: 48px; width: 48px; border-radius: 14px; font-size: 18px; border-color: rgba(250, 204, 21, 0.5); }
 
         #wheel-ctrl {
             display: none; width: 126px; height: 126px; border-radius: 50%;
@@ -205,6 +214,10 @@
                     <span class="g-val" style="color:#4ade80;" id="hud-money">2 500 ₽</span>
                 </div>
                 <div class="g-item">
+                    <span class="g-lbl">Топливо</span>
+                    <span class="g-val" style="color:#facc15;" id="hud-fuel">100%</span>
+                </div>
+                <div class="g-item">
                     <span class="g-lbl">FPS</span>
                     <span class="g-val" style="color:#38bdf8;" id="hud-fps">60</span>
                 </div>
@@ -215,6 +228,7 @@
             <button class="icon-btn phone-alert" onclick="togglePhone()" title="Заказы">
                 📱<span class="badge-dot" id="orders-badge">4</span>
             </button>
+            <button class="icon-btn" onclick="toggleSound()" id="sound-btn" title="Звук">🔊</button>
             <button class="icon-btn" onclick="cycleCamera()" title="Камера">🎥</button>
             <button class="icon-btn" onclick="cycleTimeOfDay()" title="Время суток">🌇</button>
             <button class="icon-btn" onclick="openGameModal('modes')" title="Пауза">⏸</button>
@@ -222,6 +236,7 @@
     </div>
 
     <div class="nav-bar-top" id="mission-text">📱 Откройте смартфон справа и примите заказ</div>
+    <div id="toast-alert">🚨 Штраф за нарушение ПДД: -250 ₽</div>
 
     <!-- Игровой смартфон заказов -->
     <div id="driver-phone">
@@ -246,6 +261,7 @@
         </div>
 
         <div class="ctrl-cluster">
+            <button class="pedal-btn horn-btn" onpointerdown="playHorn()" title="Клаксон">📯</button>
             <button class="pedal-btn brake-wide" id="btn-brake">СТОП<br><span style="font-size:9px;">/ R</span></button>
             <button class="pedal-btn gas-tall" id="btn-gas">ГАЗ</button>
         </div>
@@ -267,11 +283,11 @@
 
         <div id="msec-modes" class="m-sec">
             <div class="opt-card selected" id="mode-career" onclick="setGameMode('career')">
-                <div><strong>🚖 Карьера таксиста</strong><div style="font-size:11px; color:#94a3b8;">Заказы через телефон, GPS-навигатор и заработок</div></div>
+                <div><strong>🚖 Карьера таксиста</strong><div style="font-size:11px; color:#94a3b8;">Заказы через телефон, посадка/высадка пассажиров и чаевые</div></div>
                 <span>✓</span>
             </div>
             <div class="opt-card" id="mode-freeroam" onclick="setGameMode('freeroam')">
-                <div><strong>🛣 Свободный город</strong><div style="font-size:11px; color:#94a3b8;">Мосты, набережная и центр без ограничений</div></div>
+                <div><strong>🛣 Свободный город</strong><div style="font-size:11px; color:#94a3b8;">Мосты, набережная и АЗС без ограничений</div></div>
                 <span>→</span>
             </div>
             <div class="opt-card" id="mode-timeattack" onclick="setGameMode('timeattack')">
@@ -343,6 +359,77 @@
         initWorld();
     })();
 
+    // --- ЗВУКОВОЙ ДВИЖОК (МОТОР + КЛАКСОН + СИГНАЛ ЗАКАЗА) ---
+    let audioCtx = null, engineOsc = null, engineGain = null, soundEnabled = true;
+
+    function initAudio() {
+        if (audioCtx) return;
+        try {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            engineOsc = audioCtx.createOscillator();
+            const filter = audioCtx.createBiquadFilter();
+            engineGain = audioCtx.createGain();
+
+            engineOsc.type = 'sawtooth';
+            engineOsc.frequency.value = 48;
+            filter.type = 'lowpass';
+            filter.frequency.value = 160;
+            engineGain.gain.value = 0.0;
+
+            engineOsc.connect(filter);
+            filter.connect(engineGain);
+            engineGain.connect(audioCtx.destination);
+            engineOsc.start();
+        } catch (e) {}
+    }
+
+    window.toggleSound = function() {
+        soundEnabled = !soundEnabled;
+        document.getElementById('sound-btn').textContent = soundEnabled ? '🔊' : '🔇';
+        if (!soundEnabled && engineGain) engineGain.gain.value = 0;
+    };
+
+    window.playHorn = function() {
+        initAudio();
+        if (!audioCtx || !soundEnabled) return;
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const now = audioCtx.currentTime;
+        [340, 420].forEach(freq => {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now);
+            g.gain.setValueAtTime(0.12, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+            osc.connect(g); g.connect(audioCtx.destination);
+            osc.start(now); osc.stop(now + 0.36);
+        });
+    };
+
+    function playCashSound() {
+        if (!audioCtx || !soundEnabled) return;
+        const now = audioCtx.currentTime;
+        [523, 659, 784].forEach((f, idx) => {
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            o.type = 'sine';
+            o.frequency.setValueAtTime(f, now + idx * 0.08);
+            g.gain.setValueAtTime(0.12, now + idx * 0.08);
+            g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.25);
+            o.connect(g); g.connect(audioCtx.destination);
+            o.start(now + idx * 0.08); o.stop(now + idx * 0.08 + 0.26);
+        });
+    }
+
+    function showToast(text, isGood = false) {
+        const el = document.getElementById('toast-alert');
+        el.textContent = text;
+        el.style.background = isGood ? 'rgba(22, 163, 74, 0.92)' : 'rgba(220, 38, 38, 0.92)';
+        el.style.display = 'block';
+        clearTimeout(el._timer);
+        el._timer = setTimeout(() => { el.style.display = 'none'; }, 2600);
+    }
+
     function initWorld() {
         const canvas = document.getElementById('game-canvas');
         const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -354,7 +441,7 @@
 
         const scene = new THREE.Scene();
 
-        // --- ПРОЦЕДУРНОЕ НЕБО С АТМОСФЕРНЫМ ГРАДИЕНТОМ ---
+        // --- СПЛОШНОЕ НЕБО БЕЗ ЧЁРНОГО ПРОВАЛА НА ГОРИЗОНТЕ ---
         function createSkyTexture(topHex, midHex, botHex) {
             const c = document.createElement('canvas');
             c.width = 32; c.height = 256;
@@ -369,19 +456,20 @@
         }
 
         const skyPresets = [
-            { top: '#0f1c38', mid: '#2c4975', bot: '#d97736', fog: 0x3b4863, sunCol: 0xffd6a5, sunInt: 1.55, hemiInt: 0.9 }, // Закат
-            { top: '#03060f', mid: '#091124', bot: '#162440', fog: 0x091124, sunCol: 0x7dd3fc, sunInt: 0.5, hemiInt: 0.45 }, // Ночь
-            { top: '#1d4ed8', mid: '#60a5fa', bot: '#dbeafe', fog: 0x93c5fd, sunCol: 0xffffff, sunInt: 1.85, hemiInt: 1.15 }  // Ясный день
+            { top: '#0f1c38', mid: '#2c4975', bot: '#d97736', fog: 0x3b4863, sunCol: 0xffd6a5, sunInt: 1.55, hemiInt: 0.9 },
+            { top: '#03060f', mid: '#091124', bot: '#162440', fog: 0x091124, sunCol: 0x7dd3fc, sunInt: 0.5, hemiInt: 0.45 },
+            { top: '#1d4ed8', mid: '#60a5fa', bot: '#dbeafe', fog: 0x93c5fd, sunCol: 0xffffff, sunInt: 1.85, hemiInt: 1.15 }
         ];
 
+        scene.background = new THREE.Color(skyPresets[0].fog);
         const skyDome = new THREE.Mesh(
-            new THREE.SphereGeometry(480, 24, 16),
-            new THREE.MeshBasicMaterial({ map: createSkyTexture(skyPresets[0].top, skyPresets[0].mid, skyPresets[0].bot), side: THREE.BackSide, depthWrite: false })
+            new THREE.SphereGeometry(850, 24, 16),
+            new THREE.MeshBasicMaterial({ map: createSkyTexture(skyPresets[0].top, skyPresets[0].mid, skyPresets[0].bot), side: THREE.BackSide, depthWrite: false, fog: false })
         );
         scene.add(skyDome);
-        scene.fog = new THREE.FogExp2(skyPresets[0].fog, 0.0028);
+        scene.fog = new THREE.FogExp2(skyPresets[0].fog, 0.0024);
 
-        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.3, 560);
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.3, 1000);
 
         const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x1e293b, skyPresets[0].hemiInt);
         scene.add(hemiLight);
@@ -396,7 +484,7 @@
         dirLight.shadow.camera.top = d; dirLight.shadow.camera.bottom = -d;
         scene.add(dirLight);
 
-        // --- РЕАЛИСТИЧНАЯ ТЕКСТУРА ДОРОЖНОГО ПОКРЫТИЯ И ТРОТУАРОВ ---
+        // --- ДОРОЖНАЯ СЕТКА ---
         const BLOCK_SIZE = 52;
         const GRID_RADIUS = 5;
         const CITY_SPAN = BLOCK_SIZE * (GRID_RADIUS * 2 + 1);
@@ -407,7 +495,6 @@
             c.width = 512; c.height = 512;
             const ctx = c.getContext('2d');
 
-            // Темно-серый текстурированный асфальт
             ctx.fillStyle = '#1f242d';
             ctx.fillRect(0, 0, 512, 512);
             for (let i = 0; i < 6500; i++) {
@@ -416,14 +503,6 @@
                 ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
             }
 
-            // Потёртости от колёс на полосах движения
-            ctx.fillStyle = 'rgba(12, 15, 22, 0.28)';
-            ctx.fillRect(0, 18, 512, 24);
-            ctx.fillRect(0, 470, 512, 24);
-            ctx.fillRect(18, 0, 24, 512);
-            ctx.fillRect(470, 0, 24, 512);
-
-            // Тротуарная плитка и газон
             const margin = 74;
             ctx.fillStyle = '#475569';
             ctx.beginPath();
@@ -435,7 +514,6 @@
             ctx.roundRect(margin + 12, margin + 12, 512 - (margin + 12) * 2, 512 - (margin + 12) * 2, 18);
             ctx.fill();
 
-            // Двойная сплошная и белые стоп-линии
             ctx.strokeStyle = 'rgba(234, 179, 8, 0.8)';
             ctx.lineWidth = 3;
             ctx.beginPath();
@@ -458,14 +536,14 @@
         }
 
         const ground = new THREE.Mesh(
-            new THREE.PlaneGeometry(CITY_SPAN, CITY_SPAN),
+            new THREE.PlaneGeometry(CITY_SPAN + 400, CITY_SPAN + 400),
             new THREE.MeshStandardMaterial({ map: createAsphaltTexture(), roughness: 0.86, metalness: 0.08 })
         );
         ground.rotation.x = -Math.PI / 2;
         ground.receiveShadow = true;
         scene.add(ground);
 
-        // --- РЕАЛИСТИЧНАЯ ТЕКСТУРА ФАСАДОВ ЗДАНИЙ С ОКНАМИ ---
+        // --- ФАСАДЫ ЗДАНИЙ ---
         function createFacadeTexture(baseColor, glassTint) {
             const c = document.createElement('canvas');
             c.width = 256; c.height = 512;
@@ -473,8 +551,7 @@
             ctx.fillStyle = baseColor;
             ctx.fillRect(0, 0, 256, 512);
 
-            const cols = 6, rows = 14;
-            const padX = 12, padY = 10;
+            const cols = 6, rows = 14, padX = 12, padY = 10;
             const wW = (256 - padX * (cols + 1)) / cols;
             const wH = (512 - padY * (rows + 1)) / rows;
 
@@ -485,35 +562,22 @@
                     const isLit = ((r * 7 + col * 13) % 5 === 0);
                     ctx.fillStyle = isLit ? '#fde68a' : glassTint;
                     ctx.fillRect(x, y, wW, wH);
-                    ctx.strokeStyle = 'rgba(15, 23, 42, 0.6)';
-                    ctx.lineWidth = 2;
-                    ctx.strokeRect(x, y, wW, wH);
                 }
             }
             const tex = new THREE.CanvasTexture(c);
-            tex.wrapS = THREE.RepeatWrapping;
-            tex.wrapT = THREE.RepeatWrapping;
+            tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
             return tex;
         }
 
-        const matTowerGlass = new THREE.MeshStandardMaterial({
-            map: createFacadeTexture('#16263e', '#254875'),
-            metalness: 0.65, roughness: 0.22
-        });
-        const matModernConcrete = new THREE.MeshStandardMaterial({
-            map: createFacadeTexture('#2b3545', '#172030'),
-            roughness: 0.6
-        });
-        const matWarmBrick = new THREE.MeshStandardMaterial({
-            map: createFacadeTexture('#473630', '#1a2232'),
-            roughness: 0.72
-        });
+        const matTowerGlass = new THREE.MeshStandardMaterial({ map: createFacadeTexture('#16263e', '#254875'), metalness: 0.65, roughness: 0.22 });
+        const matModernConcrete = new THREE.MeshStandardMaterial({ map: createFacadeTexture('#2b3545', '#172030'), roughness: 0.6 });
+        const matWarmBrick = new THREE.MeshStandardMaterial({ map: createFacadeTexture('#473630', '#1a2232'), roughness: 0.72 });
 
-        // --- РЕКА, ГРАНИТНАЯ НАБЕРЕЖНАЯ И РЕАЛИСТИЧНЫЙ БАЛОЧНЫЙ МОСТ ---
+        // --- РЕКА И МОСТЫ ---
         const RIVER_X = 2 * BLOCK_SIZE;
         const RIVER_WIDTH = 28;
         const riverMesh = new THREE.Mesh(
-            new THREE.PlaneGeometry(RIVER_WIDTH, CITY_SPAN + 240),
+            new THREE.PlaneGeometry(RIVER_WIDTH, CITY_SPAN + 400),
             new THREE.MeshStandardMaterial({ color: 0x073b5c, metalness: 0.9, roughness: 0.12 })
         );
         riverMesh.rotation.x = -Math.PI / 2;
@@ -522,7 +586,7 @@
 
         const quayMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.75 });
         [-1, 1].forEach(side => {
-            const quay = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.9, CITY_SPAN), quayMat);
+            const quay = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.9, CITY_SPAN + 200), quayMat);
             quay.position.set(RIVER_X + side * (RIVER_WIDTH / 2 + 1), 0.4, 0);
             scene.add(quay);
         });
@@ -535,20 +599,12 @@
             const bz = gz * BLOCK_SIZE + BLOCK_SIZE / 2;
             const deck = new THREE.Mesh(new THREE.BoxGeometry(RIVER_WIDTH + 6, 0.5, 14.5), bridgeDeckMat);
             deck.position.set(RIVER_X, 0.25, bz);
-            deck.receiveShadow = true;
             scene.add(deck);
 
-            // Бетонные быки-опоры под мостом и стальные отбойники с фонарями
-            [-7, 7].forEach(px => {
-                const pier = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 1.2, 12), quayMat);
-                pier.position.set(RIVER_X + px, 0.1, bz);
-                scene.add(pier);
-            });
             [-6.9, 6.9].forEach(zOff => {
                 const rail = new THREE.Mesh(new THREE.BoxGeometry(RIVER_WIDTH + 6, 0.85, 0.35), railMat);
                 rail.position.set(RIVER_X, 0.75, bz + zOff);
                 scene.add(rail);
-
                 [-8, 8].forEach(lx => {
                     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 3.6, 8), railMat);
                     post.position.set(RIVER_X + lx, 2.2, bz + zOff);
@@ -559,6 +615,37 @@
             });
         }
 
+        // --- АЗС (ЗАПРАВОЧНЫЕ СТАНЦИИ) ---
+        const gasStations = [
+            { x: -BLOCK_SIZE, z: BLOCK_SIZE },
+            { x: -2 * BLOCK_SIZE, z: -2 * BLOCK_SIZE }
+        ];
+        const roofOrangeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 });
+        const pumpMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
+
+        gasStations.forEach(gs => {
+            const canopy = new THREE.Mesh(new THREE.BoxGeometry(16, 0.8, 12), roofOrangeMat);
+            canopy.position.set(gs.x, 5.2, gs.z);
+            scene.add(canopy);
+            [-6, 6].forEach(px => {
+                [-4, 4].forEach(pz => {
+                    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 5.2, 8), railMat);
+                    col.position.set(gs.x + px, 2.6, gs.z + pz);
+                    scene.add(col);
+                });
+            });
+            const pump = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.8, 0.8), pumpMat);
+            pump.position.set(gs.x, 0.9, gs.z);
+            scene.add(pump);
+
+            const ring = new THREE.Mesh(
+                new THREE.RingGeometry(3.2, 4.2, 24).rotateX(-Math.PI / 2),
+                new THREE.MeshBasicMaterial({ color: 0xf97316, side: THREE.DoubleSide })
+            );
+            ring.position.set(gs.x, 0.07, gs.z + 3.2);
+            scene.add(ring);
+        });
+
         // --- ЦЕНТРАЛЬНАЯ КОЛЬЦЕВАЯ ПЛОЩАДЬ ---
         const ROUND_X = -BLOCK_SIZE / 2;
         const ROUND_Z = -BLOCK_SIZE / 2;
@@ -567,8 +654,6 @@
             new THREE.MeshStandardMaterial({ color: 0x1c3d2e, roughness: 0.85 })
         );
         roundaboutIsland.position.set(ROUND_X, 0.25, ROUND_Z);
-        scene.add(roundaboutIsland);
-
         const monumentBase = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 3.8, 3.2, 16), quayMat);
         monumentBase.position.set(ROUND_X, 1.8, ROUND_Z);
         const monumentSpire = new THREE.Mesh(
@@ -576,18 +661,16 @@
             new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.8, roughness: 0.25 })
         );
         monumentSpire.position.set(ROUND_X, 9.8, ROUND_Z);
-        scene.add(monumentBase, monumentSpire);
+        scene.add(roundaboutIsland, monumentBase, monumentSpire);
 
         // --- ЗАСТРОЙКА, ДЕРЕВЬЯ И СВЕТОФОРЫ ---
-        const colliders = [];
+        const colliders = [{ minX: ROUND_X - 11.5, maxX: ROUND_X + 11.5, minZ: ROUND_Z - 11.5, maxZ: ROUND_Z + 11.5 }];
         const roadNodes = [];
         const trafficLights = [];
         const districtNames = ["Тверской проспект", "Арбатская площадь", "Москва-Сити", "Кремлёвская набережная", "Парк Горького", "Ленинградский вокзал", "Садовое кольцо"];
 
         const trunkMat = new THREE.MeshStandardMaterial({ color: 0x453020, roughness: 0.9 });
         const crownMat = new THREE.MeshStandardMaterial({ color: 0x1a4d2e, roughness: 0.88 });
-
-        colliders.push({ minX: ROUND_X - 11.5, maxX: ROUND_X + 11.5, minZ: ROUND_Z - 11.5, maxZ: ROUND_Z + 11.5 });
 
         for (let gx = -GRID_RADIUS; gx <= GRID_RADIUS; gx++) {
             for (let gz = -GRID_RADIUS; gz <= GRID_RADIUS; gz++) {
@@ -608,11 +691,12 @@
                         const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), bulbMat);
                         bulb.position.set(rx - 7.5, 4.2, rz - 7.5);
                         scene.add(pole, bulb);
-                        trafficLights.push({ mat: bulbMat });
+                        trafficLights.push({ mat: bulbMat, x: rx, z: rz, isRed: false });
                     }
                 }
 
                 if (gx === 2) continue;
+                if (gasStations.some(g => Math.hypot(g.x - cx, g.z - cz) < 10)) continue;
 
                 const hash = Math.abs(gx * 11 + gz * 17);
                 const archType = hash % 4;
@@ -632,20 +716,16 @@
                 }
 
                 if (archType === 0) {
-                    const rad = 13.5;
-                    const h = 34 + (hash % 36);
+                    const rad = 13.5, h = 34 + (hash % 36);
                     const tower = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad + 0.8, h, 24), matTowerGlass);
                     tower.position.set(cx, h / 2, cz);
                     tower.castShadow = true; tower.receiveShadow = true;
-                    const roofCap = new THREE.Mesh(new THREE.CylinderGeometry(rad - 1.5, rad, 1.5, 24), railMat);
-                    roofCap.position.set(cx, h + 0.75, cz);
-                    scene.add(tower, roofCap);
+                    scene.add(tower);
                     colliders.push({ minX: cx - rad - 1, maxX: cx + rad + 1, minZ: cz - rad - 1, maxZ: cz + rad + 1 });
                 } else if (archType === 1) {
                     const h1 = 24 + (hash % 14);
                     const tier1 = new THREE.Mesh(new THREE.BoxGeometry(28, h1, 28), matModernConcrete);
-                    tier1.position.set(cx, h1 / 2, cz);
-                    tier1.castShadow = true;
+                    tier1.position.set(cx, h1 / 2, cz); tier1.castShadow = true;
                     const tier2 = new THREE.Mesh(new THREE.BoxGeometry(18, 16, 18), matModernConcrete);
                     tier2.position.set(cx, h1 + 8, cz);
                     const spire = new THREE.Mesh(new THREE.ConeGeometry(1.2, 11, 8), railMat);
@@ -655,24 +735,16 @@
                 } else {
                     const h = 16 + (hash % 16);
                     const house = new THREE.Mesh(new THREE.BoxGeometry(28, h, 24), matWarmBrick);
-                    house.position.set(cx, h / 2, cz);
-                    house.castShadow = true;
+                    house.position.set(cx, h / 2, cz); house.castShadow = true;
                     const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 19.2, 4.5, 4), railMat);
-                    roof.rotation.y = Math.PI / 4;
-                    roof.position.set(cx, h + 2.25, cz);
+                    roof.rotation.y = Math.PI / 4; roof.position.set(cx, h + 2.25, cz);
                     scene.add(house, roof);
                     colliders.push({ minX: cx - 15, maxX: cx + 15, minZ: cz - 13, maxZ: cz + 13 });
                 }
-
-                const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 2.0, 6), trunkMat);
-                tr.position.set(cx + 16, 1.0, cz + 16);
-                const cr = new THREE.Mesh(new THREE.DodecahedronGeometry(1.7, 1), crownMat);
-                cr.position.set(cx + 16, 2.8, cz + 16);
-                scene.add(tr, cr);
             }
         }
 
-        // --- РЕАЛИСТИЧНЫЙ 3D-АВТОМОБИЛЬ (С ПОЛНОЦЕННЫМ ОСТЕКЛЕНИЕМ, ЗЕРКАЛАМИ И ДИФФУЗОРОМ) ---
+        // --- АВТОМОБИЛЬ ИГРОКА ---
         const CARS_DB = [
             { id: 'vesta', name: 'Lada Vesta Taxi', tariff: 'Эконом', price: 0, maxSpd: 36, accel: 23, owned: true },
             { id: 'sonata', name: 'Hyundai Sonata', tariff: 'Комфорт', price: 3500, maxSpd: 43, accel: 28, owned: false },
@@ -685,61 +757,40 @@
         carGroup.position.set(BLOCK_SIZE / 2, 0, BLOCK_SIZE / 2);
         scene.add(carGroup);
 
-        // Нижняя часть кузова (капот, двери, крылья, багажник)
         const lowerShape = new THREE.Shape();
-        lowerShape.moveTo(-2.28, 0.30);
-        lowerShape.lineTo(-2.24, 0.94); // Крышка багажника
-        lowerShape.lineTo(1.22, 0.96);  // Поясная линия окон
-        lowerShape.lineTo(2.24, 0.80);  // Покатый капот
-        lowerShape.lineTo(2.30, 0.30);  // Передний бампер
+        lowerShape.moveTo(-2.28, 0.30); lowerShape.lineTo(-2.24, 0.94);
+        lowerShape.lineTo(1.22, 0.96); lowerShape.lineTo(2.24, 0.80); lowerShape.lineTo(2.30, 0.30);
         lowerShape.closePath();
 
         const lowerGeo = new THREE.ExtrudeGeometry(lowerShape, { depth: 1.78, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.12, bevelThickness: 0.12 });
-        lowerGeo.translate(0, 0, -0.89);
-        lowerGeo.rotateY(-Math.PI / 2);
+        lowerGeo.translate(0, 0, -0.89); lowerGeo.rotateY(-Math.PI / 2);
 
         const bodyMat = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.55, roughness: 0.22 });
         const chassis = new THREE.Mesh(lowerGeo, bodyMat);
         chassis.castShadow = true;
         carGroup.add(chassis);
 
-        // Отдельный верхний модуль кабины со скошенными стёклами (чтобы заднее стекло не тонуло в кузове!)
         const cabinShape = new THREE.Shape();
-        cabinShape.moveTo(-1.72, 0.94); // Нижний край заднего стекла
-        cabinShape.lineTo(-1.05, 1.46); // Верх заднего стекла
-        cabinShape.lineTo(0.45, 1.48);  // Крыша
-        cabinShape.lineTo(1.18, 0.95);  // Нижний край лобового стекла
+        cabinShape.moveTo(-1.72, 0.94); cabinShape.lineTo(-1.05, 1.46);
+        cabinShape.lineTo(0.45, 1.48); cabinShape.lineTo(1.18, 0.95);
         cabinShape.closePath();
 
         const cabinGeo = new THREE.ExtrudeGeometry(cabinShape, { depth: 1.54, bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: 0.08, bevelThickness: 0.08 });
-        cabinGeo.translate(0, 0, -0.77);
-        cabinGeo.rotateY(-Math.PI / 2);
+        cabinGeo.translate(0, 0, -0.77); cabinGeo.rotateY(-Math.PI / 2);
 
         const glassMat = new THREE.MeshStandardMaterial({ color: 0x070b14, metalness: 0.92, roughness: 0.08 });
         const cabinGlass = new THREE.Mesh(cabinGeo, glassMat);
         carGroup.add(cabinGlass);
 
-        // Накладка крыши в цвет кузова
         const roofPanel = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.06, 1.46), bodyMat);
         roofPanel.position.set(0, 1.53, -0.30);
         carGroup.add(roofPanel);
 
-        // Боковые зеркала заднего вида
-        [-0.98, 0.98].forEach(mx => {
-            const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.16), bodyMat);
-            mirror.position.set(mx, 1.04, 0.52);
-            carGroup.add(mirror);
-        });
-
-        // Задний чёрный диффузор, выхлопные трубы и спойлер
         const trimMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.6 });
-        const rearDiffuser = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.22, 0.14), trimMat);
-        rearDiffuser.position.set(0, 0.34, -2.35);
         const spoiler = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.06, 0.24), trimMat);
         spoiler.position.set(0, 1.05, -2.18);
-        carGroup.add(rearDiffuser, spoiler);
+        carGroup.add(spoiler);
 
-        // Светодиодные фары и задние фонари
         const headLightMat = new THREE.MeshBasicMaterial({ color: 0xf0f9ff });
         [-0.66, 0.66].forEach(lx => {
             const hl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.1), headLightMat);
@@ -749,7 +800,6 @@
             carGroup.add(hl, tl);
         });
 
-        // Шашечный плафон TAXI
         const taxiSign = new THREE.Mesh(
             new THREE.BoxGeometry(0.74, 0.18, 0.30),
             new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xf97316, emissiveIntensity: 0.85 })
@@ -757,47 +807,54 @@
         taxiSign.position.set(0, 1.64, -0.25);
         carGroup.add(taxiSign);
 
-        // 3D-салон с рулём
         const cockpitGroup = new THREE.Group();
         cockpitGroup.visible = false;
         const dashMesh = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.34, 0.52), trimMat);
         dashMesh.position.set(0, 0.94, 0.72);
         const steeringWheel = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.028, 8, 20), trimMat);
-        steeringWheel.position.set(-0.38, 1.14, 0.45);
-        steeringWheel.rotation.x = -0.35;
+        steeringWheel.position.set(-0.38, 1.14, 0.45); steeringWheel.rotation.x = -0.35;
         cockpitGroup.add(dashMesh, steeringWheel);
         carGroup.add(cockpitGroup);
 
-        // Колёса с литыми дисками
         const wheels = [];
-        const tireGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.32, 22);
-        tireGeo.rotateZ(Math.PI / 2);
+        const tireGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.32, 22).rotateZ(Math.PI / 2);
         const tireMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.82 });
-        const rimGeo = new THREE.CylinderGeometry(0.27, 0.27, 0.34, 16);
-        rimGeo.rotateZ(Math.PI / 2);
+        const rimGeo = new THREE.CylinderGeometry(0.27, 0.27, 0.34, 16).rotateZ(Math.PI / 2);
         const rimMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.88, roughness: 0.18 });
 
         [[-1.0, 0.42, 1.4], [1.0, 0.42, 1.4], [-1.0, 0.42, -1.4], [1.0, 0.42, -1.4]].forEach(pos => {
             const wGroup = new THREE.Group();
             wGroup.add(new THREE.Mesh(tireGeo, tireMat), new THREE.Mesh(rimGeo, rimMat));
             wGroup.position.set(...pos);
-            carGroup.add(wGroup);
-            wheels.push(wGroup);
+            carGroup.add(wGroup); wheels.push(wGroup);
         });
-
         window.paintCar = function(hex) { bodyMat.color.setHex(hex); };
 
-        // --- ТРАФИК (С ТАКИМ ЖЕ СГЛАЖЕННЫМ КУЗОВОМ И СТЁКЛАМИ) ---
+        // --- 3D-ФИГУРКА ПАССАЖИРА (ПОСАДКА И ВЫСАДКА ИЗ МАШИНЫ!) ---
+        const passengerGroup = new THREE.Group();
+        const pTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.85, 10), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
+        pTorso.position.y = 0.95;
+        const pHead = new THREE.Mesh(new THREE.SphereGeometry(0.20, 12, 12), new THREE.MeshStandardMaterial({ color: 0xfed7aa }));
+        pHead.position.y = 1.58;
+        const pLegs = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.18, 0.55, 10), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+        pLegs.position.y = 0.28;
+        passengerGroup.add(pTorso, pHead, pLegs);
+        passengerGroup.visible = false;
+        scene.add(passengerGroup);
+
+        let passengerAnim = null; // { mode: 'enter'|'exit', progress: 0, startX, startZ, endX, endZ, onDone }
+
+        // --- ТРАФИК ---
         const trafficCars = [];
         let trafficEnabled = true;
         const tColors = [0x64748b, 0x1d4ed8, 0xb91c1c, 0xe2e8f0, 0x0f766e];
         for (let i = 0; i < 16; i++) {
             const tGroup = new THREE.Group();
-            const tBody = new THREE.Mesh(lowerGeo, new THREE.MeshStandardMaterial({ color: tColors[i % tColors.length], metalness: 0.5, roughness: 0.25 }));
-            const tGlass = new THREE.Mesh(cabinGeo, glassMat);
-            tGroup.add(tBody, tGlass);
+            tGroup.add(
+                new THREE.Mesh(lowerGeo, new THREE.MeshStandardMaterial({ color: tColors[i % tColors.length], metalness: 0.5, roughness: 0.25 })),
+                new THREE.Mesh(cabinGeo, glassMat)
+            );
             tGroup.scale.set(0.95, 0.95, 0.95);
-
             const node = roadNodes[(i * 5) % roadNodes.length];
             const axis = i % 2 === 0 ? 'x' : 'z';
             const dir = i % 4 < 2 ? 1 : -1;
@@ -808,16 +865,18 @@
         }
         window.toggleTraffic = function(v) { trafficEnabled = v; trafficCars.forEach(t => t.mesh.visible = v); };
 
-        // --- GPS-ЛИНИЯ И СМАРТФОН ЗАКАЗОВ ---
+        // --- ЗАКАЗЫ И ЗАЩИТА ОТ ПОВТОРНОГО НАЧИСЛЕНИЯ ---
         let isPlaying = false;
         let money = 2500;
+        let fuel = 100.0;
         let gameMode = 'career';
         let activeOrder = null;
-        let missionStage = 'none';
+        let missionStage = 'none'; // 'none' | 'pickup' | 'anim_in' | 'dropoff' | 'anim_out' | 'checkpoint'
         let availableOrders = [];
+        let tripFines = 0;
+        let lastFineTime = 0;
 
-        const markerGeo = new THREE.RingGeometry(2.3, 3.6, 32);
-        markerGeo.rotateX(-Math.PI / 2);
+        const markerGeo = new THREE.RingGeometry(2.3, 3.6, 32).rotateX(-Math.PI / 2);
         const markerMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide });
         const targetMarker = new THREE.Mesh(markerGeo, markerMat);
         targetMarker.position.y = 0.08;
@@ -839,7 +898,7 @@
                 const pNode = roadNodes[Math.floor(Math.random() * roadNodes.length)];
                 let dNode;
                 do { dNode = roadNodes[Math.floor(Math.random() * roadNodes.length)]; }
-                while (Math.hypot(dNode.x - pNode.x, dNode.z - pNode.z) < 80);
+                while (Math.hypot(dNode.x - pNode.x, dNode.z - pNode.z) < 85);
 
                 const dist = Math.round(Math.hypot(dNode.x - pNode.x, dNode.z - pNode.z) * 3);
                 const tariffs = ['Эконом', 'Комфорт', 'Бизнес'];
@@ -862,7 +921,7 @@
             if (activeOrder) {
                 box.innerHTML = `
                     <div class="job-item" style="border-color:#facc15;">
-                        <div style="font-size:11px; color:#facc15; font-weight:800;">${activeOrder.tariff} · В пути</div>
+                        <div style="font-size:11px; color:#facc15; font-weight:800;">${activeOrder.tariff} · В работе</div>
                         <div style="font-weight:800; font-size:14px; margin:3px 0;">${activeOrder.client}</div>
                         <div style="font-size:11px; color:#94a3b8;">${activeOrder.pickup.area} → ${activeOrder.dropoff.area}</div>
                         <div style="font-weight:800; color:#4ade80; margin-top:4px;">${activeOrder.reward} ₽</div>
@@ -887,33 +946,43 @@
 
         window.togglePhone = function() { document.getElementById('driver-phone').classList.toggle('open'); };
         window.acceptOrder = function(idx) {
+            initAudio();
             activeOrder = availableOrders[idx];
+            tripFines = 0;
             missionStage = 'pickup';
             targetMarker.visible = true;
             gpsLine.visible = true;
             markerMat.color.setHex(0x22c55e);
+            gpsLineMat.color.setHex(0x38bdf8);
             targetMarker.position.set(activeOrder.pickup.x, 0.08, activeOrder.pickup.z);
+
+            // Ставим 3D-пассажира рядом с точкой посадки
+            passengerGroup.position.set(activeOrder.pickup.x + 2.8, 0, activeOrder.pickup.z + 2.8);
+            passengerGroup.visible = true;
+
             document.getElementById('mission-text').textContent = `🟢 Заберите ${activeOrder.client} (${activeOrder.pickup.area})`;
             document.getElementById('driver-phone').classList.remove('open');
             renderPhoneOrders();
         };
+
         window.cancelOrder = function() {
-            activeOrder = null; missionStage = 'none'; targetMarker.visible = false; gpsLine.visible = false;
+            activeOrder = null; missionStage = 'none';
+            targetMarker.visible = false; gpsLine.visible = false; passengerGroup.visible = false;
             document.getElementById('mission-text').textContent = '📱 Откройте смартфон и примите заказ';
             generateOrders();
         };
         generateOrders();
 
-        // --- НАВИГАЦИЯ ПО МЕНЮ И РЕЖИМАМ ---
+        // --- МЕНЮ И РЕЖИМЫ ---
         window.enterGame = function(mode) {
+            initAudio();
             isPlaying = true;
             document.getElementById('title-overlay').classList.add('hidden');
             document.getElementById('hud-layer').classList.add('active');
             setGameMode(mode);
         };
         window.returnToTitle = function() {
-            isPlaying = false;
-            closeGameModal();
+            isPlaying = false; closeGameModal();
             document.getElementById('hud-layer').classList.remove('active');
             document.getElementById('title-overlay').classList.remove('hidden');
         };
@@ -932,10 +1001,10 @@
             gameMode = mode;
             document.querySelectorAll('#msec-modes .opt-card').forEach(el => el.classList.remove('selected'));
             document.getElementById('mode-' + mode).classList.add('selected');
-            activeOrder = null;
+            activeOrder = null; passengerGroup.visible = false;
             if (mode === 'freeroam') {
                 missionStage = 'none'; targetMarker.visible = false; gpsLine.visible = false;
-                document.getElementById('mission-text').textContent = '🛣 Свободный город · Мосты, набережная и центр';
+                document.getElementById('mission-text').textContent = '🛣 Свободный город · Мосты, АЗС и набережная';
             } else if (mode === 'timeattack') {
                 spawnNextCheckpoint();
             } else {
@@ -948,8 +1017,7 @@
         function spawnNextCheckpoint() {
             missionStage = 'checkpoint';
             const cp = roadNodes[Math.floor(Math.random() * roadNodes.length)];
-            targetMarker.visible = true;
-            gpsLine.visible = true;
+            targetMarker.visible = true; gpsLine.visible = true;
             markerMat.color.setHex(0x38bdf8);
             targetMarker.position.set(cp.x, 0.08, cp.z);
             document.getElementById('mission-text').textContent = '⏱ Чекпоинт! Следуйте по синей линии GPS (+300 ₽)';
@@ -973,7 +1041,7 @@
             const car = CARS_DB.find(c => c.id === id);
             if (!car) return;
             if (!car.owned) {
-                if (money < car.price) { alert('Недостаточно средств на счёте!'); return; }
+                if (money < car.price) { showToast('Недостаточно средств на счёте!'); return; }
                 money -= car.price; car.owned = true;
                 document.getElementById('hud-money').textContent = money.toLocaleString('ru-RU') + ' ₽';
             }
@@ -984,13 +1052,13 @@
             document.querySelectorAll('#msec-settings .opt-card').forEach(b => b.classList.toggle('selected', b.dataset.preset === preset));
             const dpr = window.devicePixelRatio || 1;
             if (preset === 'ultra') {
-                renderer.setPixelRatio(Math.min(dpr, 2)); renderer.shadowMap.enabled = true; camera.far = 560; scene.fog.density = 0.0024;
+                renderer.setPixelRatio(Math.min(dpr, 2)); renderer.shadowMap.enabled = true; camera.far = 1000; scene.fog.density = 0.0020;
             } else if (preset === 'high') {
-                renderer.setPixelRatio(Math.min(dpr, 1.5)); renderer.shadowMap.enabled = true; camera.far = 430; scene.fog.density = 0.0030;
+                renderer.setPixelRatio(Math.min(dpr, 1.5)); renderer.shadowMap.enabled = true; camera.far = 900; scene.fog.density = 0.0024;
             } else if (preset === 'medium') {
-                renderer.setPixelRatio(1.0); renderer.shadowMap.enabled = false; camera.far = 280; scene.fog.density = 0.0050;
+                renderer.setPixelRatio(1.0); renderer.shadowMap.enabled = false; camera.far = 750; scene.fog.density = 0.0035;
             } else {
-                renderer.setPixelRatio(0.75); renderer.shadowMap.enabled = false; camera.far = 200; scene.fog.density = 0.0075;
+                renderer.setPixelRatio(0.75); renderer.shadowMap.enabled = false; camera.far = 650; scene.fog.density = 0.0045;
             }
             camera.updateProjectionMatrix();
             renderer.setSize(window.innerWidth, window.innerHeight);
@@ -1007,15 +1075,14 @@
             if (e.buttons !== 1 && e.pointerType === 'mouse') return;
             const r = wheelEl.getBoundingClientRect();
             const norm = Math.max(-1, Math.min(1, -(e.clientX - (r.left + r.width / 2)) / (r.width / 2)));
-            steerInputVal = norm;
-            wheelEl.style.transform = `rotate(${-norm * 90}deg)`;
+            steerInputVal = norm; wheelEl.style.transform = `rotate(${-norm * 90}deg)`;
         });
         wheelEl.addEventListener('pointerup', () => { steerInputVal = 0; wheelEl.style.transform = 'rotate(0deg)'; });
 
         const input = { gas: false, brake: false, left: false, right: false };
         function bindBtn(id, k) {
             const el = document.getElementById(id);
-            const set = v => { input[k] = v; el.classList.toggle('pressed', v); };
+            const set = v => { initAudio(); input[k] = v; el.classList.toggle('pressed', v); };
             el.addEventListener('pointerdown', e => { e.preventDefault(); set(true); });
             el.addEventListener('pointerup', () => set(false));
             el.addEventListener('pointerleave', () => set(false));
@@ -1025,10 +1092,12 @@
         bindBtn('btn-left', 'left'); bindBtn('btn-right', 'right');
 
         window.addEventListener('keydown', e => {
+            initAudio();
             if (e.code === 'KeyW' || e.code === 'ArrowUp') input.gas = true;
             if (e.code === 'KeyS' || e.code === 'ArrowDown') input.brake = true;
             if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = true;
             if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = true;
+            if (e.code === 'KeyH') playHorn();
         });
         window.addEventListener('keyup', e => {
             if (e.code === 'KeyW' || e.code === 'ArrowUp') input.gas = false;
@@ -1043,6 +1112,7 @@
             const sp = skyPresets[timeMode];
             skyDome.material.map = createSkyTexture(sp.top, sp.mid, sp.bot);
             skyDome.material.needsUpdate = true;
+            scene.background.setHex(sp.fog);
             scene.fog.color.setHex(sp.fog);
             dirLight.color.setHex(sp.sunCol);
             dirLight.intensity = sp.sunInt;
@@ -1057,11 +1127,20 @@
             roofPanel.visible = (camMode !== 1);
         };
 
-        // --- ГЛАВНЫЙ ЦИКЛ ФИЗИКИ И РЕНДЕРА ---
+        // --- ГЛАВНЫЙ ЦИКЛ ФИЗИКИ, АНИМАЦИИ ПАССАЖИРА И ПДД ---
         let speed = 0, heading = 0, steerAngle = 0;
         const mapCanvas = document.getElementById('minimap');
         const mctx = mapCanvas.getContext('2d');
         let lastTime = performance.now(), frames = 0, fpsAcc = 0;
+
+        function issueFine(reason, now) {
+            if (now - lastFineTime < 4500) return;
+            lastFineTime = now;
+            tripFines++;
+            money = Math.max(0, money - 250);
+            document.getElementById('hud-money').textContent = money.toLocaleString('ru-RU') + ' ₽';
+            showToast(`🚨 ${reason}: -250 ₽`);
+        }
 
         function animate(now) {
             requestAnimationFrame(animate);
@@ -1076,7 +1155,9 @@
 
             const phase = Math.floor(now / 6000) % 2;
             trafficLights.forEach((tl, idx) => {
-                tl.mat.color.setHex((idx + phase) % 2 === 0 ? 0x22c55e : 0xef4444);
+                const red = (idx + phase) % 2 !== 0;
+                tl.isRed = red;
+                tl.mat.color.setHex(red ? 0xef4444 : 0x22c55e);
             });
 
             if (trafficEnabled) {
@@ -1091,20 +1172,47 @@
 
             if (!isPlaying) {
                 const orbitAng = now * 0.00045;
-                camera.position.set(
-                    carGroup.position.x + Math.sin(orbitAng) * 7.8,
-                    3.1,
-                    carGroup.position.z + Math.cos(orbitAng) * 7.8
-                );
+                camera.position.set(carGroup.position.x + Math.sin(orbitAng) * 7.8, 3.1, carGroup.position.z + Math.cos(orbitAng) * 7.8);
                 camera.lookAt(carGroup.position.x, 1.1, carGroup.position.z);
                 renderer.render(scene, camera);
                 return;
             }
 
+            // Анимация посадки и выхода пассажира (блокирует повторное срабатывание!)
+            if (passengerAnim) {
+                passengerAnim.progress += dt * 1.4;
+                const t = Math.min(1, passengerAnim.progress);
+                passengerGroup.position.x = passengerAnim.startX + (passengerAnim.endX - passengerAnim.startX) * t;
+                passengerGroup.position.z = passengerAnim.startZ + (passengerAnim.endZ - passengerAnim.startZ) * t;
+                passengerGroup.position.y = Math.abs(Math.sin(t * Math.PI * 6)) * 0.14;
+                if (t >= 1) {
+                    const cb = passengerAnim.onDone;
+                    passengerAnim = null;
+                    cb();
+                }
+            }
+
             const carSpec = CARS_DB.find(c => c.id === activeCarId);
-            if (input.gas) speed += carSpec.accel * dt;
-            else if (input.brake) speed -= 32 * dt;
-            else speed *= Math.pow(0.28, dt);
+            const hasFuel = fuel > 0.1;
+
+            if (input.gas && hasFuel && !passengerAnim) {
+                speed += carSpec.accel * dt;
+                fuel = Math.max(0, fuel - dt * 0.45);
+            } else if (input.brake && !passengerAnim) {
+                speed -= 32 * dt;
+            } else {
+                speed *= Math.pow(0.24, dt);
+            }
+
+            document.getElementById('hud-fuel').textContent = Math.ceil(fuel) + '%';
+
+            // Обновление звука двигателя
+            if (engineOsc && engineGain && soundEnabled) {
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const rpmRatio = Math.abs(speed) / carSpec.maxSpd;
+                engineOsc.frequency.setTargetAtTime(46 + rpmRatio * 95 + (input.gas ? 14 : 0), audioCtx.currentTime, 0.06);
+                engineGain.gain.setTargetAtTime(0.035 + rpmRatio * 0.045, audioCtx.currentTime, 0.06);
+            }
 
             speed = Math.max(-13, Math.min(carSpec.maxSpd, speed));
             if (Math.abs(speed) < 0.05 && !input.gas && !input.brake) speed = 0;
@@ -1138,7 +1246,10 @@
                 }
             }
             if (!hit) { carGroup.position.x = nextX; carGroup.position.z = nextZ; }
-            else { speed = -speed * 0.35; }
+            else {
+                if (Math.abs(speed) > 8) issueFine('ДТП (удар о препятствие)', now);
+                speed = -speed * 0.35;
+            }
 
             carGroup.rotation.y = heading;
             chassis.rotation.z = -steerAngle * (speed / carSpec.maxSpd) * 0.1;
@@ -1149,7 +1260,37 @@
             document.getElementById('speed-val').textContent = kmh;
             document.getElementById('gear-val').textContent = speed < -0.2 ? 'R' : (kmh === 0 ? 'P' : 'D');
 
-            if (targetMarker.visible) {
+            // Проверка АЗС
+            gasStations.forEach(gs => {
+                if (Math.hypot(carGroup.position.x - gs.x, carGroup.position.z - (gs.z + 3.2)) < 4.5 && kmh < 8 && fuel < 99) {
+                    const cost = Math.round((100 - fuel) * 3);
+                    if (money >= cost) {
+                        money -= cost; fuel = 100;
+                        document.getElementById('hud-money').textContent = money.toLocaleString('ru-RU') + ' ₽';
+                        showToast(`⛽ Бак заправлен до 100% (-${cost} ₽)`, true);
+                    }
+                }
+            });
+
+            // Проверка столкновения с трафиком и проезда на красный свет
+            if (trafficEnabled && kmh > 10) {
+                trafficCars.forEach(tc => {
+                    if (Math.hypot(carGroup.position.x - tc.mesh.position.x, carGroup.position.z - tc.mesh.position.z) < 3.4) {
+                        issueFine('Столкновение с автомобилем', now);
+                        speed = -speed * 0.4;
+                    }
+                });
+            }
+            if (kmh > 35) {
+                trafficLights.forEach(tl => {
+                    if (tl.isRed && Math.hypot(carGroup.position.x - tl.x, carGroup.position.z - tl.z) < 5.5) {
+                        issueFine('Проезд на красный свет', now);
+                    }
+                });
+            }
+
+            // Логика посадки и высадки пассажира
+            if (targetMarker.visible && !passengerAnim) {
                 targetMarker.scale.setScalar(1 + Math.sin(now * 0.006) * 0.12);
                 const pStart = new THREE.Vector3(carGroup.position.x, 0.18, carGroup.position.z);
                 const pMid = new THREE.Vector3(targetMarker.position.x, 0.18, carGroup.position.z);
@@ -1158,22 +1299,58 @@
 
                 const distToM = Math.hypot(targetMarker.position.x - carGroup.position.x, targetMarker.position.z - carGroup.position.z);
 
-                if (missionStage === 'pickup' && distToM < 5.0 && kmh < 18) {
-                    missionStage = 'dropoff';
-                    markerMat.color.setHex(0xfacc15);
-                    gpsLineMat.color.setHex(0xfacc15);
-                    targetMarker.position.set(activeOrder.dropoff.x, 0.08, activeOrder.dropoff.z);
-                    document.getElementById('mission-text').textContent = `🟡 Везите ${activeOrder.client} → ${activeOrder.dropoff.area}`;
-                } else if (missionStage === 'dropoff' && distToM < 5.0 && kmh < 18) {
-                    money += activeOrder.reward;
-                    document.getElementById('hud-money').textContent = money.toLocaleString('ru-RU') + ' ₽';
-                    document.getElementById('mission-text').
-document.getElementById('mission-text').textContent = `✅ Доставлено! +${activeOrder.reward} ₽`;
-                    activeOrder = null; missionStage = 'none'; targetMarker.visible = false; gpsLine.visible = false;
-                    generateOrders();
+                if (missionStage === 'pickup' && distToM < 5.2 && kmh < 10) {
+                    missionStage = 'anim_in';
+                    speed = 0;
+                    document.getElementById('mission-text').textContent = `🚶 ${activeOrder.client} садится в такси...`;
+                    passengerAnim = {
+                        mode: 'enter', progress: 0,
+                        startX: passengerGroup.position.x, startZ: passengerGroup.position.z,
+                        endX: carGroup.position.x, endZ: carGroup.position.z,
+                        onDone: () => {
+                            passengerGroup.visible = false;
+                            missionStage = 'dropoff';
+                            markerMat.color.setHex(0xfacc15);
+                            gpsLineMat.color.setHex(0xfacc15);
+                            targetMarker.position.set(activeOrder.dropoff.x, 0.08, activeOrder.dropoff.z);
+                            document.getElementById('mission-text').textContent = `🟡 Везите ${activeOrder.client} → ${activeOrder.dropoff.area}`;
+                        }
+                    };
+                } else if (missionStage === 'dropoff' && distToM < 5.2 && kmh < 10) {
+                    missionStage = 'anim_out';
+                    speed = 0;
+                    const completedOrder = activeOrder;
+                    const cleanTips = tripFines === 0 ? Math.round(completedOrder.reward * 0.15) : 0;
+                    const totalPay = completedOrder.reward + cleanTips;
+
+                    activeOrder = null;
+                    targetMarker.visible = false;
+                    gpsLine.visible = false;
+
+                    passengerGroup.position.set(carGroup.position.x, 0, carGroup.position.z);
+                    passengerGroup.visible = true;
+                    document.getElementById('mission-text').textContent = `🚶 ${completedOrder.client} выходит из машины...`;
+
+                    passengerAnim = {
+                        mode: 'exit', progress: 0,
+                        startX: carGroup.position.x, startZ: carGroup.position.z,
+                        endX: carGroup.position.x + Math.cos(heading) * 3.5,
+                        endZ: carGroup.position.z - Math.sin(heading) * 3.5,
+                        onDone: () => {
+                            passengerGroup.visible = false;
+                            missionStage = 'none';
+                            money += totalPay;
+                            document.getElementById('hud-money').textContent = money.toLocaleString('ru-RU') + ' ₽';
+                            playCashSound();
+                            showToast(`✅ Поездка завершена! +${totalPay} ₽ ${cleanTips > 0 ? '(+' + cleanTips + ' ₽ чаевые)' : ''}`, true);
+                            document.getElementById('mission-text').textContent = '📱 Откройте смартфон справа и примите новый заказ';
+                            generateOrders();
+                        }
+                    };
                 } else if (missionStage === 'checkpoint' && distToM < 5.8) {
                     money += 300;
                     document.getElementById('hud-money').textContent = money.toLocaleString('ru-RU') + ' ₽';
+                    playCashSound();
                     spawnNextCheckpoint();
                 }
             }
@@ -1215,6 +1392,13 @@ document.getElementById('mission-text').textContent = `✅ Доставлено!
                 }
             }
 
+            mctx.fillStyle = '#f97316';
+            gasStations.forEach(gs => {
+                mctx.beginPath();
+                mctx.arc((gs.x - carGroup.position.x) * scale, (gs.z - carGroup.position.z) * scale, 3.5, 0, Math.PI * 2);
+                mctx.fill();
+            });
+
             mctx.fillStyle = '#1c3d2e';
             mctx.beginPath();
             mctx.arc((ROUND_X - carGroup.position.x) * scale, (ROUND_Z - carGroup.position.z) * scale, 11 * scale, 0, Math.PI * 2);
@@ -1253,5 +1437,3 @@ document.getElementById('mission-text').textContent = `✅ Доставлено!
 </script>
 </body>
 </html>
-
-    
