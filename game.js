@@ -35,7 +35,7 @@ function initGameLoop() {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.1;
+    renderer.toneMappingExposure = 1.15;
 
     const scene = new THREE.Scene();
 
@@ -50,9 +50,9 @@ function initGameLoop() {
     }
 
     const skyPresets = [
-        { top: '#0f1c38', mid: '#2c4975', bot: '#d97736', fog: 0x3b4863, sunCol: 0xffd6a5, sunInt: 1.55, hemiInt: 0.9 },
-        { top: '#03060f', mid: '#091124', bot: '#162440', fog: 0x091124, sunCol: 0x7dd3fc, sunInt: 0.5, hemiInt: 0.45 },
-        { top: '#1d4ed8', mid: '#60a5fa', bot: '#dbeafe', fog: 0x93c5fd, sunCol: 0xffffff, sunInt: 1.85, hemiInt: 1.15 }
+        { top: '#1e3a8a', mid: '#60a5fa', bot: '#fde68a', fog: 0x93c5fd, sunCol: 0xfff7ed, sunInt: 1.85, hemiInt: 1.1 },
+        { top: '#020617', mid: '#0f172a', bot: '#1e293b', fog: 0x091124, sunCol: 0x7dd3fc, sunInt: 0.55, hemiInt: 0.45 },
+        { top: '#0f172a', mid: '#334155', bot: '#ea580c', fog: 0x475569, sunCol: 0xfdba74, sunInt: 1.5, hemiInt: 0.85 }
     ];
 
     scene.background = new THREE.Color(skyPresets[0].fog);
@@ -61,15 +61,15 @@ function initGameLoop() {
         new THREE.MeshBasicMaterial({ map: createSkyTexture(skyPresets[0].top, skyPresets[0].mid, skyPresets[0].bot), side: THREE.BackSide, depthWrite: false, fog: false })
     );
     scene.add(skyDome);
-    scene.fog = new THREE.FogExp2(skyPresets[0].fog, 0.0018);
+    scene.fog = new THREE.FogExp2(skyPresets[0].fog, 0.0015);
 
-    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.25, 1300);
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 1300);
 
-    const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x1e293b, skyPresets[0].hemiInt);
+    const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, skyPresets[0].hemiInt);
     scene.add(hemiLight);
 
     const dirLight = new THREE.DirectionalLight(skyPresets[0].sunCol, skyPresets[0].sunInt);
-    dirLight.position.set(130, 210, 100);
+    dirLight.position.set(140, 220, 110);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.width = 1024;
     dirLight.shadow.mapSize.height = 1024;
@@ -78,70 +78,144 @@ function initGameLoop() {
     dirLight.shadow.camera.top = d; dirLight.shadow.camera.bottom = -d;
     scene.add(dirLight);
 
-    // Построение города из world.js
     const world = buildCityEnvironment(scene, renderer);
     const { BLOCK_SIZE, GRID_RADIUS, HALF_CITY, RIVER_X, RIVER_WIDTH, ROUND_X, ROUND_Z, gasStations, colliders, roadNodes, trafficLights } = world;
 
-    // --- АВТОМОБИЛЬ ИГРОКА И ДЕТАЛИЗИРОВАННЫЙ 3D-САЛОН ---
+    // --- 1. РЕАЛИСТИЧНЫЙ 3D-СЕДАН ТАКСИ (КАК НА РЕФЕРЕНСЕ) ---
+    function createSideCheckersTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 64;
+        const ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, 256, 64);
+        const sq = 12;
+        for (let col = 0; col < 12; col++) {
+            for (let row = 0; row < 3; row++) {
+                ctx.fillStyle = (col + row) % 2 === 0 ? '#0f172a' : 'rgba(255,255,255,0.85)';
+                ctx.fillRect(10 + col * sq, 14 + row * sq, sq, sq);
+            }
+        }
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '900 28px Arial';
+        ctx.fillText('TAXI', 162, 42);
+        return new THREE.CanvasTexture(c);
+    }
+
+    function createRoofSignTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 64;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(0, 0, 256, 64);
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(3, 3, 250, 58);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '900 36px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText('TAXI', 128, 45);
+        return new THREE.CanvasTexture(c);
+    }
+
     const carGroup = new THREE.Group();
     carGroup.position.set(BLOCK_SIZE / 2 + 3.2, 0, BLOCK_SIZE / 2);
     scene.add(carGroup);
 
+    // Плавный аэродинамический профиль кузова седана (боковой контур)
     const lowerShape = new THREE.Shape();
-    lowerShape.moveTo(-2.28, 0.30); lowerShape.lineTo(-2.24, 0.94);
-    lowerShape.lineTo(1.22, 0.96); lowerShape.lineTo(2.24, 0.80); lowerShape.lineTo(2.30, 0.30);
+    lowerShape.moveTo(-2.35, 0.28); // нижний край заднего бампера
+    lowerShape.lineTo(-2.38, 0.56);
+    lowerShape.quadraticCurveTo(-2.32, 0.94, -1.78, 0.98); // крышка багажника
+    lowerShape.lineTo(1.12, 0.96);  // поясная линия дверей
+    lowerShape.quadraticCurveTo(1.98, 0.88, 2.34, 0.68);   // покатый капот
+    lowerShape.quadraticCurveTo(2.42, 0.46, 2.32, 0.26);   // обтекаемый передний бампер
     lowerShape.closePath();
 
-    const lowerGeo = new THREE.ExtrudeGeometry(lowerShape, { depth: 1.78, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.12, bevelThickness: 0.12 });
-    lowerGeo.translate(0, 0, -0.89); lowerGeo.rotateY(-Math.PI / 2);
+    const lowerGeo = new THREE.ExtrudeGeometry(lowerShape, {
+        depth: 1.72, bevelEnabled: true, bevelSegments: 6, steps: 1, bevelSize: 0.14, bevelThickness: 0.14
+    });
+    lowerGeo.translate(0, 0, -0.86);
+    lowerGeo.rotateY(-Math.PI / 2);
 
-    const bodyMat = new THREE.MeshStandardMaterial({ color: CARS_DB[0].color, metalness: 0.55, roughness: 0.22 });
+    const bodyMat = new THREE.MeshStandardMaterial({ color: CARS_DB[0].color, metalness: 0.55, roughness: 0.18 });
     const chassis = new THREE.Mesh(lowerGeo, bodyMat);
     chassis.castShadow = true;
     carGroup.add(chassis);
 
+    // Обтекаемый верх салона с прозрачными стёклами (сквозь них виден интерьер)
     const cabinShape = new THREE.Shape();
-    cabinShape.moveTo(-1.72, 0.94); cabinShape.lineTo(-1.05, 1.46);
-    cabinShape.lineTo(0.45, 1.48); cabinShape.lineTo(1.18, 0.95);
+    cabinShape.moveTo(-1.72, 0.94);
+    cabinShape.quadraticCurveTo(-1.26, 1.44, -0.58, 1.48); // заднее стекло и плавная крыша
+    cabinShape.lineTo(0.26, 1.48);
+    cabinShape.quadraticCurveTo(0.84, 1.24, 1.24, 0.94);   // наклонное лобовое стекло
     cabinShape.closePath();
 
-    const cabinGeo = new THREE.ExtrudeGeometry(cabinShape, { depth: 1.54, bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: 0.08, bevelThickness: 0.08 });
-    cabinGeo.translate(0, 0, -0.77); cabinGeo.rotateY(-Math.PI / 2);
+    const cabinGeo = new THREE.ExtrudeGeometry(cabinShape, {
+        depth: 1.44, bevelEnabled: true, bevelSegments: 5, steps: 1, bevelSize: 0.08, bevelThickness: 0.08
+    });
+    cabinGeo.translate(0, 0, -0.72);
+    cabinGeo.rotateY(-Math.PI / 2);
 
-    const glassMat = new THREE.MeshStandardMaterial({ color: 0x070b14, metalness: 0.92, roughness: 0.08 });
+    const glassMat = new THREE.MeshStandardMaterial({
+        color: 0x0f172a, metalness: 0.85, roughness: 0.08, transparent: true, opacity: 0.62
+    });
     const cabinGlass = new THREE.Mesh(cabinGeo, glassMat);
     carGroup.add(cabinGlass);
 
-    const roofPanel = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.06, 1.46), bodyMat);
-    roofPanel.position.set(0, 1.53, -0.30);
+    // Окрашенная панель крыши и стойки кузова
+    const roofPanel = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.05, 1.15), bodyMat);
+    roofPanel.position.set(0, 1.54, -0.22);
     carGroup.add(roofPanel);
 
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.65 });
-    const leatherMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
-    const spoiler = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.06, 0.24), trimMat);
-    spoiler.position.set(0, 1.05, -2.18);
-    carGroup.add(spoiler);
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.55 });
+    const leatherMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.48 });
+    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.92, roughness: 0.12 });
 
-    const headLightMat = new THREE.MeshBasicMaterial({ color: 0xf0f9ff });
+    // Боковые зеркала заднего вида
+    [-0.98, 0.98].forEach(mx => {
+        const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.11, 0.14), bodyMat);
+        mirror.position.set(mx, 1.04, 0.86);
+        carGroup.add(mirror);
+    });
+
+    // Фирменные шашечки TAXI на обоих бортах дверей
+    const sideCheckerMat = new THREE.MeshBasicMaterial({ map: createSideCheckersTexture(), transparent: true });
+    [-0.995, 0.995].forEach(sx => {
+        const decal = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 0.34), sideCheckerMat);
+        decal.position.set(sx, 0.72, -0.15);
+        decal.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2;
+        carGroup.add(decal);
+    });
+
+    // Передняя решётка радиатора, номерной знак, фары и фонари
+    const grille = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.24, 0.08), trimMat);
+    grille.position.set(0, 0.56, 2.43);
+    const grilleChrome = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.28, 0.06), chromeMat);
+    grilleChrome.position.set(0, 0.56, 2.42);
+    const plateFront = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.11, 0.04), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    plateFront.position.set(0, 0.38, 2.45);
+    carGroup.add(grilleChrome, grille, plateFront);
+
+    const headLightMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
     const brakeLightMat = new THREE.MeshBasicMaterial({ color: 0x991b1b });
     const leftTurnMat = new THREE.MeshBasicMaterial({ color: 0x451a03 });
     const rightTurnMat = new THREE.MeshBasicMaterial({ color: 0x451a03 });
 
-    [-0.66, 0.66].forEach(lx => {
-        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.14, 0.1), headLightMat);
-        hl.position.set(lx, 0.68, 2.38);
-        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.08), brakeLightMat);
-        tl.position.set(lx, 0.78, -2.36);
+    [-0.68, 0.68].forEach(lx => {
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.12), headLightMat);
+        hl.position.set(lx, 0.64, 2.38);
+        hl.rotation.y = lx > 0 ? 0.18 : -0.18;
+        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.15, 0.1), brakeLightMat);
+        tl.position.set(lx, 0.78, -2.44);
         carGroup.add(hl, tl);
     });
 
-    const ltFront = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.1), leftTurnMat);
-    ltFront.position.set(0.88, 0.68, 2.37);
-    const ltRear = ltFront.clone(); ltRear.position.set(0.92, 0.78, -2.35);
+    const ltFront = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.13, 0.1), leftTurnMat);
+    ltFront.position.set(0.88, 0.64, 2.35);
+    const ltRear = ltFront.clone(); ltRear.position.set(0.92, 0.78, -2.42);
 
-    const rtFront = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.1), rightTurnMat);
-    rtFront.position.set(-0.88, 0.68, 2.37);
-    const rtRear = rtFront.clone(); rtRear.position.set(-0.92, 0.78, -2.35);
+    const rtFront = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.13, 0.1), rightTurnMat);
+    rtFront.position.set(-0.88, 0.64, 2.35);
+    const rtRear = rtFront.clone(); rtRear.position.set(-0.92, 0.78, -2.42);
     carGroup.add(ltFront, ltRear, rtFront, rtRear);
 
     let blinkerState = 'none';
@@ -152,87 +226,115 @@ function initGameLoop() {
         document.getElementById('blink-h').classList.toggle('active', blinkerState === 'hazard');
     };
 
+    // Плафон TAXI на крыше с надписью спереди и сзади
+    const taxiSignTex = createRoofSignTexture();
     const taxiSign = new THREE.Mesh(
-        new THREE.BoxGeometry(0.74, 0.18, 0.30),
-        new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xf97316, emissiveIntensity: 0.85 })
+        new THREE.BoxGeometry(0.76, 0.20, 0.28),
+        new THREE.MeshStandardMaterial({ map: taxiSignTex, emissive: 0xfacc15, emissiveMap: taxiSignTex, emissiveIntensity: 0.65 })
     );
-    taxiSign.position.set(0, 1.64, -0.25);
+    taxiSign.position.set(0, 1.65, -0.18);
     carGroup.add(taxiSign);
 
-    // Полный 3D-салон (вид от 1-го лица)
+    // --- 2. ДЕТАЛИЗИРОВАННЫЙ 3D-САЛОН (ВИДЕН И В 1-М ЛИЦЕ, И СКВОЗЬ СТЁКЛА) ---
     const cockpitGroup = new THREE.Group();
-    cockpitGroup.visible = false;
 
-    const dashBase = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.34, 0.56), trimMat);
-    dashBase.position.set(0, 0.94, 0.78);
+    // Передние сиденья с подголовниками (видны сквозь стёкла снаружи!)
+    [-0.40, 0.40].forEach(sx => {
+        const seatBack = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.56, 0.10), leatherMat);
+        seatBack.position.set(sx, 0.96, -0.16);
+        seatBack.rotation.x = -0.18;
+        const headRest = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.08), leatherMat);
+        headRest.position.set(sx, 1.30, -0.22);
+        cockpitGroup.add(seatBack, headRest);
+    });
+
+    const dashBase = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.30, 0.54), trimMat);
+    dashBase.position.set(0, 0.92, 0.80);
     cockpitGroup.add(dashBase);
 
-    const clusterHood = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.15, 0.22), leatherMat);
-    clusterHood.position.set(0.40, 1.14, 0.68);
-    const digitalCluster = new THREE.Mesh(new THREE.PlaneGeometry(0.40, 0.11), new THREE.MeshBasicMaterial({ color: 0x0ea5e9 }));
-    digitalCluster.position.set(0.40, 1.13, 0.568);
+    const clusterHood = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.14, 0.20), leatherMat);
+    clusterHood.position.set(0.40, 1.11, 0.70);
+    const digitalCluster = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.10), new THREE.MeshBasicMaterial({ color: 0x0ea5e9 }));
+    digitalCluster.position.set(0.40, 1.10, 0.598);
     digitalCluster.rotation.y = Math.PI;
     cockpitGroup.add(clusterHood, digitalCluster);
 
-    const screenFrame = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.20, 0.04), trimMat);
-    screenFrame.position.set(-0.02, 1.16, 0.66);
+    const screenFrame = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.19, 0.04), trimMat);
+    screenFrame.position.set(-0.02, 1.13, 0.68);
     screenFrame.rotation.y = 0.18;
-    const screenDisplay = new THREE.Mesh(new THREE.PlaneGeometry(0.33, 0.17), new THREE.MeshBasicMaterial({ color: 0x1e293b }));
-    screenDisplay.position.set(-0.02, 1.16, 0.638);
+    const screenDisplay = new THREE.Mesh(new THREE.PlaneGeometry(0.31, 0.16), new THREE.MeshBasicMaterial({ color: 0x1e293b }));
+    screenDisplay.position.set(-0.02, 1.13, 0.658);
     screenDisplay.rotation.y = Math.PI + 0.18;
     cockpitGroup.add(screenFrame, screenDisplay);
 
-    const centerTunnel = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 1.1), leatherMat);
-    centerTunnel.position.set(0, 0.74, 0.25);
-    const gearKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.025, 0.14, 10), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.8 }));
-    gearKnob.position.set(0, 0.91, 0.38);
+    const centerTunnel = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.22, 1.05), leatherMat);
+    centerTunnel.position.set(0, 0.72, 0.25);
+    const gearKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.025, 0.14, 10), chromeMat);
+    gearKnob.position.set(0, 0.88, 0.38);
     cockpitGroup.add(centerTunnel, gearKnob);
 
-    [-0.76, 0.76].forEach(px => {
-        const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.62, 0.08), leatherMat);
-        pillar.position.set(px, 1.24, 0.68);
+    [-0.72, 0.72].forEach(px => {
+        const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.58, 0.07), leatherMat);
+        pillar.position.set(px, 1.22, 0.70);
         pillar.rotation.x = -0.58;
         cockpitGroup.add(pillar);
     });
     const rearViewMirror = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.04), trimMat);
-    rearViewMirror.position.set(0, 1.42, 0.56);
+    rearViewMirror.position.set(0, 1.40, 0.58);
     cockpitGroup.add(rearViewMirror);
 
     const steeringGroup = new THREE.Group();
-    steeringGroup.position.set(0.40, 1.08, 0.46);
+    steeringGroup.position.set(0.40, 1.06, 0.48);
     steeringGroup.rotation.x = -0.36;
-    const wheelRim = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.024, 10, 24), trimMat);
-    const wheelHub = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.04, 14).rotateX(Math.PI / 2), leatherMat);
-    const spokeH = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.032, 0.02), trimMat);
-    const spokeV = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.17, 0.02), trimMat);
-    spokeV.position.y = -0.09;
+    const wheelRim = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.022, 10, 24), trimMat);
+    const wheelHub = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.04, 14).rotateX(Math.PI / 2), leatherMat);
+    const spokeH = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.03, 0.02), trimMat);
+    const spokeV = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.16, 0.02), trimMat);
+    spokeV.position.y = -0.08;
     steeringGroup.add(wheelRim, wheelHub, spokeH, spokeV);
     cockpitGroup.add(steeringGroup);
 
     carGroup.add(cockpitGroup);
 
+    // Реалистичные колёса с многоспицевыми хромированными дисками и арками
     const wheels = [];
-    const tireGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.32, 22).rotateZ(Math.PI / 2);
-    const tireMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.82 });
-    const rimGeo = new THREE.CylinderGeometry(0.27, 0.27, 0.34, 16).rotateZ(Math.PI / 2);
-    const rimMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.88, roughness: 0.18 });
+    const tireGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.30, 26).rotateZ(Math.PI / 2);
+    const tireMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.82 });
+    const rimGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.31, 20).rotateZ(Math.PI / 2);
+    const wheelWellGeo = new THREE.CylinderGeometry(0.48, 0.48, 0.34, 20, 1, false, 0, Math.PI).rotateZ(Math.PI / 2);
+    const wheelWellMat = new THREE.MeshBasicMaterial({ color: 0x05070c });
 
-    [[-1.0, 0.42, 1.4], [1.0, 0.42, 1.4], [-1.0, 0.42, -1.4], [1.0, 0.42, -1.4]].forEach(pos => {
+    [[-0.94, 0.42, 1.42], [0.94, 0.42, 1.42], [-0.94, 0.42, -1.42], [0.94, 0.42, -1.42]].forEach(pos => {
+        const arch = new THREE.Mesh(wheelWellGeo, wheelWellMat);
+        arch.position.set(pos[0] * 0.96, pos[1], pos[2]);
+        carGroup.add(arch);
+
         const wGroup = new THREE.Group();
-        wGroup.add(new THREE.Mesh(tireGeo, tireMat), new THREE.Mesh(rimGeo, rimMat));
+        const tire = new THREE.Mesh(tireGeo, tireMat);
+        const rim = new THREE.Mesh(rimGeo, chromeMat);
+        wGroup.add(tire, rim);
+
+        // 5 двойных спиц на диске
+        for (let sp = 0; sp < 5; sp++) {
+            const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.035, 0.50), trimMat);
+            spoke.rotation.x = (sp * Math.PI) / 5;
+            wGroup.add(spoke);
+        }
+
         wGroup.position.set(...pos);
-        carGroup.add(wGroup); wheels.push(wGroup);
+        carGroup.add(wGroup);
+        wheels.push(wGroup);
     });
     window.paintCar = function(hex) { bodyMat.color.setHex(hex); };
 
-    // Пассажир и умный трафик
+    // --- 3. ПАССАЖИР, ТРАФИК И ПЕШЕХОДЫ СТРОГО НА 3D-ТРОТУАРАХ ---
     const passengerGroup = new THREE.Group();
     const pTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.85, 10), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
-    pTorso.position.y = 0.95;
+    pTorso.position.y = 1.15;
     const pHead = new THREE.Mesh(new THREE.SphereGeometry(0.20, 12, 12), new THREE.MeshStandardMaterial({ color: 0xfed7aa }));
-    pHead.position.y = 1.58;
+    pHead.position.y = 1.78;
     const pLegs = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.18, 0.55, 10), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
-    pLegs.position.y = 0.28;
+    pLegs.position.y = 0.48;
     passengerGroup.add(pTorso, pHead, pLegs);
     passengerGroup.visible = false;
     scene.add(passengerGroup);
@@ -240,15 +342,15 @@ function initGameLoop() {
 
     const trafficCars = [];
     const pedestrians = [];
-    const tColors = [0x64748b, 0x1d4ed8, 0xb91c1c, 0xe2e8f0, 0x0f766e, 0xd97706, 0x475569];
+    const tColors = [0x64748b, 0x1d4ed8, 0xb91c1c, 0xe2e8f0, 0x0f766e, 0xd97706, 0x334155];
 
     for (let i = 0; i < 42; i++) {
         const tGroup = new THREE.Group();
         const tBrakeMat = new THREE.MeshBasicMaterial({ color: 0x7f1d1d });
         const tTail = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.14, 0.08), tBrakeMat);
-        tTail.position.set(0, 0.78, -2.35);
+        tTail.position.set(0, 0.78, -2.42);
         tGroup.add(
-            new THREE.Mesh(lowerGeo, new THREE.MeshStandardMaterial({ color: tColors[i % tColors.length], metalness: 0.5, roughness: 0.25 })),
+            new THREE.Mesh(lowerGeo, new THREE.MeshStandardMaterial({ color: tColors[i % tColors.length], metalness: 0.55, roughness: 0.22 })),
             new THREE.Mesh(cabinGeo, glassMat),
             tTail
         );
@@ -256,7 +358,7 @@ function initGameLoop() {
 
         const axis = i % 2 === 0 ? 'x' : 'z';
         const dir = i % 4 < 2 ? 1 : -1;
-        const laneOffset = dir * 3.2;
+        const laneOffset = dir * 3.4;
         const roadIndex = ((i % 13) - 6) * BLOCK_SIZE + BLOCK_SIZE / 2;
 
         if (axis === 'x') {
@@ -270,6 +372,7 @@ function initGameLoop() {
         trafficCars.push({ mesh: tGroup, brakeMat: tBrakeMat, axis, dir, baseSpd: 12 + (i % 4), curSpd: 12 });
     }
 
+    // Пешеходы ходят строго по приподнятым 3D-тротуарам (высота y = 0.22)
     const pedShirtColors = [0xef4444, 0x3b82f6, 0x10b981, 0xf59e0b, 0xa855f7];
     for (let p = 0; p < 32; p++) {
         const ped = new THREE.Group();
@@ -281,11 +384,21 @@ function initGameLoop() {
         legs.position.y = 0.22;
         ped.add(body, head, legs);
 
-        const gx = ((p % 11) - 5) * BLOCK_SIZE + 15.5;
-        const gz = ((Math.floor(p / 3) % 11) - 5) * BLOCK_SIZE + 15.5;
-        ped.position.set(gx, 0, gz);
+        let gx = ((p % 11) - 5);
+        if (gx === 3) gx = 2; // не спавнить в реке
+        const gz = ((Math.floor(p / 3) % 11) - 5);
+        const sideOffset = (p % 2 === 0 ? 1 : -1) * 17.5; // строго на кромке 3D-тротуара!
+        ped.position.set(gx * BLOCK_SIZE + sideOffset, 0.22, gz * BLOCK_SIZE + sideOffset);
         scene.add(ped);
-        pedestrians.push({ mesh: ped, axis: p % 2 === 0 ? 'x' : 'z', dir: p % 4 < 2 ? 1 : -1, spd: 1.8 + (p % 3) * 0.4, phase: p });
+        pedestrians.push({
+            mesh: ped,
+            axis: p % 2 === 0 ? 'x' : 'z',
+            dir: p % 4 < 2 ? 1 : -1,
+            spd: 1.6 + (p % 3) * 0.35,
+            phase: p,
+            minBound: (p % 2 === 0 ? gx : gz) * BLOCK_SIZE - 18,
+            maxBound: (p % 2 === 0 ? gx : gz) * BLOCK_SIZE + 18
+        });
     }
 
     window.setTrafficDensity = function(val) {
@@ -295,7 +408,7 @@ function initGameLoop() {
     };
     window.setTrafficDensity(trafficCount);
 
-    // Заказы и GPS
+    // --- 4. ЗАКАЗЫ И GPS ---
     const markerGeo = new THREE.RingGeometry(2.3, 3.6, 32).rotateX(-Math.PI / 2);
     const markerMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide });
     const targetMarker = new THREE.Mesh(markerGeo, markerMat);
@@ -457,13 +570,13 @@ function initGameLoop() {
         document.querySelectorAll('#msec-settings .opt-card').forEach(b => b.classList.toggle('selected', b.dataset.preset === preset));
         const dpr = window.devicePixelRatio || 1;
         if (preset === 'ultra') {
-            renderer.setPixelRatio(Math.min(dpr, 2)); renderer.shadowMap.enabled = true; camera.far = 1300; scene.fog.density = 0.0016;
+            renderer.setPixelRatio(Math.min(dpr, 2)); renderer.shadowMap.enabled = true; camera.far = 1300; scene.fog.density = 0.0014;
         } else if (preset === 'high') {
-            renderer.setPixelRatio(Math.min(dpr, 1.5)); renderer.shadowMap.enabled = true; camera.far = 1100; scene.fog.density = 0.0020;
+            renderer.setPixelRatio(Math.min(dpr, 1.5)); renderer.shadowMap.enabled = true; camera.far = 1100; scene.fog.density = 0.0017;
         } else if (preset === 'medium') {
-            renderer.setPixelRatio(1.0); renderer.shadowMap.enabled = false; camera.far = 900; scene.fog.density = 0.0028;
+            renderer.setPixelRatio(1.0); renderer.shadowMap.enabled = false; camera.far = 900; scene.fog.density = 0.0024;
         } else {
-            renderer.setPixelRatio(0.75); renderer.shadowMap.enabled = false; camera.far = 750; scene.fog.density = 0.0038;
+            renderer.setPixelRatio(0.75); renderer.shadowMap.enabled = false; camera.far = 750; scene.fog.density = 0.0032;
         }
         camera.updateProjectionMatrix();
         renderer.setSize(window.innerWidth, window.innerHeight);
@@ -524,11 +637,11 @@ function initGameLoop() {
     let camMode = 0;
     window.cycleCamera = function() {
         camMode = (camMode + 1) % 3;
-        cockpitGroup.visible = (camMode === 1);
         cabinGlass.visible = (camMode !== 1);
         roofPanel.visible = (camMode !== 1);
     };
 
+    // --- 5. ГЛАВНЫЙ ИГРОВОЙ ЦИКЛ ---
     let speed = 0, heading = 0, steerAngle = 0;
     const mapCanvas = document.getElementById('minimap');
     const mctx = mapCanvas.getContext('2d');
@@ -606,18 +719,20 @@ function initGameLoop() {
                 }
             }
 
+            // Пешеходы ходят туда-сюда строго внутри границ своего 3D-тротуара
             for (let pIdx = 0; pIdx < Math.min(trafficCount, pedestrians.length); pIdx++) {
                 const p = pedestrians[pIdx];
                 p.mesh.position[p.axis] += p.dir * p.spd * dt;
-                p.mesh.position.y = Math.abs(Math.sin(now * 0.008 + p.phase)) * 0.08;
-                if (Math.abs(p.mesh.position[p.axis]) > HALF_CITY - 30) p.dir *= -1;
+                p.mesh.position.y = 0.22 + Math.abs(Math.sin(now * 0.008 + p.phase)) * 0.06;
+                if (p.mesh.position[p.axis] > p.maxBound) p.dir = -1;
+                if (p.mesh.position[p.axis] < p.minBound) p.dir = 1;
             }
         }
 
         if (!isPlaying) {
             const orbitAng = now * 0.00045;
-            camera.position.set(carGroup.position.x + Math.sin(orbitAng) * 7.8, 3.1, carGroup.position.z + Math.cos(orbitAng) * 7.8);
-            camera.lookAt(carGroup.position.x, 1.1, carGroup.position.z);
+            camera.position.set(carGroup.position.x + Math.sin(orbitAng) * 7.2, 2.8, carGroup.position.z + Math.cos(orbitAng) * 7.2);
+            camera.lookAt(carGroup.position.x, 1.0, carGroup.position.z);
             renderer.render(scene, camera);
             return;
         }
@@ -678,7 +793,7 @@ function initGameLoop() {
             let onBridge = false;
             for (let gz = -GRID_RADIUS; gz < GRID_RADIUS; gz++) {
                 const bz = gz * BLOCK_SIZE + BLOCK_SIZE / 2;
-                if (Math.abs(nextZ - bz) < 7.2) { onBridge = true; break; }
+                if (Math.abs(nextZ - bz) < 7.5) { onBridge = true; break; }
             }
             if (!onBridge) inRiver = true;
         }
@@ -706,7 +821,7 @@ function initGameLoop() {
         document.getElementById('gear-val').textContent = speed < -0.2 ? 'R' : (kmh === 0 ? 'P' : 'D');
 
         gasStations.forEach(gs => {
-            if (Math.hypot(carGroup.position.x - gs.x, carGroup.position.z - (gs.z + 3.2)) < 4.5 && kmh < 8 && fuel < 99) {
+            if (Math.hypot(carGroup.position.x - gs.x, carGroup.position.z - (gs.z + 4.2)) < 4.5 && kmh < 8 && fuel < 99) {
                 const cost = Math.round((100 - fuel) * 3);
                 if (money >= cost) {
                     money -= cost; fuel = 100;
@@ -794,10 +909,10 @@ function initGameLoop() {
         }
 
         if (camMode === 0) {
-            const idealX = carGroup.position.x - Math.sin(heading) * 8.4;
-            const idealZ = carGroup.position.z - Math.cos(heading) * 8.4;
-            camera.position.lerp(new THREE.Vector3(idealX, 3.8, idealZ), Math.min(1, dt * 8));
-            camera.lookAt(carGroup.position.x + Math.sin(heading) * 6, 1.3, carGroup.position.z + Math.cos(heading) * 6);
+            const idealX = carGroup.position.x - Math.sin(heading) * 7.8;
+            const idealZ = carGroup.position.z - Math.cos(heading) * 7.8;
+            camera.position.lerp(new THREE.Vector3(idealX, 3.4, idealZ), Math.min(1, dt * 8));
+            camera.lookAt(carGroup.position.x + Math.sin(heading) * 6, 1.2, carGroup.position.z + Math.cos(heading) * 6);
         } else if (camMode === 1) {
             const driverOffsetX = Math.cos(heading) * 0.40 + Math.sin(heading) * 0.08;
             const driverOffsetZ = -Math.sin(heading) * 0.40 + Math.cos(heading) * 0.08;
@@ -822,10 +937,11 @@ function initGameLoop() {
         mctx.fillStyle = '#1e293b';
         for (let gx = -GRID_RADIUS; gx <= GRID_RADIUS; gx++) {
             if (gx === 3) continue;
+            for (let gz = -GRID_RADIUS; gz <= GRID_
             for (let gz = -GRID_RADIUS; gz <= GRID_RADIUS; gz++) {
                 const bx = (gx * BLOCK_SIZE - carGroup.position.x) * scale;
                 const bz = (gz * BLOCK_SIZE - carGroup.position.z) * scale;
-                const bw = (BLOCK_SIZE - 16) * scale;
+                const bw = 39.6 * scale;
                 mctx.fillRect(bx - bw / 2, bz - bw / 2, bw, bw);
             }
         }
@@ -839,7 +955,7 @@ function initGameLoop() {
 
         mctx.fillStyle = '#1c3d2e';
         mctx.beginPath();
-        mctx.arc((ROUND_X - carGroup.position.x) * scale, (ROUND_Z - carGroup.position.z) * scale, 11.5 * scale, 0, Math.PI * 2);
+        mctx.arc((ROUND_X - carGroup.position.x) * scale, (ROUND_Z - carGroup.position.z) * scale, 7.5 * scale, 0, Math.PI * 2);
         mctx.fill();
 
         if (targetMarker.visible) {
