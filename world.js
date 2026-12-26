@@ -44,7 +44,6 @@ function initAudio() {
 
 window.enterGame = function(mode) {
     initAudio();
-    // Полноэкранный режим для нативного ощущения игры
     try {
         if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
             document.documentElement.requestFullscreen().catch(() => {});
@@ -178,7 +177,6 @@ function buildCityEnvironment(scene, renderer) {
     groundTex.wrapS = THREE.RepeatWrapping;
     groundTex.wrapT = THREE.RepeatWrapping;
     groundTex.repeat.set(CELLS, CELLS);
-    // ТОЧНОЕ СМЕЩЕНИЕ НА 0.5 ТАЙЛА, ЧТОБЫ КАЖДЫЙ 3D-ТРОТУАР СТОЯЛ В ЦЕНТРЕ КВАРТАЛА!
     groundTex.offset.set(0.5, 0.5);
     groundTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
 
@@ -213,7 +211,6 @@ function buildCityEnvironment(scene, renderer) {
     const matModernConcrete = new THREE.MeshStandardMaterial({ map: makeFacade('#27303f', '#131b29'), metalness: 0.35, roughness: 0.55 });
     const matWarmBrick = new THREE.MeshStandardMaterial({ map: makeFacade('#42332c', '#18202c'), metalness: 0.2, roughness: 0.72 });
 
-    // РЕКА И ДЕТАЛИЗИРОВАННЫЕ АРОЧНЫЕ ВАНТОВЫЕ МОСТЫ
     const RIVER_X = 3 * BLOCK_SIZE;
     const RIVER_WIDTH = 36;
     const riverMesh = new THREE.Mesh(
@@ -243,17 +240,14 @@ function buildCityEnvironment(scene, renderer) {
         const bz = gz * BLOCK_SIZE + BLOCK_SIZE / 2;
         const bridgeSpan = RIVER_WIDTH + 6;
 
-        // Дорожное полотно моста с разметкой
         const deck = new THREE.Mesh(new THREE.BoxGeometry(bridgeSpan, 0.5, 13.0), bridgeDeckMat);
         deck.position.set(RIVER_X, 0.25, bz);
         scene.add(deck);
 
-        // Жёлтая осевая линия на мосту
         const centerLine = new THREE.Mesh(new THREE.BoxGeometry(bridgeSpan, 0.04, 0.22), new THREE.MeshBasicMaterial({ color: 0xeab308 }));
         centerLine.position.set(RIVER_X, 0.51, bz);
         scene.add(centerLine);
 
-        // Боковые пешеходные тротуары, отбойники, стальные арки, ванты и фонари
         [-7.2, 7.2].forEach(zOff => {
             const walk = new THREE.Mesh(new THREE.BoxGeometry(bridgeSpan, 0.65, 1.8), bridgeWalkMat);
             walk.position.set(RIVER_X, 0.32, bz + zOff);
@@ -264,12 +258,10 @@ function buildCityEnvironment(scene, renderer) {
             rail.position.set(RIVER_X, 0.9, outerZ);
             scene.add(rail);
 
-            // Несущая стальная арка моста
             const arch = new THREE.Mesh(archGeo, archSteelMat);
             arch.position.set(RIVER_X, 0.5, outerZ);
             scene.add(arch);
 
-            // Вертикальные ванты-тросы от арки к полотну моста
             [-14, -10, -6, -2, 2, 6, 10, 14].forEach(vx => {
                 const hCable = Math.sqrt(Math.max(0.5, 19 * 19 - vx * vx));
                 const cable = new THREE.Mesh(cableGeo, archSteelMat);
@@ -278,7 +270,6 @@ function buildCityEnvironment(scene, renderer) {
                 scene.add(cable);
             });
 
-            // Фонари освещения на мосту
             [-12, 0, 12].forEach(lx => {
                 const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 4.2, 8), archSteelMat);
                 post.position.set(RIVER_X + lx, 2.5, outerZ);
@@ -340,7 +331,6 @@ function buildCityEnvironment(scene, renderer) {
     const districtNames = ["Тверской проспект", "Арбатская площадь", "Деловой Сити", "Кремлёвская набережная", "Парк Горького", "Ленинградский вокзал", "Садовое кольцо", "Загородное шоссе", "Южный порт"];
 
     const sidewalkMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 });
-    
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3e2723, roughness: 0.92 });
     const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x1b4332, roughness: 0.85 });
     const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x2d6a4f, roughness: 0.82 });
