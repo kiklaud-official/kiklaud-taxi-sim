@@ -1,4 +1,5 @@
 {
+  "id": "/kiklaud-taxi-sim/",
   "name": "Kiklaud Taxi Evo",
   "short_name": "Taxi Evo",
   "start_url": "/kiklaud-taxi-sim/",
@@ -9,7 +10,7 @@
   "theme_color": "#04070f",
   "icons": [
     {
-      "src": "https://flaticon.com",
+      "src": "icon.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
