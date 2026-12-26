@@ -12,12 +12,11 @@
         html, body {
             width: 100%; height: 100%; overflow: hidden;
             background: #060911; color: #f8fafc;
-            font-family: "Rajdhani", "Segoe UI", Roboto, sans-serif;
+            font-family: "Segoe UI", Roboto, -apple-system, sans-serif;
             touch-action: none;
         }
         #game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
 
-        /* Стартовый экран в стиле Car Parking / автосимулятора */
         #title-overlay {
             position: fixed; inset: 0; z-index: 40;
             background: linear-gradient(100deg, rgba(5, 8, 15, 0.9) 0%, rgba(5, 8, 15, 0.25) 55%, rgba(5, 8, 15, 0.6) 100%);
@@ -45,7 +44,6 @@
             border: none; color: #090d16; font-size: 17px; padding: 16px 20px;
         }
 
-        /* Игровой HUD в стиле Car Parking Multiplayer */
         .hud-layer { display: none; }
         .hud-layer.active { display: block; }
 
@@ -73,7 +71,6 @@
         .h-lbl { font-size: 9px; color: #94a3b8; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; }
         .h-val { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
 
-        /* Векторные кнопки верхнего HUD (без emoji) */
         .svg-btn {
             width: 40px; height: 40px; border-radius: 8px;
             background: rgba(10, 14, 24, 0.75);
@@ -91,7 +88,6 @@
             display: flex; align-items: center; justify-content: center; padding: 0 4px;
         }
 
-        /* Поворотники и аварийка сверху по центру */
         .signal-bar {
             position: fixed; top: max(10px, env(safe-area-inset-top)); left: 50%;
             transform: translateX(-50%); z-index: 10;
@@ -120,7 +116,6 @@
             font-size: 12px; font-weight: 800; display: none; pointer-events: none;
         }
 
-        /* Бортовой планшет заказов */
         #driver-phone {
             display: none; position: fixed; right: 14px; top: 58px;
             width: 285px; max-width: calc(100vw - 28px); max-height: 62vh;
@@ -141,7 +136,6 @@
             text-transform: uppercase; cursor: pointer;
         }
 
-        /* Нижние органы управления в стиле Car Parking Multiplayer */
         .controls-bottom {
             position: fixed; bottom: max(12px, env(safe-area-inset-bottom)); left: 16px; right: 16px;
             z-index: 10; display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none;
@@ -165,7 +159,6 @@
         }
         #wheel-ctrl::after { content: ""; position: absolute; top: 50%; left: 6px; right: 6px; height: 9px; background: rgba(226,232,240,0.45); transform: translateY(-50%); }
 
-        /* Реалистичные металлические педали Газа и Тормоза */
         .pedals-pad { display: flex; gap: 12px; pointer-events: auto; align-items: flex-end; }
         .pedal-brake-cpm {
             width: 76px; height: 64px; border-radius: 8px;
@@ -184,7 +177,6 @@
         .pedal-brake-cpm:active, .pedal-brake-cpm.pressed,
         .pedal-gas-cpm:active, .pedal-gas-cpm.pressed { transform: scale(0.94) translateY(3px); filter: brightness(1.3); }
 
-        /* Приборная панель: спидометр + шкала оборотов RPM */
         .tacho-cluster {
             pointer-events: none; background: rgba(8, 12, 20, 0.82);
             border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 12px;
@@ -195,7 +187,6 @@
         .tacho-spd { font-size: 28px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
         .tacho-gear { font-size: 11px; color: #94a3b8; font-weight: 800; letter-spacing: 1px; }
 
-        /* Игровое меню паузы / гаража / настроек */
         .modal-bg {
             display: none; position: fixed; inset: 0; z-index: 60;
             background: rgba(4, 7, 15, 0.84); backdrop-filter: blur(10px);
@@ -223,11 +214,10 @@
         .swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; }
     </style>
 </head>
-<!-- --- PART 2 --- -->
-<body>
+    <body>
 <canvas id="game-canvas"></canvas>
 
-<!-- Стартовый игровой экран -->
+<!-- Стартовый экран -->
 <div id="title-overlay">
     <div>
         <div class="game-tag">Open World Taxi Simulator</div>
@@ -254,7 +244,7 @@
     </div>
 </div>
 
-<!-- Игровой HUD в стиле Car Parking Multiplayer -->
+<!-- Игровой HUD -->
 <div class="hud-layer" id="hud-layer">
     <div class="hud-top">
         <div class="hud-group">
@@ -275,7 +265,6 @@
             </div>
         </div>
 
-        <!-- Поворотники, аварийка и навигатор -->
         <div class="signal-bar">
             <div class="blinkers-row">
                 <button class="blinker-btn" id="blink-l" onclick="toggleBlinker('left')">◀</button>
@@ -285,7 +274,6 @@
             <div class="nav-banner" id="mission-text">ОТКРОЙТЕ ЗАКАЗЫ СПРАВА СВЕРХУ</div>
         </div>
 
-        <!-- Векторные кнопки верхнего правого угла -->
         <div class="hud-group">
             <button class="svg-btn highlight" onclick="togglePhone()" title="Заказы">
                 <svg viewBox="0 0 24 24"><path d="M17 1H7c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-2-2-2zm0 18H7V5h10v14z"/></svg>
@@ -311,7 +299,6 @@
 
     <div id="toast-alert">ШТРАФ ПДД: -250 ₽</div>
 
-    <!-- Бортовой терминал заказов -->
     <div id="driver-phone">
         <div class="phone-head">
             <span>ТЕРМИНАЛ ЗАКАЗОВ</span>
@@ -320,7 +307,6 @@
         <div class="phone-list" id="phone-orders-list"></div>
     </div>
 
-    <!-- Нижние органы управления в стиле Car Parking -->
     <div class="controls-bottom">
         <div class="steer-pad" id="buttons-steer">
             <button class="cpm-arrow" id="btn-left">
@@ -332,14 +318,12 @@
         </div>
         <div id="wheel-ctrl"></div>
 
-        <!-- Тахометр и спидометр -->
         <div class="tacho-cluster">
             <div class="rpm-bar-bg"><div class="rpm-bar-fill" id="rpm-fill"></div></div>
             <div class="tacho-spd" id="speed-val">0</div>
             <div class="tacho-gear">KM/H · <span id="gear-val" style="color:#f59e0b;">P</span></div>
         </div>
 
-        <!-- Ребристые педали -->
         <div class="pedals-pad">
             <button class="pedal-brake-cpm" id="btn-brake" aria-label="Тормоз"></button>
             <button class="pedal-gas-cpm" id="btn-gas" aria-label="Газ"></button>
@@ -347,7 +331,7 @@
     </div>
 </div>
 
-<!-- Окно паузы / гаража / настроек -->
+<!-- Модальное окно меню -->
 <div class="modal-bg" id="main-modal" onclick="if(event.target===this) closeGameModal()">
     <div class="modal-box">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
@@ -438,7 +422,6 @@
         initWorld();
     })();
 
-    // --- ЗВУКОВОЙ ДВИЖОК ---
     let audioCtx = null, engineOsc = null, engineGain = null, soundEnabled = true;
 
     function initAudio() {
@@ -554,9 +537,8 @@
         dirLight.shadow.camera.top = d; dirLight.shadow.camera.bottom = -d;
         scene.add(dirLight);
 
-        // --- ОГРОМНАЯ КАРТА (15x15 КВАРТАЛОВ = 840x840 МЕТРОВ) С ЧЁТКИМ АСФАЛЬТОМ 1024x1024 ---
         const BLOCK_SIZE = 56;
-        const GRID_RADIUS = 7; // от -7 до +7 (15x15 кварталов!)
+        const GRID_RADIUS = 7;
         const CITY_SPAN = BLOCK_SIZE * (GRID_RADIUS * 2 + 1);
         const HALF_CITY = CITY_SPAN / 2;
 
@@ -573,14 +555,12 @@
                 ctx.fillRect(Math.random() * 1024, Math.random() * 1024, 2, 2);
             }
 
-            // Потёртости от колёс на обеих полосах
             ctx.fillStyle = 'rgba(10, 12, 18, 0.3)';
             ctx.fillRect(0, 32, 1024, 46);
             ctx.fillRect(0, 946, 1024, 46);
             ctx.fillRect(32, 0, 46, 1024);
             ctx.fillRect(946, 0, 46, 1024);
 
-            // Чёткий бордюр, плитка тротуара и газон
             const margin = 144;
             ctx.fillStyle = '#64748b';
             ctx.beginPath();
@@ -597,7 +577,6 @@
             ctx.roundRect(margin + 26, margin + 26, 1024 - (margin + 26) * 2, 1024 - (margin + 26) * 2, 30);
             ctx.fill();
 
-            // Двойная сплошная разметка
             ctx.strokeStyle = 'rgba(234, 179, 8, 0.85)';
             ctx.lineWidth = 5;
             ctx.beginPath();
@@ -605,7 +584,6 @@
             ctx.moveTo(5, margin); ctx.lineTo(5, 1024 - margin);
             ctx.stroke();
 
-            // Чёткие пешеходные зебры
             ctx.fillStyle = 'rgba(248, 250, 252, 0.9)';
             for (let s = 24; s < margin * 2 - 24; s += 28) {
                 ctx.fillRect(s, margin + 12, 14, 42);
@@ -628,7 +606,6 @@
         ground.receiveShadow = true;
         scene.add(ground);
 
-        // --- ФАСАДЫ ЗДАНИЙ ---
         function createFacadeTexture(baseColor, glassTint) {
             const c = document.createElement('canvas');
             c.width = 256; c.height = 512;
@@ -654,7 +631,6 @@
         const matModernConcrete = new THREE.MeshStandardMaterial({ map: createFacadeTexture('#2b3545', '#172030'), roughness: 0.6 });
         const matWarmBrick = new THREE.MeshStandardMaterial({ map: createFacadeTexture('#473630', '#1a2232'), roughness: 0.72 });
 
-        // --- РЕКА И МОСТЫ ---
         const RIVER_X = 3 * BLOCK_SIZE;
         const RIVER_WIDTH = 30;
         const riverMesh = new THREE.Mesh(
@@ -695,7 +671,6 @@
             });
         }
 
-        // --- 3 АЗС ПО ВСЕМУ ГОРОДУ ---
         const gasStations = [
             { x: -BLOCK_SIZE, z: BLOCK_SIZE },
             { x: -3 * BLOCK_SIZE, z: -3 * BLOCK_SIZE },
@@ -723,7 +698,6 @@
             scene.add(pump, ring);
         });
 
-        // --- ЦЕНТРАЛЬНАЯ КОЛЬЦЕВАЯ ПЛОЩАДЬ ---
         const ROUND_X = -BLOCK_SIZE / 2;
         const ROUND_Z = -BLOCK_SIZE / 2;
         const roundaboutIsland = new THREE.Mesh(
@@ -740,7 +714,6 @@
         monumentSpire.position.set(ROUND_X, 9.8, ROUND_Z);
         scene.add(roundaboutIsland, monumentBase, monumentSpire);
 
-        // --- ЗАСТРОЙКА (ЦЕНТР, СИТИ, ПРИГОРОД) И СВЕТОФОРЫ ---
         const colliders = [{ minX: ROUND_X - 12, maxX: ROUND_X + 12, minZ: ROUND_Z - 12, maxZ: ROUND_Z + 12 }];
         const roadNodes = [];
         const trafficLights = [];
@@ -773,7 +746,7 @@
                     }
                 }
 
-                if (gx === 3) continue; // Река
+                if (gx === 3) continue;
                 if (gasStations.some(g => Math.hypot(g.x - cx, g.z - cz) < 10)) continue;
 
                 const hash = Math.abs(gx * 11 + gz * 17);
@@ -822,7 +795,6 @@
             }
         }
 
-        // --- АВТОМОБИЛЬ ИГРОКА И ПОВОРОТНИКИ ---
         const CARS_DB = [
             { id: 'vesta', name: 'Lada Vesta Taxi', tariff: 'Эконом', price: 0, maxSpd: 36, accel: 23, owned: true },
             { id: 'sonata', name: 'Hyundai Sonata', tariff: 'Комфорт', price: 3500, maxSpd: 43, accel: 28, owned: false },
@@ -882,7 +854,6 @@
             carGroup.add(hl, tl);
         });
 
-        // Поворотники на кузове
         const ltFront = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.1), leftTurnMat);
         ltFront.position.set(0.88, 0.68, 2.37);
         const ltRear = ltFront.clone(); ltRear.position.set(0.92, 0.78, -2.35);
@@ -892,7 +863,7 @@
         const rtRear = rtFront.clone(); rtRear.position.set(-0.92, 0.78, -2.35);
         carGroup.add(ltFront, ltRear, rtFront, rtRear);
 
-        let blinkerState = 'none'; // 'none' | 'left' | 'right' | 'hazard'
+        let blinkerState = 'none';
         window.toggleBlinker = function(mode) {
             blinkerState = (blinkerState === mode) ? 'none' : mode;
             document.getElementById('blink-l').classList.toggle('active', blinkerState === 'left' || blinkerState === 'hazard');
@@ -930,7 +901,6 @@
         });
         window.paintCar = function(hex) { bodyMat.color.setHex(hex); };
 
-        // --- 3D-ФИГУРКА ПАССАЖИРА ---
         const passengerGroup = new THREE.Group();
         const pTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.85, 10), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
         pTorso.position.y = 0.95;
@@ -943,7 +913,6 @@
         scene.add(passengerGroup);
         let passengerAnim = null;
 
-        // --- УМНЫЙ ИИ ДЛЯ ТРАФИКА И ПЕШЕХОДОВ ---
         const trafficCars = [];
         const pedestrians = [];
         let trafficEnabled = true;
@@ -963,7 +932,7 @@
 
             const axis = i % 2 === 0 ? 'x' : 'z';
             const dir = i % 4 < 2 ? 1 : -1;
-            const laneOffset = dir * 3.2; // Строго правая полоса движения!
+            const laneOffset = dir * 3.2;
             const roadIndex = ((i % 13) - 6) * BLOCK_SIZE + BLOCK_SIZE / 2;
 
             if (axis === 'x') {
@@ -977,7 +946,6 @@
             trafficCars.push({ mesh: tGroup, brakeMat: tBrakeMat, axis, dir, baseSpd: 12 + (i % 4), curSpd: 12 });
         }
 
-        // NPC-пешеходы на тротуарах
         const pedShirtColors = [0xef4444, 0x3b82f6, 0x10b981, 0xf59e0b, 0xa855f7];
         for (let p = 0; p < 28; p++) {
             const ped = new THREE.Group();
@@ -1002,7 +970,6 @@
             pedestrians.forEach(p => p.mesh.visible = v);
         };
 
-        // --- ЗАКАЗЫ И НАВИГАТОР ---
         let isPlaying = false;
         let money = 2500;
         let fuel = 100.0;
@@ -1098,12 +1065,28 @@
             document.getElementById('driver-phone').classList.remove('open');
             renderPhoneOrders();
         };
+
+        window.cancelOrder = function() {
+            activeOrder = null;
+            missionStage = 'none';
+            targetMarker.visible = false;
+            gpsLine.visible = false;
+            passengerGroup.visible = false;
+            document.getElementById('mission-text').textContent = 'ОТКРОЙТЕ ЗАКАЗЫ СПРАВА СВЕРХУ';
+            generateOrders();
+        };
+        generateOrders();
+
+        window.enterGame = function(mode) {
+            initAudio();
+            isPlaying = true;
             document.getElementById('title-overlay').classList.add('hidden');
             document.getElementById('hud-layer').classList.add('active');
             setGameMode(mode);
         };
         window.returnToTitle = function() {
-            isPlaying = false; closeGameModal();
+            isPlaying = false;
+            closeGameModal();
             document.getElementById('hud-layer').classList.remove('active');
             document.getElementById('title-overlay').classList.remove('hidden');
         };
@@ -1122,14 +1105,19 @@
             gameMode = mode;
             document.querySelectorAll('#msec-modes .opt-card').forEach(el => el.classList.remove('selected'));
             document.getElementById('mode-' + mode).classList.add('selected');
-            activeOrder = null; passengerGroup.visible = false;
+            activeOrder = null;
+            passengerGroup.visible = false;
             if (mode === 'freeroam') {
-                missionStage = 'none'; targetMarker.visible = false; gpsLine.visible = false;
+                missionStage = 'none';
+                targetMarker.visible = false;
+                gpsLine.visible = false;
                 document.getElementById('mission-text').textContent = 'СВОБОДНАЯ ЕЗДА ПО ГОРОДУ И ШОССЕ';
             } else if (mode === 'timeattack') {
                 spawnNextCheckpoint();
             } else {
-                missionStage = 'none'; targetMarker.visible = false; gpsLine.visible = false;
+                missionStage = 'none';
+                targetMarker.visible = false;
+                gpsLine.visible = false;
                 document.getElementById('mission-text').textContent = 'ОТКРОЙТЕ ЗАКАЗЫ СПРАВА СВЕРХУ';
             }
             closeGameModal();
@@ -1138,12 +1126,14 @@
         function spawnNextCheckpoint() {
             missionStage = 'checkpoint';
             const cp = roadNodes[Math.floor(Math.random() * roadNodes.length)];
-            targetMarker.visible = true; gpsLine.visible = true;
+            targetMarker.visible = true;
+            gpsLine.visible = true;
             markerMat.color.setHex(0x38bdf8);
             targetMarker.position.set(cp.x, 0.08, cp.z);
             document.getElementById('mission-text').textContent = 'ЧЕКПОИНТ: СЛЕДУЙТЕ ПО ЛИНИИ GPS (+300 ₽)';
         }
 
+        function renderGarage()
         function renderGarage() {
             document.getElementById('cars-list').innerHTML = CARS_DB.map(c => `
                 <div class="opt-card ${c.id === activeCarId ? 'selected' : ''}" onclick="selectOrBuyCar('${c.id}')">
@@ -1151,7 +1141,7 @@
                         <strong>${c.name}</strong> <span style="font-size:11px; color:#38bdf8;">[${c.tariff}]</span>
                         <div style="font-size:11px; color:#94a3b8;">Макс. скорость: ${Math.round(c.maxSpd * 3.4)} км/ч</div>
                     </div>
-                    <div style="font-weight:800; color:${c.owned ? '#4ade80' : '#facc15'};">
+                    <div style="font-weight:800; color:${c.owned ? '#4ade80' : '#f59e0b'};">
                         ${c.id === activeCarId ? 'В ГАРАЖЕ' : (c.owned ? 'ВЫБРАТЬ' : c.price + ' ₽')}
                     </div>
                 </div>
@@ -1589,17 +1579,3 @@
 </body>
 </html>
 
-        window.cancelOrder = function() {
-            activeOrder = null; missionStage = 'none';
-            targetMarker.visible = false; gpsLine.visible = false; passengerGroup.visible = false;
-            document.getElementById('mission-text').textContent = 'ОТКРОЙТЕ ЗАКАЗЫ СПРАВА СВЕРХУ';
-            generateOrders();
-        };
-        generateOrders();
-
-        // --- МЕНЮ И РЕЖИМЫ ---
-        window.enterGame = function(mode) {
-            initAudio(); isPlaying = true;
-            document.getElementById('title-overlay').classList.add('hidden
-
-                                                                   
