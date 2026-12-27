@@ -165,13 +165,12 @@ function initGameLoop() {
     const roofPanel = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.05, 1.15), bodyMat);
     roofPanel.position.set(0, 1.54, -0.22);
     chassisPivot.add(roofPanel);
-
+// --- КОНЕЦ БЛОКА 1/4 ---
     const trimMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 });
     const leatherMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45 });
     const chromeMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.94, roughness: 0.1 });
     const caliperMat = new THREE.MeshStandardMaterial({ color: 0xef4444, metalness: 0.6, roughness: 0.3 });
 
-    // Тюнинг-элементы: спойлер и неоновая подсветка днища
     const spoilerGroup = new THREE.Group();
     const wingBlade = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.05, 0.24), trimMat);
     wingBlade.position.set(0, 1.24, -2.18);
@@ -318,8 +317,8 @@ function initGameLoop() {
     taxiSign.position.set(0, 1.65, -0.18);
     chassisPivot.add(taxiSign);
     applyBrandBodyKit(initCar);
-// --- КОНЕЦ ЧАСТИ 1/3 ---
-    // --- 2. ДЕТАЛИЗИРОВАННЫЙ 3D-САЛОН (ЧИСТЫЙ ОБЗОР БЕЗ ПОМЕХ) + РУКА СО СМАРТФОНОМ ---
+
+    // --- 2. ДЕТАЛИЗИРОВАННЫЙ 3D-САЛОН + РУКА СО СМАРТФОНОМ ---
     const cockpitGroup = new THREE.Group();
 
     new Array(-0.40, 0.40).forEach(sx => {
@@ -397,7 +396,7 @@ function initGameLoop() {
     let phoneLiftProgress = 0;
     let isPhoneOpen = false;
     chassisPivot.add(cockpitGroup);
-
+// --- КОНЕЦ БЛОКА 2/4 ---
     const wheels = new Array();
     const tireGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.30, 26).rotateZ(Math.PI / 2);
     const tireMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.82 });
@@ -677,7 +676,7 @@ function initGameLoop() {
         saveGameProgress();
     };
     window.setTrafficDensity(trafficCount);
-// --- КОНЕЦ ЧАСТИ 2/3 ---
+// --- КОНЕЦ БЛОКА 3/4 ---
     // --- 5. УМНЫЙ ПОШАГОВЫЙ НАВИГАТОР + СОХРАНЕНИЕ МАРШРУТА ---
     const markerGeo = new THREE.RingGeometry(2.3, 3.6, 32).rotateX(-Math.PI / 2);
     const markerMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide });
@@ -797,7 +796,7 @@ function initGameLoop() {
         showToast(`МАРШРУТ ПОСТРОЕН: ${nearest.name || 'АЗС'}`, true);
     };
 
-    // БОЛЬШАЯ ИНТЕРАКТИВНАЯ КАРТА (БЕЗ НАДПИСЕЙ МКАД)
+    // БОЛЬШАЯ ИНТЕРАКТИВНАЯ КАРТА
     const fullMapModal = document.getElementById('fullmap-modal');
     const fullMapCanvas = document.getElementById('fullmap-canvas');
     const fmCtx = fullMapCanvas.getContext('2d');
@@ -976,7 +975,7 @@ function initGameLoop() {
     window.takeBankLoan = function(amount) {
         if (completedTrips < 3) { showToast('КРЕДИТ ДОСТУПЕН ПОСЛЕ 3 ВЫПОЛНЕННЫХ ЗАКАЗОВ'); return; }
         if (bankDebt > 0) { showToast('СНАЧАЛА ПОГАСИТЕ ТЕКУЩИЙ ДОЛГ ПЕРЕД БАНКОМ'); return; }
-        const totalWithInterest = Math.round(amount * 1.25); // 25% ставка
+        const totalWithInterest = Math.round(amount * 1.25);
         money += amount;
         bankDebt += totalWithInterest;
         document.getElementById('hud-money').textContent = money.toLocaleString('ru-RU') + ' ₽';
@@ -993,7 +992,7 @@ function initGameLoop() {
         if (bankDebt > 0) { showToast('СНАЧАЛА ЗАКРОЙТЕ ТЕКУЩИЙ ДОЛГ В БАНКЕ'); return; }
         const car = CARS_DB.find(c => c.id === carId);
         if (!car || car.owned) return;
-        const downPayment = Math.round(car.price * 0.40); // 40% первый взнос
+        const downPayment = Math.round(car.price * 0.40);
         if (money < downPayment) { showToast(`НУЖЕН ПЕРВЫЙ ВЗНОС 40% (${downPayment} ₽)`); return; }
         money -= downPayment;
         bankDebt += Math.round((car.price - downPayment) * 1.15);
@@ -1185,7 +1184,6 @@ function initGameLoop() {
         saveGameProgress();
     }
 
-    // --- 7. ТЮНИНГ-АТЕЛЬЕ (ДВИГАТЕЛЬ, ПОДВЕСКА, СПОЙЛЕР, ТОНИРОВКА, НЕОН) ---
     window.buyOrToggleTuning = function(type) {
         const tune = getCarTuning(activeCarId);
         if (type === 'engine') {
@@ -1470,7 +1468,7 @@ function initGameLoop() {
         roofPanel.visible = (camMode !== 1);
     };
 
-    // --- 8. ГЛАВНЫЙ ИГРОВОЙ ЦИКЛ (С ФИЗИКОЙ ПОДВЕСКИ И ПОШАГОВОЙ НАВИГАЦИЕЙ) ---
+    // --- 8. ГЛАВНЫЙ ИГРОВОЙ ЦИКЛ ---
     let speed = 0, heading = 0, steerAngle = 0, pitchAngle = 0;
     const mapCanvas = document.getElementById('minimap');
     const mctx = mapCanvas.getContext('2d');
@@ -1655,17 +1653,16 @@ function initGameLoop() {
             if (input.gas && !passengerAnim) {
                 speed += effAccel * dt;
                 fuel = Math.max(0, fuel - dt * 0.42);
-                if (speed < effMaxSpd * 0.9) targetPitch = -0.025; // Приседание кормы при разгоне (ETS2)
+                if (speed < effMaxSpd * 0.9) targetPitch = -0.025;
             } else if (input.brake && !passengerAnim) {
                 speed -= 34 * dt;
-                if (speed > 1) targetPitch = 0.032; // Клевок носом при торможении (ETS2)
+                if (speed > 1) targetPitch = 0.032;
                 if (speed < 0) fuel = Math.max(0, fuel - dt * 0.25);
             } else {
                 speed *= Math.pow(0.24, dt);
             }
         }
 
-        brakeLightMat.color.setHex(input.brake ? 0xef4444 : 0x9
         brakeLightMat.color.setHex(input.brake ? 0xef4444 : 0x991b1b);
         document.getElementById('hud-fuel').textContent = Math.ceil(fuel) + '%';
 
@@ -1674,6 +1671,7 @@ function initGameLoop() {
 
         if (engineOsc && engineGain && soundEnabled) {
             if (audioCtx.state === 'suspended') audioCtx.resume();
+            if (!hasFuel) engineGain.gain.set
             if (!hasFuel) engineGain.gain.setTargetAtTime(0.0, audioCtx.currentTime, 0.05);
             else {
                 engineOsc.frequency.setTargetAtTime(46 + rpmRatio * 98 + (input.gas ? 14 : 0), audioCtx.currentTime, 0.06);
@@ -1878,7 +1876,6 @@ function initGameLoop() {
             camera.lookAt(carGroup.position.x, 1.0, carGroup.position.z);
         }
 
-        // МИНИ-КАРТА
         mctx.clearRect(0, 0, 132, 132);
         mctx.fillStyle = '#1b2420';
         mctx.fillRect(0, 0, 132, 132);
