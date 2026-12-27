@@ -79,18 +79,26 @@
         }
         .hud-group { display: flex; gap: 8px; align-items: center; pointer-events: auto; }
 
+        /* Навигатор в стиле Яндекс Про */
+        .navi-wrap { position: relative; width: 114px; height: 114px; }
         #minimap {
-            width: 104px; height: 104px; border-radius: 50%;
-            border: 2.5px solid rgba(255, 255, 255, 0.45);
-            background: rgba(8, 12, 20, 0.92);
-            box-shadow: 0 4px 18px rgba(0, 0, 0, 0.75);
+            width: 114px; height: 114px; border-radius: 18px;
+            border: 2.5px solid rgba(255, 204, 0, 0.75);
+            background: #0f172a;
+            box-shadow: 0 6px 22px rgba(0, 0, 0, 0.8);
+        }
+        .navi-turn-pill {
+            position: absolute; bottom: -10px; left: 50%; transform: translateX(-50%);
+            background: #111827; border: 1.5px solid #facc15; border-radius: 8px;
+            padding: 2px 8px; font-size: 10px; font-weight: 900; color: #facc15;
+            white-space: nowrap; display: none; box-shadow: 0 4px 12px rgba(0,0,0,0.85);
         }
 
         .hud-strip {
-            background: rgba(10, 14, 24, 0.78);
+            background: rgba(10, 14, 24, 0.82);
             border: 1px solid rgba(255, 255, 255, 0.14);
             border-radius: 10px; padding: 6px 12px;
-            display: flex; gap: 14px; align-items: center;
+            display: flex; gap: 12px; align-items: center;
         }
         .h-stat { display: flex; flex-direction: column; }
         .h-lbl { font-size: 9px; color: #94a3b8; font-weight: 800; letter-spacing: 0.8px; }
@@ -98,13 +106,16 @@
 
         .svg-btn {
             width: 40px; height: 40px; border-radius: 10px;
-            background: rgba(10, 14, 24, 0.8);
+            background: rgba(10, 14, 24, 0.84);
             border: 1px solid rgba(255, 255, 255, 0.2);
             color: #e2e8f0; display: flex; align-items: center; justify-content: center;
             cursor: pointer; position: relative;
         }
         .svg-btn:active { background: rgba(56, 189, 248, 0.35); border-color: #38bdf8; }
-        .svg-btn.highlight { border-color: #f59e0b; color: #fbbf24; }
+        .svg-btn.pro-btn {
+            background: linear-gradient(135deg, #facc15, #f59e0b);
+            border-color: #fef08a; color: #090d16; font-weight: 900;
+        }
         .svg-btn svg { width: 20px; height: 20px; fill: currentColor; }
         .badge-count {
             position: absolute; top: -5px; right: -5px;
@@ -129,8 +140,8 @@
         .blinker-btn.hazard.active { color: #ef4444; border-color: #ef4444; background: rgba(239, 68, 68, 0.22); }
 
         .nav-banner {
-            background: rgba(10, 14, 24, 0.86); border: 1px solid rgba(245, 158, 11, 0.45);
-            border-radius: 8px; padding: 5px 14px; font-size: 11px; font-weight: 800; color: #fcd34d;
+            background: rgba(10, 14, 24, 0.88); border: 1px solid rgba(250, 204, 21, 0.55);
+            border-radius: 8px; padding: 5px 14px; font-size: 11px; font-weight: 800; color: #fef08a;
             white-space: nowrap; pointer-events: none; letter-spacing: 0.4px;
         }
         .nav-banner.hidden { display: none; }
@@ -142,24 +153,46 @@
             font-size: 12px; font-weight: 800; display: none; pointer-events: none;
         }
 
+        /* СМАРТФОН «КИКЛАУД ПРО» (АНИМАЦИЯ ВЫЕЗДА ИЗ РУКИ КАК В GTA) */
         #driver-phone {
-            display: none; position: fixed; right: 14px; top: 58px;
-            width: 285px; max-width: calc(100vw - 28px); max-height: 62vh;
-            z-index: 30; background: #0a0f1c; border: 1px solid #334155; border-radius: 14px;
-            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85); overflow: hidden; flex-direction: column;
+            position: fixed; right: 16px; bottom: -560px;
+            width: 300px; max-width: calc(100vw - 32px); height: 470px; max-height: 76vh;
+            z-index: 35; background: #0f172a; border: 4px solid #1e293b; border-radius: 28px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.92), inset 0 0 0 1px rgba(255,255,255,0.12);
+            overflow: hidden; display: flex; flex-direction: column;
+            transition: bottom 0.34s cubic-bezier(0.22, 1, 0.36, 1);
         }
-        #driver-phone.open { display: flex; }
-        .phone-head {
-            background: #111827; padding: 10px 14px; display: flex; justify-content: space-between;
-            align-items: center; font-size: 12px; font-weight: 900; letter-spacing: 0.5px;
-            border-bottom: 1px solid rgba(255,255,255,0.1);
+        #driver-phone.open { bottom: 16px; }
+        .phone-notch {
+            width: 90px; height: 14px; background: #020617; border-radius: 0 0 10px 10px;
+            margin: 0 auto; flex-shrink: 0;
         }
+        .pro-header {
+            background: linear-gradient(135deg, #facc15, #f59e0b); color: #090d16;
+            padding: 10px 14px; display: flex; justify-content: space-between; align-items: center;
+        }
+        .pro-title { font-weight: 900; font-size: 15px; letter-spacing: -0.3px; display: flex; align-items: center; gap: 6px; }
+        .pro-badge { background: #090d16; color: #facc15; font-size: 10px; padding: 2px 6px; border-radius: 5px; font-weight: 900; }
+        .pro-status-bar {
+            background: #111827; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 1px solid rgba(255,255,255,0.08); font-size: 11px;
+        }
+        .pro-tabs { display: flex; background: #0b111e; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .pro-tab {
+            flex: 1; padding: 9px 4px; background: none; border: none; color: #94a3b8;
+            font-size: 11px; font-weight: 800; cursor: pointer; border-bottom: 2px solid transparent;
+        }
+        .pro-tab.active { color: #facc15; border-bottom-color: #facc15; }
         .phone-list { padding: 10px; overflow-y: auto; flex: 1; }
-        .job-item { background: rgba(30, 41, 59, 0.55); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 10px; margin-bottom: 8px; }
+        .job-item { background: rgba(30, 41, 59, 0.65); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 10px; margin-bottom: 8px; }
         .job-btn {
-            width: 100%; margin-top: 8px; padding: 8px; border: none; border-radius: 8px;
-            background: #22c55e; color: #052e16; font-weight: 900; font-size: 12px;
+            width: 100%; margin-top: 8px; padding: 9px; border: none; border-radius: 9px;
+            background: #facc15; color: #090d16; font-weight: 900; font-size: 12px;
             text-transform: uppercase; cursor: pointer;
+        }
+        .review-card {
+            background: rgba(30, 41, 59, 0.55); border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 10px; padding: 9px; margin-bottom: 8px; font-size: 12px;
         }
 
         .controls-bottom {
@@ -253,7 +286,7 @@
             <div class="game-logo">KIKLAUD<br><span>TAXI EVO</span></div>
         </div>
         <div class="profile-pill">
-            <div class="profile-name" id="title-driver-name">Водитель #01</div>
+            <div class="profile-name" id="title-driver-name">Водитель #01 · ★ 5.00</div>
             <div class="title-wallet" id="title-money">3 500 ₽</div>
         </div>
     </div>
@@ -280,7 +313,10 @@
 <div class="hud-layer" id="hud-layer">
     <div class="hud-top">
         <div class="hud-group">
-            <canvas id="minimap" width="104" height="104"></canvas>
+            <div class="navi-wrap">
+                <canvas id="minimap" width="114" height="114"></canvas>
+                <div class="navi-turn-pill" id="navi-turn-pill">↑ ПРЯМО · 120 М</div>
+            </div>
             <div class="hud-strip">
                 <div class="h-stat">
                     <span class="h-lbl">БАЛАНС</span>
@@ -289,6 +325,10 @@
                 <div class="h-stat">
                     <span class="h-lbl">ТОПЛИВО</span>
                     <span class="h-val" style="color:#fbbf24;" id="hud-fuel">100%</span>
+                </div>
+                <div class="h-stat">
+                    <span class="h-lbl">РЕЙТИНГ</span>
+                    <span class="h-val" style="color:#facc15;" id="hud-rating">★ 5.00</span>
                 </div>
                 <div class="h-stat" id="fps-stat-box" style="display:none;">
                     <span class="h-lbl">FPS</span>
@@ -307,7 +347,7 @@
         </div>
 
         <div class="hud-group">
-            <button class="svg-btn highlight" onclick="togglePhone()" title="Заказы">
+            <button class="svg-btn pro-btn" onclick="togglePhone()" title="Киклауд Про">
                 <svg viewBox="0 0 24 24"><path d="M17 1H7c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-2-2-2zm0 18H7V5h10v14z"/></svg>
                 <span class="badge-count" id="orders-badge">4</span>
             </button>
@@ -331,16 +371,29 @@
 
     <div id="toast-alert">ШТРАФ ПДД: -250 ₽</div>
 
-        <button id="tow-truck-btn" onclick="callTowTruck()" style="display:none; position:fixed; top:115px; left:50%; transform:translateX(-50%); z-index:26; background:linear-gradient(135deg,#f97316,#dc2626); color:#fff; border:2px solid #fff; border-radius:10px; padding:10px 18px; font-weight:900; font-size:12px; cursor:pointer; box-shadow:0 10px 25px rgba(0,0,0,0.85);">
+    <button id="tow-truck-btn" onclick="callTowTruck()" style="display:none; position:fixed; top:115px; left:50%; transform:translateX(-50%); z-index:26; background:linear-gradient(135deg,#f97316,#dc2626); color:#fff; border:2px solid #fff; border-radius:10px; padding:10px 18px; font-weight:900; font-size:12px; cursor:pointer; box-shadow:0 10px 25px rgba(0,0,0,0.85);">
         БАК ПУСТ · ВЫЗВАТЬ ЭВАКУАТОР ДО АЗС (150 ₽)
     </button>
 
+    <!-- СМАРТФОН «КИКЛАУД ПРО» -->
     <div id="driver-phone">
-        <div class="phone-head">
-            <span>ТЕРМИНАЛ ЗАКАЗОВ</span>
-            <button onclick="togglePhone()" style="background:none; border:none; color:#94a3b8; font-size:16px; cursor:pointer;">✕</button>
+        <div class="phone-notch"></div>
+        <div class="pro-header">
+            <div class="pro-title">Киклауд <span class="pro-badge">ПРО</span></div>
+            <button onclick="togglePhone()" style="background:rgba(0,0,0,0.18); border:none; color:#090d16; width:24px; height:24px; border-radius:50%; font-weight:900; cursor:pointer;">✕</button>
         </div>
-        <div class="phone-list" id="phone-orders-list"></div>
+        <div class="pro-status-bar">
+            <span style="color:#4ade80; font-weight:800;" id="pro-online-status">● НА ЛИНИИ</span>
+            <span style="color:#facc15; font-weight:900;" id="pro-rating-header">★ 5.00 · Приоритет +5</span>
+        </div>
+        <div class="pro-tabs">
+            <button class="pro-tab active" id="ptab-orders" onclick="switchProTab('orders')">ЗАКАЗЫ</button>
+            <button class="pro-tab" id="ptab-reviews" onclick="switchProTab('reviews')">ОТЗЫВЫ (<span id="reviews-count">3</span>)</button>
+            <button class="pro-tab" id="ptab-profile" onclick="switchProTab('profile')">ПРОФИЛЬ</button>
+        </div>
+        <div class="phone-list" id="pro-sec-orders"></div>
+        <div class="phone-list" id="pro-sec-reviews" style="display:none;"></div>
+        <div class="phone-list" id="pro-sec-profile" style="display:none;"></div>
     </div>
 
     <div class="controls-bottom">
@@ -381,7 +434,7 @@
 
         <div id="msec-modes" class="m-sec">
             <div class="opt-card selected" id="mode-career" onclick="setGameMode('career')">
-                <div><strong>КАРЬЕРА ТАКСИСТА</strong><div style="font-size:11px; color:#94a3b8;">Заказы, посадка/высадка пассажиров, ПДД</div></div>
+                <div><strong>КАРЬЕРА В КИКЛАУД ПРО</strong><div style="font-size:11px; color:#94a3b8;">Заказы, живой навигатор, рейтинг и отзывы</div></div>
                 <span>✓</span>
             </div>
             <div class="opt-card" id="mode-freeroam" onclick="setGameMode('freeroam')">
