@@ -78,7 +78,7 @@ function initGameLoop() {
     scene.add(dirLight);
 
     const world = buildCityEnvironment(scene, renderer);
-    const { BLOCK_SIZE, GRID_RADIUS, HALF_CITY, RIVER_X, RIVER_WIDTH, ROUND_X, ROUND_Z, gasStations, colliders, roadNodes, trafficLights } = world;
+    const { BLOCK_SIZE, GRID_RADIUS, HALF_CITY, RIVER_X, RIVER_WIDTH, gasStations, colliders, roadNodes, trafficLights, parkBlocks } = world;
 
     function createSideCheckersTexture() {
         const c = document.createElement('canvas');
@@ -115,7 +115,7 @@ function initGameLoop() {
     }
 
     const carGroup = new THREE.Group();
-    carGroup.position.set(BLOCK_SIZE / 2 + 3.2, 0, BLOCK_SIZE / 2);
+    carGroup.position.set(BLOCK_SIZE / 2 - 3.6, 0, BLOCK_SIZE / 2);
     scene.add(carGroup);
 
     const lowerShape = new THREE.Shape();
@@ -268,7 +268,7 @@ function initGameLoop() {
     carGroup.add(taxiSign);
     applyBrandBodyKit(initCar);
 // --- КОНЕЦ ЧАСТИ 1 ---
-    // --- 2. ДЕТАЛИЗИРОВАННЫЙ 3D-САЛОН + РУКА СО СМАРТФОНОМ «КИКЛАУД ПРО» ---
+    // --- 2. ДЕТАЛИЗИРОВАННЫЙ 3D-САЛОН + РУКА СО СМАРТФОНОМ ---
     const cockpitGroup = new THREE.Group();
 
     new Array(-0.40, 0.40).forEach(sx => {
@@ -326,14 +326,13 @@ function initGameLoop() {
     steeringGroup.add(wheelRim, wheelHub, spokeH, spokeV);
     cockpitGroup.add(steeringGroup);
 
-    // 3D-рука водителя со смартфоном «Киклауд Про» (выдвигается при открытии телефона)
     function createPhoneScreenTex() {
         const c = document.createElement('canvas');
         c.width = 128; c.height = 256;
         const ctx = c.getContext('2d');
         ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, 128, 256);
         ctx.fillStyle = '#facc15'; ctx.fillRect(0, 0, 128, 44);
-        ctx.fillStyle = '#090d16'; ctx.font = 'bold 16px Arial'; ctx.fillText('Киклауд Про', 12, 28);
+        ctx.fillStyle = '#090d16'; ctx.font = 'bold 15px Arial'; ctx.fillText('Киклауд Про', 12, 28);
         ctx.fillStyle = '#22c55e'; ctx.fillRect(12, 60, 104, 32);
         ctx.fillStyle = '#052e16'; ctx.font = 'bold 13px Arial'; ctx.fillText('НА ЛИНИИ', 28, 81);
         ctx.fillStyle = '#1e293b'; ctx.fillRect(12, 105, 104, 130);
@@ -357,7 +356,6 @@ function initGameLoop() {
 
     let phoneLiftProgress = 0;
     let isPhoneOpen = false;
-
     carGroup.add(cockpitGroup);
 
     const wheels = new Array();
@@ -400,7 +398,7 @@ function initGameLoop() {
         saveGameProgress();
     };
 
-    // --- 3. 20 РАЗНЫХ ПАССАЖИРОВ + БОЛЕЕ 115 НПС ---
+    // --- 3. 20 РАЗНЫХ ПАССАЖИРОВ + ПРАВОСТОРОННИЙ ПДД-ТРАФИК ---
     const PASSENGERS_DB = new Array(
         { name: "Алексей",   shirt: 0x3b82f6, pants: 0x1e293b, hair: 0x271c19, hat: false },
         { name: "Мария",     shirt: 0xec4899, pants: 0x0f172a, hair: 0x78350f, hat: false },
@@ -455,6 +453,7 @@ function initGameLoop() {
     const pedestrians = new Array();
     const tColors = new Array(0x64748b, 0x1d4ed8, 0xb91c1c, 0xe2e8f0, 0x0f766e, 0xd97706, 0x334155, 0x0f172a, 0xf8fafc);
 
+    // СТРОГО ПРАВОСТОРОННЕЕ РАЗМЕЩЕНИЕ ТРАФИКА ПО ПОЛОСАМ
     for (let i = 0; i < 45; i++) {
         const tGroup = new THREE.Group();
         const tBrakeMat = new THREE.MeshBasicMaterial({ color: 0x7f1d1d });
@@ -469,18 +468,23 @@ function initGameLoop() {
 
         const axis = i % 2 === 0 ? 'x' : 'z';
         const dir = i % 4 < 2 ? 1 : -1;
-        const laneOffset = dir * 3.4;
         const roadIndex = ((i % 13) - 6) * BLOCK_SIZE + BLOCK_SIZE / 2;
 
         if (axis === 'x') {
-            tGroup.position.set(((i * 47) % 660) - 330, 0, roadIndex + laneOffset);
+            // Движение по X: dir=+1 (на Восток) -> правая полоса z = roadIndex + 3.6; dir=-1 (на Запад) -> правая полоса z = roadIndex - 3.6
+            const laneZ = roadIndex + dir * 3.6;
+            const startX = -320 + ((i * 67) % 640);
+            tGroup.position.set(startX, 0, laneZ);
             tGroup.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
         } else {
-            tGroup.position.set(roadIndex - laneOffset, 0, ((i * 53) % 660) - 330);
+            // Движение по Z: dir=+1 (на Юг) -> правая полоса x = roadIndex - 3.6; dir=-1 (на Север) -> правая полоса x = roadIndex + 3.6
+            const laneX = roadIndex - dir * 3.6;
+            const startZ = -320 + ((i * 73) % 640);
+            tGroup.position.set(laneX, 0, startZ);
             tGroup.rotation.y = dir > 0 ? 0 : Math.PI;
         }
         scene.add(tGroup);
-        trafficCars.push({ mesh: tGroup, brakeMat: tBrakeMat, axis, dir, baseSpd: 12 + (i % 4), curSpd: 12 });
+        trafficCars.push({ mesh: tGroup, brakeMat: tBrakeMat, axis, dir, roadIndex, baseSpd: 11.5 + (i % 3), curSpd: 11.5 });
     }
 
     const pedShirtColors = new Array(0xef4444, 0x3b82f6, 0x10b981, 0xf59e0b, 0xa855f7, 0xec4899, 0x06b6d4, 0xf8fafc, 0x84cc16);
@@ -523,7 +527,7 @@ function initGameLoop() {
     };
     window.setTrafficDensity(trafficCount);
 
-    // --- 4. ДИНАМИЧЕСКИЙ НАВИГАТОР «КИКЛАУД ПРО» (АВТОПЕРЕСТРОЕНИЕ МАРШРУТА) ---
+    // --- 4. ДИНАМИЧЕСКИЙ НАВИГАТОР «КИКЛАУД ПРО» ---
     const markerGeo = new THREE.RingGeometry(2.3, 3.6, 32).rotateX(-Math.PI / 2);
     const markerMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide });
     const targetMarker = new THREE.Mesh(markerGeo, markerMat);
@@ -538,16 +542,13 @@ function initGameLoop() {
         const halfB = BLOCK_SIZE / 2;
         const rx = Math.round((x - halfB) / BLOCK_SIZE) * BLOCK_SIZE + halfB;
         const rz = Math.round((z - halfB) / BLOCK_SIZE) * BLOCK_SIZE + halfB;
-        if (Math.abs(x - rx) < Math.abs(z - rz)) {
-            return { x: rx, z: z };
-        }
+        if (Math.abs(x - rx) < Math.abs(z - rz)) return { x: rx, z: z };
         return { x: x, z: rz };
     }
 
     function recalculateProRoute(carX, carZ, destX, destZ) {
         const startSnap = snapToNearestRoad(carX, carZ);
         const pts = new Array({ x: carX, z: carZ }, startSnap);
-        // Построение маршрута по улицам города с учётом мостов через реку
         const crossesRiver = (startSnap.x < RIVER_X && destX > RIVER_X) || (startSnap.x > RIVER_X && destX < RIVER_X);
         if (crossesRiver) {
             const halfB = BLOCK_SIZE / 2;
@@ -591,7 +592,99 @@ function initGameLoop() {
         showToast(`ЭВАКУАТОР ДОСТАВИЛ НА АЗС (-${towFee} ₽, +35% ТОПЛИВА)`, true);
     };
 
-    // --- 5. ПРИЛОЖЕНИЕ «КИКЛАУД ПРО»: ЗАКАЗЫ, ОТЗЫВЫ И РЕЙТИНГ ---
+    // --- 5. ПРИЛОЖЕНИЯ В СМАРТФОНЕ: «КИКЛАУД ПРО» И «КИКЛАУД БАНК» ---
+    window.switchPhoneApp = function(app) {
+        document.getElementById('app-view-pro').style.display = app === 'pro' ? 'flex' : 'none';
+        document.getElementById('app-view-bank').style.display = app === 'bank' ? 'flex' : 'none';
+        document.getElementById('switch-app-pro').className = 'app-switch-btn' + (app === 'pro' ? ' active-pro' : '');
+        document.getElementById('switch-app-bank').className = 'app-switch-btn' + (app === 'bank' ? ' active-bank' : '');
+        if (app === 'bank') renderBankApp();
+        else renderProApp();
+    };
+
+    window.takeBankLoan = function(amount) {
+        if (bankDebt > 30000) { showToast('ПРЕВЫШЕН КРЕДИТНЫЙ ЛИМИТ БАНКА'); return; }
+        const totalWithInterest = Math.round(amount * 1.15);
+        money += amount;
+        bankDebt += totalWithInterest;
+        document.getElementById('hud-money').textContent = money.toLocaleString('ru-RU') + ' ₽';
+        document.getElementById('title-money').textContent = money.toLocaleString('ru-RU') + ' ₽';
+        saveGameProgress();
+        playCashSound();
+        showToast(`КРЕДИТ ЗАЧИСЛЕН: +${amount} ₽ (ДОЛГ +${totalWithInterest} ₽)`, true);
+        renderBankApp();
+        renderProApp();
+    };
+
+    window.buyCarInstallment = function(carId) {
+        const car = CARS_DB.find(c => c.id === carId);
+        if (!car || car.owned) return;
+        if (bankDebt > 25000) { showToast('СНАЧАЛА ПОГАСИТЕ ТЕКУЩУЮ РАССРОЧКУ'); return; }
+        const downPayment = Math.round(car.price * 0.2);
+        if (money < downPayment) { showToast(`НУЖЕН ПЕРВЫЙ ВЗНОС ${downPayment} ₽`); return; }
+        money -= downPayment;
+        bankDebt += (car.price - downPayment);
+        car.owned = true;
+        activeCarId = car.id;
+        showcaseIdx = CARS_DB.findIndex(c => c.id === car.id);
+        applyBrandBodyKit(car);
+        document.getElementById('hud-money').textContent = money.toLocaleString('ru-RU') + ' ₽';
+        document.getElementById('title-money').textContent = money.toLocaleString('ru-RU') + ' ₽';
+        saveGameProgress();
+        playCashSound();
+        showToast(`${car.name} ОФОРМЛЕН В РАССРОЧКУ 0%!`, true);
+        generateOrders();
+        renderBankApp();
+    };
+
+    window.repayBankDebt = function(amount) {
+        if (bankDebt <= 0) return;
+        const pay = Math.min(bankDebt, Math.min(money, amount));
+        if (pay <= 0) { showToast('НЕДОСТАТОЧНО СРЕДСТВ НА БАЛАНСЕ'); return; }
+        money -= pay;
+        bankDebt -= pay;
+        document.getElementById('hud-money').textContent = money.toLocaleString('ru-RU') + ' ₽';
+        document.getElementById('title-money').textContent = money.toLocaleString('ru-RU') + ' ₽';
+        saveGameProgress();
+        showToast(`ПОГАШЕНО ${pay} ₽ · ОСТАТОК ДОЛГА: ${bankDebt} ₽`, true);
+        renderBankApp();
+        renderProApp();
+    };
+
+    function renderBankApp() {
+        const box = document.getElementById('bank-sec-body');
+        const lockedCars = CARS_DB.filter(c => !c.owned);
+        box.innerHTML = `
+            <div class="job-item" style="border-color:#10b981;">
+                <div style="font-size:11px; color:#94a3b8;">ТЕКУЩИЙ БАЛАНС</div>
+                <div style="font-size:20px; font-weight:900; color:#4ade80;">${money.toLocaleString('ru-RU')} ₽</div>
+                <div style="font-size:12px; color:${bankDebt > 0 ? '#f87171' : '#94a3b8'}; margin-top:4px; font-weight:800;">
+                    Задолженность по кредитам/рассрочке: ${bankDebt.toLocaleString('ru-RU')} ₽
+                </div>
+                ${bankDebt > 0 ? `<button class="bank-btn" onclick="repayBankDebt(2500)">Погасить 2 500 ₽</button>` : ''}
+            </div>
+            <div class="job-item">
+                <div style="font-weight:900; font-size:13px; color:#10b981;">ЭКСПРЕСС-КРЕДИТ НАЛИЧНЫМИ</div>
+                <div style="font-size:11px; color:#94a3b8; margin:2px 0;">Автосписание 25% с каждого заказа в Киклауд Про</div>
+                <div style="display:flex; gap:6px;">
+                    <button class="bank-btn" onclick="takeBankLoan(5000)">+5 000 ₽</button>
+                    <button class="bank-btn" onclick="takeBankLoan(15000)">+15 000 ₽</button>
+                </div>
+            </div>
+            <div style="font-size:11px; font-weight:900; color:#94a3b8; margin:8px 0 4px;">АВТО В РАССРОЧКУ 0% (ВЗНОС 20%):</div>
+            ${lockedCars.length === 0 ? '<div style="font-size:12px; color:#4ade80;">Весь автопарк уже выкуплен!</div>' : lockedCars.map(c => `
+                <div class="job-item">
+                    <div style="display:flex; justify-content:space-between;">
+                        <strong>${c.name}</strong>
+                        <span style="color:#facc15; font-size:11px; font-weight:800;">${c.tariff}</span>
+                    </div>
+                    <div style="font-size:11px; color:#94a3b8;">Цена: ${c.price} ₽ · Первый взнос: ${Math.round(c.price * 0.2)} ₽</div>
+                    <button class="bank-btn" onclick="buyCarInstallment('${c.id}')">Взять в рассрочку</button>
+                </div>
+            `).join('')}
+        `;
+    }
+
     function generateOrders() {
         availableOrders = new Array();
         if (!roadNodes || roadNodes.length === 0) return;
@@ -635,7 +728,8 @@ function initGameLoop() {
     function renderProApp() {
         const ratingStr = driverRating.toFixed(2);
         document.getElementById('hud-rating').textContent = '★ ' + ratingStr;
-        document.getElementById('pro-rating-header').textContent = `★ ${ratingStr} · Приоритет +${Math.round(driverRating)}`;
+        document.getElementById('pro-rating-header').textContent = `★ ${ratingStr}`;
+        document.getElementById('pro-debt-hint').textContent = bankDebt > 0 ? `Автосписание: 25% (долг ${bankDebt} ₽)` : 'Автосписание: 0%';
         document.getElementById('reviews-count').textContent = driverReviews.length;
 
         const ordersBox = document.getElementById('pro-sec-orders');
@@ -682,7 +776,7 @@ function initGameLoop() {
             <div class="job-item">
                 <div style="font-size:11px; color:#94a3b8;">ВОДИТЕЛЬ КИКЛАУД ПРО</div>
                 <div style="font-size:16px; font-weight:900; margin:2px 0;">${driverName}</div>
-                <div style="font-size:12px; color:#facc15; font-weight:800;">Рейтинг: ★ ${ratingStr} · Выполнено заказов: ${completedTrips}</div>
+                <div style="font-size:12px; color:#facc15; font-weight:800;">Рейтинг: ★ ${ratingStr} · Поездок: ${completedTrips}</div>
             </div>
             <div class="job-item">
                 <div style="font-size:11px; color:#94a3b8;">АВТОМОБИЛЬ НА ЛИНИИ</div>
@@ -742,7 +836,7 @@ function initGameLoop() {
     window.togglePhone = function() {
         isPhoneOpen = !isPhoneOpen;
         document.getElementById('driver-phone').classList.toggle('open', isPhoneOpen);
-        if (isPhoneOpen) renderProApp();
+        if (isPhoneOpen) { renderProApp(); renderBankApp(); }
     };
 
     window.acceptOrder = function(idx) {
@@ -827,7 +921,7 @@ function initGameLoop() {
         const car = CARS_DB.find(c => c.id === id);
         if (!car) return;
         if (!car.owned) {
-            if (money < car.price) { showToast('НЕДОСТАТОЧНО СРЕДСТВ'); return; }
+            if (money < car.price) { showToast('НЕДОСТАТОЧНО СРЕДСТВ (МОЖНО ВЗЯТЬ В РАССРОЧКУ В БАНКЕ)'); return; }
             money -= car.price; car.owned = true;
             document.getElementById('hud-money').textContent = money.toLocaleString('ru-RU') + ' ₽';
             document.getElementById('title-money').textContent = money.toLocaleString('ru-RU') + ' ₽';
@@ -923,7 +1017,7 @@ function initGameLoop() {
         roofPanel.visible = (camMode !== 1);
     };
 
-    // --- 6. ГЛАВНЫЙ ИГРОВОЙ ЦИКЛ ---
+    // --- 6. ГЛАВНЫЙ ИГРОВОЙ ЦИКЛ (ПДД-ТРАФИК + ГИБРИДНАЯ КАРТА) ---
     let speed = 0, heading = 0, steerAngle = 0;
     const mapCanvas = document.getElementById('minimap');
     const mctx = mapCanvas.getContext('2d');
@@ -951,7 +1045,6 @@ function initGameLoop() {
             }
         }
 
-        // Анимация поднятия 3D-смартфона «Киклауд Про» в руке водителя
         const targetLift = isPhoneOpen ? 1 : 0;
         phoneLiftProgress += (targetLift - phoneLiftProgress) * Math.min(1, dt * 10);
         driverHandGroup.position.y = 0.72 + phoneLiftProgress * 0.42;
@@ -974,35 +1067,44 @@ function initGameLoop() {
         const carLimit = Math.min(trafficCars.length, Math.ceil(trafficCount * 0.4));
         const pedLimit = Math.min(pedestrians.length, Math.max(0, trafficCount - carLimit));
 
+        // ПРАВОСТОРОННЕЕ ДВИЖЕНИЕ ПО ПДД
         if (trafficCount > 0) {
             for (let i = 0; i < carLimit; i++) {
                 const tc = trafficCars[i];
                 let targetSpd = tc.baseSpd;
 
+                // Не заезжать на продольную реку на вертикальных улицах
+                if (tc.axis === 'z' && Math.abs(tc.mesh.position.x - RIVER_X) < RIVER_WIDTH / 2 + 2) {
+                    tc.mesh.position.x = RIVER_X - BLOCK_SIZE / 2 - tc.dir * 3.6;
+                }
+
+                // Дистанция до машины игрока
                 const dxPlayer = carGroup.position.x - tc.mesh.position.x;
                 const dzPlayer = carGroup.position.z - tc.mesh.position.z;
-                if (tc.axis === 'x' && Math.abs(dzPlayer) < 3.2 && dxPlayer * tc.dir > 0 && dxPlayer * tc.dir < 16) targetSpd = 0;
-                if (tc.axis === 'z' && Math.abs(dxPlayer) < 3.2 && dzPlayer * tc.dir > 0 && dzPlayer * tc.dir < 16) targetSpd = 0;
+                if (tc.axis === 'x' && Math.abs(dzPlayer) < 3.4 && dxPlayer * tc.dir > 0 && dxPlayer * tc.dir < 17) targetSpd = 0;
+                if (tc.axis === 'z' && Math.abs(dxPlayer) < 3.4 && dzPlayer * tc.dir > 0 && dzPlayer * tc.dir < 17) targetSpd = 0;
 
+                // Дистанция до попутных машин и пропуск на перекрёстке
                 if (targetSpd > 0) {
                     for (let j = 0; j < carLimit; j++) {
                         if (i === j) continue;
                         const other = trafficCars[j];
                         const dx = other.mesh.position.x - tc.mesh.position.x;
                         const dz = other.mesh.position.z - tc.mesh.position.z;
-                        if (tc.axis === 'x' && Math.abs(dz) < 3.0 && dx * tc.dir > 0 && dx * tc.dir < 14) { targetSpd = 0; break; }
-                        if (tc.axis === 'z' && Math.abs(dx) < 3.0 && dz * tc.dir > 0 && dz * tc.dir < 14) { targetSpd = 0; break; }
+                        if (tc.axis === 'x' && Math.abs(dz) < 3.6 && dx * tc.dir > 0 && dx * tc.dir < 15) { targetSpd = 0; break; }
+                        if (tc.axis === 'z' && Math.abs(dx) < 3.6 && dz * tc.dir > 0 && dz * tc.dir < 15) { targetSpd = 0; break; }
                     }
                 }
 
+                // Остановка перед красным светофором у стоп-линии
                 if (targetSpd > 0) {
                     for (let k = 0; k < trafficLights.length; k++) {
                         const tl = trafficLights[k];
                         if (!tl.isRed) continue;
                         const dxl = tl.x - tc.mesh.position.x;
                         const dzl = tl.z - tc.mesh.position.z;
-                        if (tc.axis === 'x' && Math.abs(dzl) < 8 && dxl * tc.dir > 4 && dxl * tc.dir < 14) { targetSpd = 0; break; }
-                        if (tc.axis === 'z' && Math.abs(dxl) < 8 && dzl * tc.dir > 4 && dzl * tc.dir < 14) { targetSpd = 0; break; }
+                        if (tc.axis === 'x' && Math.abs(dzl) < 8 && dxl * tc.dir > 6 && dxl * tc.dir < 16) { targetSpd = 0; break; }
+                        if (tc.axis === 'z' && Math.abs(dxl) < 8 && dzl * tc.dir > 6 && dzl * tc.dir < 16) { targetSpd = 0; break; }
                     }
                 }
 
@@ -1010,9 +1112,16 @@ function initGameLoop() {
                 tc.brakeMat.color.setHex(tc.curSpd < tc.baseSpd * 0.5 ? 0xef4444 : 0x7f1d1d);
                 tc.mesh.position[tc.axis] += tc.dir * tc.curSpd * dt;
 
-                if (Math.abs(tc.mesh.position[tc.axis]) > HALF_CITY - 20) {
+                // Разворот в конце города строго в правую полосу встречного направления
+                if (Math.abs(tc.mesh.position[tc.axis]) > HALF_CITY - 22) {
                     tc.dir *= -1;
-                    tc.mesh.rotation.y += Math.PI;
+                    if (tc.axis === 'x') {
+                        tc.mesh.position.z = tc.roadIndex + tc.dir * 3.6;
+                        tc.mesh.rotation.y = tc.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+                    } else {
+                        tc.mesh.position.x = tc.roadIndex - tc.dir * 3.6;
+                        tc.mesh.rotation.y = tc.dir > 0 ? 0 : Math.PI;
+                    }
                 }
             }
 
@@ -1035,6 +1144,7 @@ function initGameLoop() {
 
         if (passengerAnim) {
             passengerAnim.progress += dt * 1.4;
+            const t = Math.min(1
             const t = Math.min(1, passengerAnim.progress);
             passengerGroup.position.x = passengerAnim.startX + (passengerAnim.endX - passengerAnim.startX) * t;
             passengerGroup.position.z = passengerAnim.startZ + (passengerAnim.endZ - passengerAnim.startZ) * t;
@@ -1160,7 +1270,6 @@ function initGameLoop() {
             });
         }
 
-        // ДИНАМИЧЕСКИЙ ПЕРЕСЧЁТ МАРШРУТА «КИКЛАУД ПРО» В РЕАЛЬНОМ ВРЕМЕНИ
         const turnPill = document.getElementById('navi-turn-pill');
         if (targetMarker.visible && !passengerAnim) {
             targetMarker.scale.setScalar(1 + Math.sin(now * 0.006) * 0.12);
@@ -1173,7 +1282,7 @@ function initGameLoop() {
             const metersLeft = Math.round(distToM * 3);
             const angleToDest = Math.atan2(targetMarker.position.x - carGroup.position.x, targetMarker.position.z - carGroup.position.z);
             let relAng = angleToDest - heading;
-                        while (relAng > Math.PI) relAng -= Math.PI * 2;
+            while (relAng > Math.PI) relAng -= Math.PI * 2;
             while (relAng < -Math.PI) relAng += Math.PI * 2;
 
             let arrowIcon = '↑ ПРЯМО';
@@ -1204,7 +1313,9 @@ function initGameLoop() {
                 missionStage = 'anim_out'; speed = 0;
                 const completedOrder = activeOrder;
                 const cleanTips = tripFines === 0 ? Math.round(completedOrder.reward * 0.15) : 0;
-                const totalPay = completedOrder.reward + cleanTips;
+                const grossPay = completedOrder.reward + cleanTips;
+                const bankDeduction = bankDebt > 0 ? Math.min(bankDebt, Math.round(grossPay * 0.25)) : 0;
+                const netPay = grossPay - bankDeduction;
 
                 activeOrder = null; targetMarker.visible = false;
                 dynamicRoutePoints = new Array();
@@ -1221,12 +1332,14 @@ function initGameLoop() {
                     onDone: () => {
                         passengerGroup.visible = false;
                         missionStage = 'none';
-                        money += totalPay;
+                        money += netPay;
+                        bankDebt = Math.max(0, bankDebt - bankDeduction);
                         addPassengerReview(completedOrder.client, tripFines);
                         document.getElementById('hud-money').textContent = money.toLocaleString('ru-RU') + ' ₽';
                         saveGameProgress();
                         playCashSound();
-                        showToast(`ЗАКАЗ ВЫПОЛНЕН: +${totalPay} ₽ · НОВЫЙ ОТЗЫВ В КИКЛАУД ПРО!`, true);
+                        const debtMsg = bankDeduction > 0 ? ` (БАНК -${bankDeduction} ₽)` : '';
+                        showToast(`ЗАКАЗ ВЫПОЛНЕН: +${netPay} ₽${debtMsg}`, true);
                         setNavBanner('');
                         generateOrders();
                     }
@@ -1258,41 +1371,67 @@ function initGameLoop() {
             camera.lookAt(carGroup.position.x, 1.0, carGroup.position.z);
         }
 
-        mctx.clearRect(0, 0, 114, 114);
+        mctx.clearRect(0, 0, 122, 122);
+        mctx.fillStyle = '#1b2420';
+        mctx.fillRect(0, 0, 122, 122);
+
         mctx.save();
-        mctx.translate(57, 57);
+        mctx.translate(61, 61);
         mctx.rotate(heading - Math.PI);
 
-        const scale = 0.30;
-        mctx.fillStyle = '#0369a1';
-        mctx.fillRect((RIVER_X - RIVER_WIDTH / 2 - carGroup.position.x) * scale, -280, RIVER_WIDTH * scale, 560);
+        const scale = 0.31;
+        mctx.fillStyle = '#334155';
+        mctx.fillRect(-300, -300, 600, 600);
 
-        mctx.fillStyle = '#1e293b';
+        mctx.fillStyle = '#074366';
+        mctx.fillRect((RIVER_X - RIVER_WIDTH / 2 - carGroup.position.x) * scale, -300, RIVER_WIDTH * scale, 600);
+        mctx.fillStyle = '#475569';
+        for (let gz = -GRID_RADIUS; gz < GRID_RADIUS; gz++) {
+            const bz = gz * BLOCK_SIZE + BLOCK_SIZE / 2;
+            mctx.fillRect((RIVER_X - RIVER_WIDTH / 2 - 2 - carGroup.position.x) * scale, (bz - 6 - carGroup.position.z) * scale, (RIVER_WIDTH + 4) * scale, 12 * scale);
+        }
+
         for (let gx = -GRID_RADIUS; gx <= GRID_RADIUS; gx++) {
             if (gx === 3) continue;
             for (let gz = -GRID_RADIUS; gz <= GRID_RADIUS; gz++) {
                 const bx = (gx * BLOCK_SIZE - carGroup.position.x) * scale;
                 const bz = (gz * BLOCK_SIZE - carGroup.position.z) * scale;
                 const bw = 39.4 * scale;
+                const isPark = parkBlocks && parkBlocks.some(p => Math.abs(p.x - gx * BLOCK_SIZE) < 2 && Math.abs(p.z - gz * BLOCK_SIZE) < 2);
+
+                mctx.fillStyle = 'rgba(0,0,0,0.45)';
+                mctx.fillRect(bx - bw / 2 + 1.5, bz - bw / 2 + 1.5, bw, bw);
+
+                mctx.fillStyle = isPark ? '#165b33' : '#253142';
                 mctx.fillRect(bx - bw / 2, bz - bw / 2, bw, bw);
+
+                if (!isPark) {
+                    mctx.fillStyle = '#384659';
+                    mctx.fillRect(bx - bw * 0.35, bz - bw * 0.35, bw * 0.7, bw * 0.7);
+                }
             }
+        }
+
+        mctx.strokeStyle = 'rgba(248, 250, 252, 0.22)';
+        mctx.lineWidth = 1;
+        for (let g = -GRID_RADIUS; g < GRID_RADIUS; g++) {
+            const rPos = g * BLOCK_SIZE + BLOCK_SIZE / 2;
+            const rx = (rPos - carGroup.position.x) * scale;
+            const rz = (rPos - carGroup.position.z) * scale;
+            mctx.beginPath(); mctx.moveTo(rx, -260); mctx.lineTo(rx, 260); mctx.stroke();
+            mctx.beginPath(); mctx.moveTo(-260, rz); mctx.lineTo(260, rz); mctx.stroke();
         }
 
         mctx.fillStyle = '#f97316';
         gasStations.forEach(gs => {
             mctx.beginPath();
-            mctx.arc((gs.x - carGroup.position.x) * scale, (gs.z - carGroup.position.z) * scale, 3.2, 0, Math.PI * 2);
+            mctx.arc((gs.x - carGroup.position.x) * scale, (gs.z - carGroup.position.z) * scale, 3.4, 0, Math.PI * 2);
             mctx.fill();
         });
 
-        mctx.fillStyle = '#1c3d2e';
-        mctx.beginPath();
-        mctx.arc((ROUND_X - carGroup.position.x) * scale, (ROUND_Z - carGroup.position.z) * scale, 7.2 * scale, 0, Math.PI * 2);
-        mctx.fill();
-
         if (targetMarker.visible && dynamicRoutePoints.length > 1) {
             mctx.strokeStyle = missionStage === 'pickup' ? '#22c55e' : '#facc15';
-            mctx.lineWidth = 3.2;
+            mctx.lineWidth = 3.5;
             mctx.lineCap = 'round';
             mctx.lineJoin = 'round';
             mctx.beginPath();
@@ -1306,15 +1445,15 @@ function initGameLoop() {
 
             const tx = (targetMarker.position.x - carGroup.position.x) * scale;
             const tz = (targetMarker.position.z - carGroup.position.z) * scale;
-            const clamped = Math.min(Math.hypot(tx, tz), 46);
+            const clamped = Math.min(Math.hypot(tx, tz), 49);
             const ang = Math.atan2(tz, tx);
             mctx.fillStyle = missionStage === 'pickup' ? '#22c55e' : (missionStage === 'dropoff' ? '#facc15' : '#38bdf8');
-            mctx.beginPath(); mctx.arc(Math.cos(ang) * clamped, Math.sin(ang) * clamped, 4.8, 0, Math.PI * 2); mctx.fill();
+            mctx.beginPath(); mctx.arc(Math.cos(ang) * clamped, Math.sin(ang) * clamped, 5.0, 0, Math.PI * 2); mctx.fill();
         }
         mctx.restore();
 
         mctx.fillStyle = '#facc15';
-        mctx.beginPath(); mctx.moveTo(57, 49); mctx.lineTo(63, 62); mctx.lineTo(57, 59); mctx.lineTo(51, 62); mctx.closePath(); mctx.fill();
+        mctx.beginPath(); mctx.moveTo(61, 53); mctx.lineTo(67, 66); mctx.lineTo(61, 63); mctx.lineTo(55, 66); mctx.closePath(); mctx.fill();
 
         renderer.render(scene, camera);
     }
@@ -1327,6 +1466,5 @@ function initGameLoop() {
 
     requestAnimationFrame(animate);
 }
-
 
     
