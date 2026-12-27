@@ -92,7 +92,7 @@ function getCarTuning(carId) {
     return carTuningMap[carId];
 }
 
-const SAVE_KEY = 'kiklaud_taxi_evo_rp_v7';
+const SAVE_KEY = 'kiklaud_taxi_evo_rp_v8';
 
 function saveGameProgress() {
     try {
@@ -287,11 +287,11 @@ function showToast(text, isGood = false) {
 // --- КОНЕЦ ЧАСТИ 1/2 WORLD.JS ---
 function buildCityEnvironment(scene, renderer) {
     const BLOCK_SIZE = 56;
-    const GRID_RADIUS = 12; // 25 x 25 кварталов (1400 x 1400 метров!)
+    const GRID_RADIUS = 12; // 25 x 25 кварталов (1400 x 1400 метров)
     const CELLS = GRID_RADIUS * 2 + 1;
     const CITY_SPAN = BLOCK_SIZE * CELLS;
     const HALF_CITY = CITY_SPAN / 2;
-    const RING_RADIUS = 280; // Кольцевое шоссе вокруг Киклауд-Сити
+    const RING_RADIUS = 280;
 
     // 1. ВЫСОКОДЕТАЛИЗИРОВАННЫЙ АСФАЛЬТ, РАЗМЕТКА И ПЕШЕХОДНЫЕ ПЕРЕХОДЫ
     const c = document.createElement('canvas');
@@ -354,7 +354,7 @@ function buildCityEnvironment(scene, renderer) {
     ground.receiveShadow = true;
     scene.add(ground);
 
-    // 2. КОЛЬЦЕВАЯ МАГИСТРАЛЬ + 4 ПОЛНОЦЕННЫЕ РАЗВЯЗКИ-СЪЕЗДЫ С ПОРТАЛАМИ УКАЗАТЕЛЕЙ
+    // 2. КОЛЬЦЕВАЯ МАГИСТРАЛЬ + 4 РАЗВЯЗКИ-СЪЕЗДЫ С ПОРТАЛАМИ УКАЗАТЕЛЕЙ
     const ringAsphalt = new THREE.Mesh(
         new THREE.RingGeometry(RING_RADIUS - 13, RING_RADIUS + 13, 128).rotateX(-Math.PI / 2),
         new THREE.MeshStandardMaterial({ color: 0x141922, roughness: 0.76, metalness: 0.16 })
@@ -407,7 +407,6 @@ function buildCityEnvironment(scene, renderer) {
         icGroup.position.set(ic.x, 0, ic.z);
         icGroup.rotation.y = ic.rot;
 
-        // Расширенная асфальтовая площадка развязки + боковые дуги съездов
         const mainPad = new THREE.Mesh(new THREE.BoxGeometry(34, 0.08, 56), rampAsphaltMat);
         mainPad.position.y = 0.04;
         icGroup.add(mainPad);
@@ -419,7 +418,6 @@ function buildCityEnvironment(scene, renderer) {
             icGroup.add(slipRamp);
         });
 
-        // Высокая металлическая арка-портал с зелёным дорожным указателем над трассой
         new Array(-16, 16).forEach(px => {
             const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.42, 7.2, 10), portalSteelMat);
             pillar.position.set(px, 3.6, 0);
@@ -495,7 +493,7 @@ function buildCityEnvironment(scene, renderer) {
     const matWarmBrick = new THREE.MeshStandardMaterial({ map: makeFacade('#523a32', '#18202c', '#291d1a'), metalness: 0.18, roughness: 0.72 });
     const matBeigeHouse = new THREE.MeshStandardMaterial({ map: makeFacade('#5c5346', '#1e293b', '#332e27'), metalness: 0.15, roughness: 0.75 });
 
-    // 3. ВОСТОЧНАЯ РЕКА И 5 КАПИТАЛЬНЫХ МОСТОВ
+    // 3. ВОСТОЧНАЯ РЕКА И 5 МОСТОВ
     const RIVER_GX = 9;
     const RIVER_X = RIVER_GX * BLOCK_SIZE;
     const RIVER_WIDTH = 36;
@@ -530,32 +528,25 @@ function buildCityEnvironment(scene, renderer) {
     BRIDGE_GZ_LIST.forEach(gz => {
         const bz = gz * BLOCK_SIZE + BLOCK_SIZE / 2;
         const bridgeSpan = RIVER_WIDTH + 6;
-
         const deck = new THREE.Mesh(new THREE.BoxGeometry(bridgeSpan, 0.44, 14.0), bridgeDeckMat);
         deck.position.set(RIVER_X, 0.22, bz);
-        scene.add(deck);
-
         const centerLine = new THREE.Mesh(new THREE.BoxGeometry(bridgeSpan, 0.04, 0.24), new THREE.MeshBasicMaterial({ color: 0xeab308 }));
         centerLine.position.set(RIVER_X, 0.45, bz);
-        scene.add(centerLine);
+        scene.add(deck, centerLine);
 
         new Array(-7.6, 7.6).forEach(zOff => {
             const walk = new THREE.Mesh(new THREE.BoxGeometry(bridgeSpan, 0.58, 1.6), bridgeWalkMat);
             walk.position.set(RIVER_X, 0.29, bz + zOff);
-            scene.add(walk);
-
             const outerZ = bz + zOff + (zOff > 0 ? 0.7 : -0.7);
             const rail = new THREE.Mesh(new THREE.BoxGeometry(bridgeSpan, 0.85, 0.22), archSteelMat);
             rail.position.set(RIVER_X, 0.82, outerZ);
-            scene.add(rail);
-
             const arch = new THREE.Mesh(archGeo, archSteelMat);
             arch.position.set(RIVER_X, 0.44, outerZ);
-            scene.add(arch);
+            scene.add(walk, rail, arch);
         });
     });
 
-    // 4. 6 АЗС + 4 ГАРАЖА-СТО ТЮНИНГА НА КАРТЕ
+    // 4. 6 АЗС СО СТЕЛАМИ ЦЕН + 4 ТОЧКИ СТО ТЮНИНГА
     const gasStations = new Array(
         { x: -BLOCK_SIZE, z: BLOCK_SIZE, name: 'АЗС Киклауд-Сити' },
         { x: -6 * BLOCK_SIZE, z: -6 * BLOCK_SIZE, name: 'АЗС Северный Парк' },
@@ -576,6 +567,22 @@ function buildCityEnvironment(scene, renderer) {
     const roofBlueMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.35 });
     const pumpMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
 
+    function makePriceTotemTex() {
+        const pc = document.createElement('canvas');
+        pc.width = 128; pc.height = 256;
+        const pctx = pc.getContext('2d');
+        pctx.fillStyle = '#0f172a'; pctx.fillRect(0, 0, 128, 256);
+        pctx.strokeStyle = '#f97316'; pctx.lineWidth = 8; pctx.strokeRect(4, 4, 120, 248);
+        pctx.fillStyle = '#f97316'; pctx.font = '900 22px Arial'; pctx.textAlign = 'center';
+        pctx.fillText('KIKLAUD', 64, 38);
+        pctx.fillStyle = '#4ade80'; pctx.font = '900 20px monospace';
+        pctx.fillText('95: 58.40', 64, 95);
+        pctx.fillText('92: 53.90', 64, 140);
+        pctx.fillText('ДТ: 64.20', 64, 185);
+        return new THREE.CanvasTexture(pc);
+    }
+    const totemMat = new THREE.MeshBasicMaterial({ map: makePriceTotemTex() });
+
     gasStations.forEach(gs => {
         const canopy = new THREE.Mesh(new THREE.BoxGeometry(16, 0.8, 12), roofOrangeMat);
         canopy.position.set(gs.x, 5.2, gs.z);
@@ -587,15 +594,16 @@ function buildCityEnvironment(scene, renderer) {
         }));
         const pump = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.8, 0.8), pumpMat);
         pump.position.set(gs.x, 0.9, gs.z);
+        const totem = new THREE.Mesh(new THREE.BoxGeometry(1.4, 5.6, 0.5), totemMat);
+        totem.position.set(gs.x + 8.5, 2.8, gs.z + 5.5);
         const ring = new THREE.Mesh(
             new THREE.RingGeometry(3.2, 4.2, 24).rotateX(-Math.PI / 2),
             new THREE.MeshBasicMaterial({ color: 0xf97316, side: THREE.DoubleSide })
         );
         ring.position.set(gs.x, 0.25, gs.z + 4.2);
-        scene.add(pump, ring);
+        scene.add(pump, totem, ring);
     });
 
-    // Строим 3D-гаражи СТО Тюнинга с синей зоной заезда
     tuningStations.forEach(ts => {
         const box = new THREE.Mesh(new THREE.BoxGeometry(16, 5.5, 11), matModernConcrete);
         box.position.set(ts.x, 2.75, ts.z - 2);
@@ -609,7 +617,7 @@ function buildCityEnvironment(scene, renderer) {
         scene.add(box, roof, zoneRing);
     });
 
-    // 5. ЗАСТРОЙКА МЕГАПОЛИСА + УЛИЧНЫЕ ФОНАРИ
+    // 5. ЗАСТРОЙКА ГОРОДА + РЕАЛИСТИЧНАЯ ДЕТАЛИЗАЦИЯ (ОСТАНОВКИ, ЗНАКИ, ВЕРАНДЫ, ФОНАРИ)
     const colliders = new Array();
     const roadNodes = new Array();
     const trafficLights = new Array();
@@ -623,6 +631,29 @@ function buildCityEnvironment(scene, renderer) {
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3e2723, roughness: 0.92 });
     const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x1b4332, roughness: 0.85 });
     const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x2d6a4f, roughness: 0.82 });
+    const benchWoodMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.8 });
+    const shelterGlassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.35, metalness: 0.9, roughness: 0.1 });
+
+    function makeRoadSignTex(type) {
+        const sc = document.createElement('canvas');
+        sc.width = 128; sc.height = 128;
+        const sctx = sc.getContext('2d');
+        sctx.clearRect(0, 0, 128, 128);
+        if (type === '60') {
+            sctx.fillStyle = '#ffffff'; sctx.beginPath(); sctx.arc(64, 64, 56, 0, Math.PI * 2); sctx.fill();
+            sctx.strokeStyle = '#dc2626'; sctx.lineWidth = 14; sctx.stroke();
+            sctx.fillStyle = '#0f172a'; sctx.font = '900 48px Arial'; sctx.textAlign = 'center';
+            sctx.fillText('60', 64, 81);
+        } else {
+            sctx.fillStyle = '#2563eb'; sctx.fillRect(10, 10, 108, 108);
+            sctx.strokeStyle = '#ffffff'; sctx.lineWidth = 6; sctx.strokeRect(14, 14, 100, 100);
+            sctx.fillStyle = '#ffffff'; sctx.beginPath(); sctx.moveTo(64, 24); sctx.lineTo(104, 100); sctx.lineTo(24, 100); sctx.closePath(); sctx.fill();
+            sctx.fillStyle = '#0f172a'; sctx.fillRect(58, 52, 12, 34);
+        }
+        return new THREE.CanvasTexture(sc);
+    }
+    const sign60Mat = new THREE.MeshBasicMaterial({ map: makeRoadSignTex('60'), transparent: true, side: THREE.DoubleSide });
+    const signPedMat = new THREE.MeshBasicMaterial({ map: makeRoadSignTex('ped'), transparent: true, side: THREE.DoubleSide });
 
     function getDistrictName(gx, gz, distFromCenter) {
         if (distFromCenter < RING_RADIUS - 18) return 'Киклауд-Сити';
@@ -670,7 +701,7 @@ function buildCityEnvironment(scene, renderer) {
             if (gx < GRID_RADIUS && gz < GRID_RADIUS) {
                 const rx = cx + BLOCK_SIZE / 2;
                 const rz = cz + BLOCK_SIZE / 2;
-                roadNodes.push({ x: rx, z: rz, area: areaName });
+                roadNodes.push({ x: rx, z: rz, area: areaName, gx, gz });
 
                 if ((gx + gz) % 2 === 0 && Math.abs(rx - RIVER_X) > 14 && insideCityCenter) {
                     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 4.4, 8), archSteelMat);
@@ -681,7 +712,6 @@ function buildCityEnvironment(scene, renderer) {
                     scene.add(pole, bulb);
                     trafficLights.push({ mat: bulbMat, x: rx, z: rz, isRed: false });
                 } else if ((gx + gz) % 3 === 0 && Math.abs(rx - RIVER_X) > 14) {
-                    // Уличный фонарь освещения вдоль проспекта
                     const lPole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 6.2, 8), archSteelMat);
                     lPole.position.set(rx - 8.8, 3.1, rz - 8.8);
                     const lHead = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.16, 0.28), lampBulbMat);
@@ -703,6 +733,26 @@ function buildCityEnvironment(scene, renderer) {
             if (tuningStations.some(t => Math.hypot(t.x - cx, t.z - cz) < 12)) continue;
 
             const hash = Math.abs(gx * 13 + gz * 19);
+
+            // Автобусные остановки и дорожные знаки
+            if (hash % 4 === 1) {
+                const stopGroup = new THREE.Group();
+                stopGroup.position.set(cx + 18.2, 0.22, cz);
+                const roof = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.12, 4.6), archSteelMat);
+                roof.position.y = 2.6;
+                const backWall = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.5, 4.4), shelterGlassMat);
+                backWall.position.set(0.7, 1.3, 0);
+                const bench = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.1, 3.6), benchWoodMat);
+                bench.position.set(0.35, 0.55, 0);
+                stopGroup.add(roof, backWall, bench);
+                scene.add(stopGroup);
+
+                const sPole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.1, 6), archSteelMat);
+                sPole.position.set(cx + 18.8, 1.75, cz + 18.8);
+                const sPlate = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.75), (gx + gz) % 2 === 0 ? sign60Mat : signPedMat);
+                sPlate.position.set(cx + 18.8, 2.95, cz + 18.8);
+                scene.add(sPole, sPlate);
+            }
 
             if (insideCityCenter) {
                 if (hash % 5 === 0) {
@@ -743,6 +793,15 @@ function buildCityEnvironment(scene, renderer) {
                     addBuildingBox(cx + 8, cz + 7, 16, 12, 9 + (hash % 6), matBeigeHouse, true, hash + 1, false);
                     if (hash % 3 !== 0) {
                         addBuildingBox(cx - 9, cz + 8, 11, 12, 8 + (hash % 5), matModernConcrete, true, hash + 2, false);
+                    }
+                    if (hash % 3 === 0) {
+                        const table = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.08, 12), benchWoodMat);
+                        table.position.set(cx - 17.5, 0.95, cz - 14);
+                        const umbrella = new THREE.Mesh(new THREE.ConeGeometry(1.45, 0.55, 12), roofOrangeMat);
+                        umbrella.position.set(cx - 17.5, 2.45, cz - 14);
+                        const uPole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.3, 6), archSteelMat);
+                        uPole.position.set(cx - 17.5, 1.35, cz - 14);
+                        scene.add(table, umbrella, uPole);
                     }
                 }
             }
