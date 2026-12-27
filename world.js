@@ -7,7 +7,7 @@ let driverRating = 5.0;
 let completedTrips = 0;
 let driverReviews = new Array(
     { author: 'Анна', stars: 5, text: 'Очень чистый салон и аккуратное вождение!', tag: 'Комфорт' },
-    { author: 'Дмитрий', stars: 5, text: 'Приехал за 2 минуты, знал короткую дорогу через мост.', tag: 'Быстрая подача' },
+    { author: 'Дмитрий', stars: 5, text: 'Приехал за 2 минуты, знал короткую дорогу по МКАД.', tag: 'Быстрая подача' },
     { author: 'Елена', stars: 5, text: 'Приятная музыка и вежливый водитель, спасибо!', tag: 'Вежливость' }
 );
 let gameMode = 'career';
@@ -35,7 +35,7 @@ const CARS_DB = new Array(
 );
 let activeCarId = 'logan';
 
-const SAVE_KEY = 'kiklaud_taxi_evo_profile_v3';
+const SAVE_KEY = 'kiklaud_taxi_evo_profile_v4';
 
 function saveGameProgress() {
     try {
@@ -210,23 +210,22 @@ function buildCityEnvironment(scene, renderer) {
     const CELLS = GRID_RADIUS * 2 + 1;
     const CITY_SPAN = BLOCK_SIZE * CELLS;
     const HALF_CITY = CITY_SPAN / 2;
+    const MKAD_RADIUS = 195;
 
-    // 1. РЕАЛИСТИЧНЫЙ АСФАЛЬТ + ПРАВИЛЬНЫЕ ПЕШЕХОДНЫЕ ПЕРЕХОДЫ ПЕРЕД ПЕРЕКРЁСТКАМИ
+    // 1. РЕАЛИСТИЧНЫЙ ЗЕРНИСТЫЙ АСФАЛЬТ + РАЗМЕТКА + ПРАВИЛЬНЫЕ ПЕШЕХОДНЫЕ ПЕРЕХОДЫ
     const c = document.createElement('canvas');
     c.width = 1024; c.height = 1024;
     const ctx = c.getContext('2d');
 
     ctx.fillStyle = '#1b2028';
     ctx.fillRect(0, 0, 1024, 1024);
-    for (let i = 0; i < 24000; i++) {
-        const v = 22 + Math.floor(Math.random() * 20);
+    for (let i = 0; i < 28000; i++) {
+        const v = 22 + Math.floor(Math.random() * 22);
         ctx.fillStyle = `rgb(${v},${v + 2},${v + 4})`;
         ctx.fillRect(Math.random() * 1024, Math.random() * 1024, 2, 2);
     }
 
     const roadHalf = 148;
-
-    // Двойная жёлтая осевая только по прямым участкам улиц (не заходит на перекрёсток)
     ctx.strokeStyle = 'rgba(234, 179, 8, 0.9)';
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -236,7 +235,6 @@ function buildCityEnvironment(scene, renderer) {
     ctx.moveTo(1021, roadHalf + 46); ctx.lineTo(1021, 1024 - roadHalf - 46);
     ctx.stroke();
 
-    // Пунктир разделения попутных полос на прямых участках
     ctx.fillStyle = 'rgba(248, 250, 252, 0.78)';
     for (let s = roadHalf + 54; s < 1024 - roadHalf - 54; s += 44) {
         ctx.fillRect(s, roadHalf / 2 - 2, 18, 3);
@@ -245,28 +243,19 @@ function buildCityEnvironment(scene, renderer) {
         ctx.fillRect(1024 - roadHalf / 2 - 2, s, 3, 18);
     }
 
-    // ПРАВИЛЬНЫЕ ПЕШЕХОДНЫЕ ПЕРЕХОДЫ («ЗЕБРА») СТРОГО ПЕРЕД ПЕРЕКРЁСТКАМИ + СТОП-ЛИНИИ
-    ctx.fillStyle = 'rgba(248, 250, 252, 0.9)';
+    ctx.fillStyle = 'rgba(248, 250, 252, 0.92)';
     for (let z = 14; z < roadHalf - 12; z += 22) {
-        // Верхняя и нижняя дороги перед перекрёстком
         ctx.fillRect(roadHalf + 8, z, 32, 11);
         ctx.fillRect(1024 - roadHalf - 40, z, 32, 11);
         ctx.fillRect(roadHalf + 8, 1024 - roadHalf + z, 32, 11);
         ctx.fillRect(1024 - roadHalf - 40, 1024 - roadHalf + z, 32, 11);
 
-        // Левая и правая дороги перед перекрёстком
         ctx.fillRect(z, roadHalf + 8, 11, 32);
         ctx.fillRect(z, 1024 - roadHalf - 40, 11, 32);
         ctx.fillRect(1024 - roadHalf + z, roadHalf + 8, 11, 32);
         ctx.fillRect(1024 - roadHalf + z, 1024 - roadHalf - 40, 11, 32);
     }
-    // Стоп-линии перед зебрами
-    ctx.fillRect(roadHalf + 48, 8, 5, roadHalf - 16);
-    ctx.fillRect(1024 - roadHalf - 53, 8, 5, roadHalf - 16);
-    ctx.fillRect(roadHalf + 48, 1024 - roadHalf + 8, 5, roadHalf - 16);
-    ctx.fillRect(1024 - roadHalf - 53, 1024 - roadHalf + 8, 5, roadHalf - 16);
 
-    // Основание квартала под 3D-тротуар
     ctx.fillStyle = '#334155';
     ctx.fillRect(roadHalf, roadHalf, 1024 - roadHalf * 2, 1024 - roadHalf * 2);
 
@@ -278,18 +267,42 @@ function buildCityEnvironment(scene, renderer) {
 
     const ground = new THREE.Mesh(
         new THREE.PlaneGeometry(CITY_SPAN, CITY_SPAN),
-        new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.88, metalness: 0.06 })
+        new THREE.MeshStandardMaterial({ map: groundTex, bumpMap: groundTex, bumpScale: 0.04, roughness: 0.85, metalness: 0.08 })
     );
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     scene.add(ground);
+
+    // 2. КОЛЬЦЕВОЕ ШОССЕ (МКАД) ВОКРУГ ЦЕНТРА С НЕБОСКРЁБАМИ
+    const mkadAsphalt = new THREE.Mesh(
+        new THREE.RingGeometry(MKAD_RADIUS - 11, MKAD_RADIUS + 11, 96).rotateX(-Math.PI / 2),
+        new THREE.MeshStandardMaterial({ color: 0x161b22, roughness: 0.82, metalness: 0.1 })
+    );
+    mkadAsphalt.position.y = 0.03;
+    mkadAsphalt.receiveShadow = true;
+    scene.add(mkadAsphalt);
+
+    const mkadDivider = new THREE.Mesh(
+        new THREE.RingGeometry(MKAD_RADIUS - 0.35, MKAD_RADIUS + 0.35, 96).rotateX(-Math.PI / 2),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+    );
+    mkadDivider.position.y = 0.045;
+    scene.add(mkadDivider);
+
+    new Array(MKAD_RADIUS - 10.6, MKAD_RADIUS + 10.6).forEach(edgeR => {
+        const edgeLine = new THREE.Mesh(
+            new THREE.RingGeometry(edgeR - 0.2, edgeR + 0.2, 96).rotateX(-Math.PI / 2),
+            new THREE.MeshBasicMaterial({ color: 0xf8fafc })
+        );
+        edgeLine.position.y = 0.045;
+        scene.add(edgeLine);
+    });
 
     function makeFacade(baseColor, glassTint, frameColor) {
         const fc = document.createElement('canvas');
         fc.width = 512; fc.height = 1024;
         const fctx = fc.getContext('2d');
         fctx.fillStyle = baseColor; fctx.fillRect(0, 0, 512, 1024);
-        // Межэтажные перекрытия
         fctx.fillStyle = frameColor;
         for (let y = 0; y < 1024; y += 64) fctx.fillRect(0, y, 512, 6);
 
@@ -305,8 +318,7 @@ function buildCityEnvironment(scene, renderer) {
                 const lit = ((r * 7 + col * 13) % 7 === 0);
                 fctx.fillStyle = lit ? '#fef08a' : glassTint;
                 fctx.fillRect(wx, wy, wW, wH);
-                // Блик на стекле
-                fctx.fillStyle = 'rgba(255,255,255,0.12)';
+                fctx.fillStyle = 'rgba(255,255,255,0.14)';
                 fctx.fillRect(wx + 4, wy + 4, wW * 0.35, wH - 8);
             }
         }
@@ -315,9 +327,37 @@ function buildCityEnvironment(scene, renderer) {
         return tex;
     }
 
+    // ТЕКСТУРА 1-Х ЭТАЖЕЙ С ВИТРИНАМИ МАГАЗИНОВ, КАФЕ И СУПЕРМАРКЕТОВ
+    function makeShopfrontTexture(signName, signBg) {
+        const sc = document.createElement('canvas');
+        sc.width = 512; sc.height = 128;
+        const sctx = sc.getContext('2d');
+        sctx.fillStyle = '#1e293b'; sctx.fillRect(0, 0, 512, 128);
+        // Светящаяся вывеска магазина
+        sctx.fillStyle = signBg; sctx.fillRect(16, 10, 480, 32);
+        sctx.fillStyle = '#ffffff'; sctx.font = '900 20px Arial'; sctx.textAlign = 'center';
+        sctx.fillText(signName, 256, 33);
+        // Панорамные витрины с товарами и подсветкой
+        for (let wx = 22; wx <= 390; wx += 118) {
+            sctx.fillStyle = '#fef3c7'; sctx.fillRect(wx, 50, 98, 66);
+            sctx.fillStyle = '#f59e0b'; sctx.fillRect(wx + 10, 88, 30, 26);
+            sctx.fillStyle = '#38bdf8'; sctx.fillRect(wx + 48, 82, 38, 32);
+            sctx.fillStyle = 'rgba(255,255,255,0.45)'; sctx.fillRect(wx + 6, 54, 24, 56);
+        }
+        return new THREE.CanvasTexture(sc);
+    }
+
+    const shopMaterials = new Array(
+        new THREE.MeshStandardMaterial({ map: makeShopfrontTexture('ПРОДУКТЫ 24/7 · СУПЕРМАРКЕТ', '#16a34a'), emissive: 0xfef3c7, emissiveIntensity: 0.35 }),
+        new THREE.MeshStandardMaterial({ map: makeShopfrontTexture('КОФЕЙНЯ · ПЕКАРНЯ', '#d97706'), emissive: 0xfef3c7, emissiveIntensity: 0.35 }),
+        new THREE.MeshStandardMaterial({ map: makeShopfrontTexture('АПТЕКА · ОПТИКА', '#0284c7'), emissive: 0xfef3c7, emissiveIntensity: 0.35 }),
+        new THREE.MeshStandardMaterial({ map: makeShopfrontTexture('ЭЛЕКТРОНИКА · САЛОН СВЯЗИ', '#7c3aed'), emissive: 0xfef3c7, emissiveIntensity: 0.35 })
+    );
+
     const matTowerGlass = new THREE.MeshStandardMaterial({ map: makeFacade('#0b1320', '#1d3557', '#334155'), metalness: 0.85, roughness: 0.14 });
     const matModernConcrete = new THREE.MeshStandardMaterial({ map: makeFacade('#2a323d', '#111827', '#475569'), metalness: 0.35, roughness: 0.52 });
-    const matWarmBrick = new THREE.MeshStandardMaterial({ map: makeFacade('#4a3731', '#18202c', '#291d1a'), metalness: 0.18, roughness: 0.72 });
+    const matWarmBrick = new THREE.MeshStandardMaterial({ map: makeFacade('#523a32', '#18202c', '#291d1a'), metalness: 0.18, roughness: 0.72 });
+    const matBeigeHouse = new THREE.MeshStandardMaterial({ map: makeFacade('#5c5346', '#1e293b', '#332e27'), metalness: 0.15, roughness: 0.75 });
 
     const RIVER_X = 3 * BLOCK_SIZE;
     const RIVER_WIDTH = 36;
@@ -377,22 +417,12 @@ function buildCityEnvironment(scene, renderer) {
                 cable.position.set(RIVER_X + vx, 0.5 + hCable / 2, outerZ);
                 scene.add(cable);
             });
-
-            new Array(-12, 0, 12).forEach(lx => {
-                const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 4.2, 8), archSteelMat);
-                post.position.set(RIVER_X + lx, 2.5, outerZ);
-                const arm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 1.2), archSteelMat);
-                arm.position.set(RIVER_X + lx, 4.5, outerZ + (zOff > 0 ? -0.5 : 0.5));
-                const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.1, 0.35), lampGlowMat);
-                bulb.position.set(RIVER_X + lx, 4.44, outerZ + (zOff > 0 ? -0.9 : 0.9));
-                scene.add(post, arm, bulb);
-            });
         });
     }
 
     const gasStations = new Array(
         { x: -BLOCK_SIZE, z: BLOCK_SIZE },
-        { x: -3 * BLOCK_SIZE, z: -3 * BLOCK_SIZE },
+        { x: -4 * BLOCK_SIZE, z: -4 * BLOCK_SIZE },
         { x: 5 * BLOCK_SIZE, z: -2 * BLOCK_SIZE }
     );
     const roofOrangeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 });
@@ -417,12 +447,13 @@ function buildCityEnvironment(scene, renderer) {
         scene.add(pump, ring);
     });
 
-    // ЁЛКА НА ПЕРЕКРЁСТКЕ УБРАНА — ЧИСТАЯ РАЗВЯЗКА
     const colliders = new Array();
     const roadNodes = new Array();
     const trafficLights = new Array();
-    const parkBlocks = new Array();
-    const districtNames = new Array("Тверской проспект", "Арбатская площадь", "Деловой Сити", "Кремлёвская набережная", "Парк Горького", "Ленинградский вокзал", "Садовое кольцо", "Загородное шоссе", "Южный порт");
+    const buildingFootprints = new Array();
+
+    const insideNames = new Array("Москва-Сити", "Тверская", "Новый Арбат", "Кремлёвская набережная", "Садовое кольцо", "Цветной бульвар");
+    const outsideNames = new Array("Спальный район", "Южное Бутово", "Митино", "Ясенево", "Пригородное шоссе", "Лесной квартал");
 
     const sidewalkMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 });
     const curbMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.65 });
@@ -431,19 +462,44 @@ function buildCityEnvironment(scene, renderer) {
     const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x1b4332, roughness: 0.85 });
     const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x2d6a4f, roughness: 0.82 });
 
+    function addBuildingBox(x, z, w, d, h, mat, hasShopFirstFloor, shopIdx) {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+        mesh.position.set(x, h / 2 + 0.22, z);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+
+        const roofRim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.5, 0.7, d + 0.5), roofTrimMat);
+        roofRim.position.set(x, h + 0.5, z);
+        scene.add(mesh, roofRim);
+
+        // Витрины магазинов на 1-м этаже
+        if (hasShopFirstFloor) {
+            const shopBase = new THREE.Mesh(new THREE.BoxGeometry(w + 0.22, 3.6, d + 0.22), shopMaterials[shopIdx % shopMaterials.length]);
+            shopBase.position.set(x, 2.02, z);
+            scene.add(shopBase);
+        }
+
+        colliders.push({ minX: x - w / 2 - 0.5, maxX: x + w / 2 + 0.5, minZ: z - d / 2 - 0.5, maxZ: z + d / 2 + 0.5 });
+        buildingFootprints.push({ x, z, w, d, isPark: false });
+    }
+
     for (let gx = -GRID_RADIUS; gx <= GRID_RADIUS; gx++) {
         for (let gz = -GRID_RADIUS; gz <= GRID_RADIUS; gz++) {
             const cx = gx * BLOCK_SIZE;
             const cz = gz * BLOCK_SIZE;
-            const isSuburb = Math.abs(gx) >= 5 || Math.abs(gz) >= 5;
-            const areaName = isSuburb ? "Пригородное шоссе" : districtNames[Math.abs(gx * 3 + gz * 5) % districtNames.length];
+            const distFromCenter = Math.hypot(cx, cz);
+            const insideMkad = distFromCenter < MKAD_RADIUS - 16;
+            const onMkadRing = Math.abs(distFromCenter - MKAD_RADIUS) <= 18;
+            const areaName = insideMkad
+                ? insideNames[Math.abs(gx * 3 + gz * 5) % insideNames.length]
+                : outsideNames[Math.abs(gx * 5 + gz * 3) % outsideNames.length];
 
             if (gx < GRID_RADIUS && gz < GRID_RADIUS) {
                 const rx = cx + BLOCK_SIZE / 2;
                 const rz = cz + BLOCK_SIZE / 2;
                 roadNodes.push({ x: rx, z: rz, area: areaName });
 
-                if ((gx + gz) % 2 === 0 && Math.abs(rx - RIVER_X) > 14 && !isSuburb) {
+                if ((gx + gz) % 2 === 0 && Math.abs(rx - RIVER_X) > 14 && insideMkad) {
                     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 4.4, 8), archSteelMat);
                     pole.position.set(rx - 8.4, 2.2, rz - 8.4);
                     const bulbMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
@@ -454,9 +510,8 @@ function buildCityEnvironment(scene, renderer) {
                 }
             }
 
-            if (gx === 3) continue;
+            if (gx === 3 || onMkadRing) continue;
 
-            // Реалистичный тротуар с бетонным 3D-бордюром по краям
             const sidewalk = new THREE.Mesh(new THREE.BoxGeometry(39.4, 0.22, 39.4), sidewalkMat);
             sidewalk.position.set(cx, 0.11, cz);
             sidewalk.receiveShadow = true;
@@ -464,73 +519,60 @@ function buildCityEnvironment(scene, renderer) {
             curbFrame.position.set(cx, 0.08, cz);
             scene.add(curbFrame, sidewalk);
 
-            if (!isSuburb && (gx + gz) % 2 === 0) {
-                new Array(-18.2, 18.2).forEach(lx => {
-                    const stPost = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 4.5, 6), archSteelMat);
-                    stPost.position.set(cx + lx, 2.4, cz + 18.2);
-                    const stLamp = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.12, 0.25), lampGlowMat);
-                    stLamp.position.set(cx + lx, 4.6, cz + 18.5);
-                    scene.add(stPost, stLamp);
-                });
-            }
+            if (gasStations.some(g => Math.hypot(g.x - cx, g.z - cz) < 12)) continue;
 
-            if (gasStations.some(g => Math.hypot(g.x - cx, g.z - cz) < 10)) continue;
+            const hash = Math.abs(gx * 13 + gz * 19);
 
-            const hash = Math.abs(gx * 11 + gz * 17);
-            const archType = isSuburb ? (hash % 2 === 0 ? 3 : 2) : (hash % 4);
-
-            if (archType === 3) {
-                parkBlocks.push({ x: cx, z: cz });
-                for (let tx = -1; tx <= 1; tx += 2) {
-                    for (let tz = -1; tz <= 1; tz += 2) {
-                        const px = cx + tx * 9, pz = cz + tz * 9;
-                        const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.35, 2.8, 7), trunkMat);
-                        tr.position.set(px, 1.5, pz);
-                        const cr1 = new THREE.Mesh(new THREE.IcosahedronGeometry(2.1, 1), leafMat1);
-                        cr1.position.set(px, 3.6, pz);
-                        const cr2 = new THREE.Mesh(new THREE.IcosahedronGeometry(1.5, 1), leafMat2);
-                        cr2.position.set(px + 0.6, 4.6, pz - 0.4);
-                        scene.add(tr, cr1, cr2);
+            // ВНУТРИ МКАД: НЕБОСКРЁБЫ И ДЕЛОВОЙ ЦЕНТР
+            if (insideMkad) {
+                if (hash % 5 === 0) {
+                    // Сквер внутри центра
+                    buildingFootprints.push({ x: cx, z: cz, w: 36, d: 36, isPark: true });
+                    for (let tx = -1; tx <= 1; tx += 2) {
+                        for (let tz = -1; tz <= 1; tz += 2) {
+                            const px = cx + tx * 9, pz = cz + tz * 9;
+                            const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.35, 2.8, 7), trunkMat);
+                            tr.position.set(px, 1.5, pz);
+                            const cr = new THREE.Mesh(new THREE.IcosahedronGeometry(2.2, 1), leafMat1);
+                            cr.position.set(px, 3.7, pz);
+                            scene.add(tr, cr);
+                        }
+                    }
+                } else if (hash % 2 === 0) {
+                    // Высотный небоскрёб + пристройка с магазином
+                    const hMain = 52 + (hash % 44);
+                    addBuildingBox(cx - 4, cz - 3, 21, 22, hMain, matTowerGlass, true, hash);
+                    addBuildingBox(cx + 11, cz + 8, 12, 14, 18 + (hash % 12), matModernConcrete, true, hash + 1);
+                } else {
+                    // Комплекс из двух стеклянных башен разной высоты
+                    addBuildingBox(cx - 8, cz + 5, 16, 20, 44 + (hash % 32), matTowerGlass, true, hash + 2);
+                    addBuildingBox(cx + 9, cz - 7, 15, 17, 34 + (hash % 24), matModernConcrete, false, 0);
+                }
+            } else {
+                // ЗА МКАД: МАЛОЭТАЖНАЯ ЖИЛАЯ ЗАСТРОЙКА С МАГАЗИНАМИ НА 1-М ЭТАЖЕ И ДВОРАМИ
+                if (hash % 4 === 0) {
+                    buildingFootprints.push({ x: cx, z: cz, w: 36, d: 36, isPark: true });
+                    for (let tx = -1; tx <= 1; tx += 2) {
+                        for (let tz = -1; tz <= 1; tz += 2) {
+                            const px = cx + tx * 8, pz = cz + tz * 8;
+                            const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.35, 2.6, 7), trunkMat);
+                            tr.position.set(px, 1.4, pz);
+                            const cr = new THREE.Mesh(new THREE.IcosahedronGeometry(2.1, 1), leafMat2);
+                            cr.position.set(px, 3.5, pz);
+                            scene.add(tr, cr);
+                        }
+                    }
+                } else {
+                    // Несколько разных жилых корпусов с магазинами на 1-м этаже и свободным двором
+                    addBuildingBox(cx - 8, cz - 9, 17, 11, 11 + (hash % 7), matWarmBrick, true, hash);
+                    addBuildingBox(cx + 8, cz + 7, 16, 12, 9 + (hash % 6), matBeigeHouse, true, hash + 1);
+                    if (hash % 3 !== 0) {
+                        addBuildingBox(cx - 9, cz + 8, 11, 12, 8 + (hash % 5), matModernConcrete, true, hash + 2);
                     }
                 }
-                continue;
-            }
-
-            if (archType === 0) {
-                const rad = 14.5, h = 42 + (hash % 46);
-                const tower = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad + 0.6, h, 32), matTowerGlass);
-                tower.position.set(cx, h / 2 + 0.22, cz); tower.castShadow = true; tower.receiveShadow = true;
-                const crown = new THREE.Mesh(new THREE.CylinderGeometry(rad + 0.35, rad + 0.35, 1.4, 32), roofTrimMat);
-                crown.position.set(cx, h + 0.8, cz);
-                const hvac = new THREE.Mesh(new THREE.BoxGeometry(8, 2.2, 8), archSteelMat);
-                hvac.position.set(cx, h + 1.8, cz);
-                scene.add(tower, crown, hvac);
-                colliders.push({ minX: cx - rad - 0.8, maxX: cx + rad + 0.8, minZ: cz - rad - 0.8, maxZ: cz + rad + 0.8 });
-            } else if (archType === 1) {
-                const h1 = 28 + (hash % 18);
-                const tier1 = new THREE.Mesh(new THREE.BoxGeometry(31, h1, 31), matModernConcrete);
-                tier1.position.set(cx, h1 / 2 + 0.22, cz); tier1.castShadow = true;
-                const parapet = new THREE.Mesh(new THREE.BoxGeometry(31.6, 1.1, 31.6), roofTrimMat);
-                parapet.position.set(cx, h1 + 0.6, cz);
-                const tier2 = new THREE.Mesh(new THREE.BoxGeometry(20, 20, 20), matModernConcrete);
-                tier2.position.set(cx, h1 + 10.22, cz);
-                const spire = new THREE.Mesh(new THREE.ConeGeometry(1.1, 14, 12), archSteelMat);
-                spire.position.set(cx, h1 + 27, cz);
-                scene.add(tier1, parapet, tier2, spire);
-                colliders.push({ minX: cx - 16.2, maxX: cx + 16.2, minZ: cz - 16.2, maxZ: cz + 16.2 });
-            } else {
-                const h = isSuburb ? (10 + (hash % 8)) : (20 + (hash % 16));
-                const house = new THREE.Mesh(new THREE.BoxGeometry(30, h, 26), matWarmBrick);
-                house.position.set(cx, h / 2 + 0.22, cz); house.castShadow = true;
-                const cornice = new THREE.Mesh(new THREE.BoxGeometry(30.8, 0.9, 26.8), roofTrimMat);
-                cornice.position.set(cx, h + 0.45, cz);
-                const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 20.5, 4.8, 4), archSteelMat);
-                roof.rotation.y = Math.PI / 4; roof.position.set(cx, h + 2.8, cz);
-                scene.add(house, cornice, roof);
-                colliders.push({ minX: cx - 15.8, maxX: cx + 15.8, minZ: cz - 13.8, maxZ: cz + 13.8 });
             }
         }
     }
 
-    return { BLOCK_SIZE, GRID_RADIUS, HALF_CITY, RIVER_X, RIVER_WIDTH, gasStations, colliders, roadNodes, trafficLights, parkBlocks };
+    return { BLOCK_SIZE, GRID_RADIUS, HALF_CITY, RIVER_X, RIVER_WIDTH, MKAD_RADIUS, gasStations, colliders, roadNodes, trafficLights, buildingFootprints };
 }
