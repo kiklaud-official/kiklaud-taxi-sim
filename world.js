@@ -1,13 +1,17 @@
 let isPlaying = false;
 let money = 3500;
 let fuel = 100.0;
+let driverName = 'Водитель #01';
 let gameMode = 'career';
 let activeOrder = null;
 let missionStage = 'none';
 let availableOrders = new Array();
 let tripFines = 0;
 let lastFineTime = 0;
-let trafficCount = 24;
+let trafficCount = 115;
+let showFps = false;
+let currentGfxPreset = 'high';
+let currentSteerType = 'buttons';
 
 const CARS_DB = new Array(
     { id: 'logan',   name: 'Renault Logan',      tariff: 'Эконом',   price: 0,     maxSpd: 34, accel: 21, color: 0xfacc15, grill: 'renault',  owned: true },
@@ -22,6 +26,67 @@ const CARS_DB = new Array(
     { id: 'sclass',  name: 'Mercedes-Benz S500', tariff: 'Премиум',  price: 25000, maxSpd: 60, accel: 42, color: 0x05070c, grill: 'mercedes', owned: false }
 );
 let activeCarId = 'logan';
+
+// --- СИСТЕМА АВТОСОХРАНЕНИЯ АККАУНТА ИГРОКА ---
+const SAVE_KEY = 'kiklaud_taxi_evo_profile_v1';
+
+function saveGameProgress() {
+    try {
+        const ownedIds = CARS_DB.filter(c => c.owned).map(c => c.id);
+        const carColors = {};
+        CARS_DB.forEach(c => { carColors[c.id] = c.color; });
+        const data = {
+            driverName, money, fuel: Math.round(fuel * 10) / 10,
+            activeCarId, ownedIds, carColors,
+            trafficCount, showFps, currentGfxPreset, currentSteerType
+        };
+        localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    } catch (e) {}
+}
+
+function loadGameProgress() {
+    try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        if (typeof data.driverName === 'string' && data.driverName.trim()) driverName = data.driverName.trim();
+        if (typeof data.money === 'number') money = data.money;
+        if (typeof data.fuel === 'number') fuel = Math.max(5, Math.min(100, data.fuel));
+        if (Array.isArray(data.ownedIds)) {
+            CARS_DB.forEach(c => { c.owned = data.ownedIds.includes(c.id) || c.id === 'logan'; });
+        }
+        if (data.carColors) {
+            CARS_DB.forEach(c => { if (typeof data.carColors[c.id] === 'number') c.color = data.carColors[c.id]; });
+        }
+        if (typeof data.activeCarId === 'string' && CARS_DB.some(c => c.id === data.activeCarId && c.owned)) {
+            activeCarId = data.activeCarId;
+        }
+        if (typeof data.trafficCount === 'number') trafficCount = data.trafficCount;
+        if (typeof data.showFps === 'boolean') showFps = data.showFps;
+        if (typeof data.currentGfxPreset === 'string') currentGfxPreset = data.currentGfxPreset;
+        if (typeof data.currentSteerType === 'string') currentSteerType = data.currentSteerType;
+    } catch (e) {}
+}
+loadGameProgress();
+
+window.updateDriverName = function(val) {
+    const clean = (val || '').trim();
+    driverName = clean ? clean : 'Водитель #01';
+    document.getElementById('title-driver-name').textContent = driverName;
+    saveGameProgress();
+};
+
+window.toggleFpsCounter = function(enabled) {
+    showFps = !!enabled;
+    document.getElementById('fps-stat-box').style.display = showFps ? 'flex' : 'none';
+    document.getElementById('fps-toggle-select').value = showFps ? '1' : '0';
+    saveGameProgress();
+};
+
+window.resetAccountSave = function() {
+    localStorage.removeItem(SAVE_KEY);
+    location.reload();
+};
 
 let audioCtx = null, engineOsc = null, engineGain = null, soundEnabled = true;
 
@@ -56,6 +121,7 @@ window.enterGame = function(mode) {
 };
 
 window.returnToTitle = function() {
+    saveGameProgress();
     isPlaying = false;
     if (window.closeGameModal) window.closeGameModal();
     document.getElementById('hud-layer').classList.remove('active');
@@ -133,13 +199,14 @@ function buildCityEnvironment(scene, renderer) {
     const CITY_SPAN = BLOCK_SIZE * CELLS;
     const HALF_CITY = CITY_SPAN / 2;
 
+    // 1. ВОЗВРАЩАЕМ ДОРОГУ СТРОГО НА МЕСТО (1 ТАЙЛ = 1 КВАРТАЛ, БЕЗ СДВИГА!)
     const c = document.createElement('canvas');
     c.width = 1024; c.height = 1024;
     const ctx = c.getContext('2d');
 
     ctx.fillStyle = '#181c24';
     ctx.fillRect(0, 0, 1024, 1024);
-    for (let i = 0; i < 16000; i++) {
+    for (let i = 0; i < 18000; i++) {
         const v = 20 + Math.floor(Math.random() * 18);
         ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
         ctx.fillRect(Math.random() * 1024, Math.random() * 1024, 2, 2);
@@ -177,7 +244,6 @@ function buildCityEnvironment(scene, renderer) {
     groundTex.wrapS = THREE.RepeatWrapping;
     groundTex.wrapT = THREE.RepeatWrapping;
     groundTex.repeat.set(CELLS, CELLS);
-    groundTex.offset.set(0.5, 0.5);
     groundTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
 
     const ground = new THREE.Mesh(
@@ -287,6 +353,7 @@ function buildCityEnvironment(scene, renderer) {
         { x: -3 * BLOCK_SIZE, z: -3 * BLOCK_SIZE },
         { x: 5 * BLOCK_SIZE, z: -2 * BLOCK_SIZE }
     );
+    const roofOrangeMat = new THREE.MeshStandardMaterial({ color: 0xf973
     const roofOrangeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 });
     const pumpMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
 
@@ -331,6 +398,7 @@ function buildCityEnvironment(scene, renderer) {
     const districtNames = new Array("Тверской проспект", "Арбатская площадь", "Деловой Сити", "Кремлёвская набережная", "Парк Горького", "Ленинградский вокзал", "Садовое кольцо", "Загородное шоссе", "Южный порт");
 
     const sidewalkMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 });
+    const roofTrimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.35 });
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3e2723, roughness: 0.92 });
     const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x1b4332, roughness: 0.85 });
     const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x2d6a4f, roughness: 0.82 });
@@ -366,6 +434,16 @@ function buildCityEnvironment(scene, renderer) {
             sidewalk.receiveShadow = true;
             scene.add(sidewalk);
 
+            if (!isSuburb && (gx + gz) % 2 === 0) {
+                new Array(-18.2, 18.2).forEach(lx => {
+                    const stPost = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 4.5, 6), archSteelMat);
+                    stPost.position.set(cx + lx, 2.4, cz + 18.2);
+                    const stLamp = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.12, 0.25), lampGlowMat);
+                    stLamp.position.set(cx + lx, 4.6, cz + 18.5);
+                    scene.add(stPost, stLamp);
+                });
+            }
+
             if (gasStations.some(g => Math.hypot(g.x - cx, g.z - cz) < 10)) continue;
 
             const hash = Math.abs(gx * 11 + gz * 17);
@@ -391,7 +469,9 @@ function buildCityEnvironment(scene, renderer) {
                 const rad = 14.5, h = 42 + (hash % 46);
                 const tower = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad + 0.6, h, 28), matTowerGlass);
                 tower.position.set(cx, h / 2 + 0.22, cz); tower.castShadow = true; tower.receiveShadow = true;
-                scene.add(tower);
+                const crown = new THREE.Mesh(new THREE.CylinderGeometry(rad + 0.3, rad + 0.3, 1.2, 28), roofTrimMat);
+                crown.position.set(cx, h + 0.8, cz);
+                scene.add(tower, crown);
                 colliders.push({ minX: cx - rad - 0.8, maxX: cx + rad + 0.8, minZ: cz - rad - 0.8, maxZ: cz + rad + 0.8 });
             } else if (archType === 1) {
                 const h1 = 28 + (hash % 18);
@@ -417,3 +497,5 @@ function buildCityEnvironment(scene, renderer) {
 
     return { BLOCK_SIZE, GRID_RADIUS, HALF_CITY, RIVER_X, RIVER_WIDTH, ROUND_X, ROUND_Z, gasStations, colliders, roadNodes, trafficLights };
 }
+
+                                                           
