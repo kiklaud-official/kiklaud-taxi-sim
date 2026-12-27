@@ -1,17 +1,18 @@
 let isPlaying = false;
-let money = 3500;
+let money = 2500;
 let bankDebt = 0;
 let fuel = 100.0;
 let driverName = 'Водитель #01';
 let driverRating = 5.0;
 let completedTrips = 0;
 let driverReviews = new Array(
-    { author: 'Анна', stars: 5, text: 'Очень чистый салон и аккуратное вождение!', tag: 'Комфорт' },
-    { author: 'Дмитрий', stars: 5, text: 'Приехал за 2 минуты, знал короткую дорогу по МКАД.', tag: 'Быстрая подача' },
-    { author: 'Елена', stars: 5, text: 'Приятная музыка и вежливый водитель, спасибо!', tag: 'Вежливость' }
+    { author: 'Анна', stars: 5, text: 'Очень чистый салон и плавный ход без рывков!', tag: 'Комфорт' },
+    { author: 'Дмитрий', stars: 5, text: 'Приехал за 2 минуты, отлично знает Киклауд-Сити.', tag: 'Быстрая подача' },
+    { author: 'Елена', stars: 5, text: 'Приятная поездка и вежливый водитель, спасибо!', tag: 'Вежливость' }
 );
 let gameMode = 'career';
 let activeOrder = null;
+let savedWaypoint = null;
 let missionStage = 'none';
 let availableOrders = new Array();
 let tripFines = 0;
@@ -22,20 +23,29 @@ let currentGfxPreset = 'high';
 let currentSteerType = 'buttons';
 
 const CARS_DB = new Array(
-    { id: 'logan',   name: 'Renault Logan',      tariff: 'Эконом',   price: 0,     maxSpd: 34, accel: 21, color: 0xfacc15, grill: 'renault',  owned: true },
-    { id: 'rio',     name: 'Kia Rio',            tariff: 'Эконом',   price: 1800,  maxSpd: 36, accel: 23, color: 0xf8fafc, grill: 'kia',      owned: false },
-    { id: 'solaris', name: 'Hyundai Solaris',    tariff: 'Эконом',   price: 2600,  maxSpd: 37, accel: 24, color: 0xfacc15, grill: 'hyundai',  owned: false },
-    { id: 'octavia', name: 'Skoda Octavia',      tariff: 'Комфорт',  price: 4500,  maxSpd: 42, accel: 28, color: 0xf8fafc, grill: 'skoda',    owned: false },
-    { id: 'camry',   name: 'Toyota Camry 3.5',   tariff: 'Комфорт+', price: 7200,  maxSpd: 46, accel: 31, color: 0x1e293b, grill: 'toyota',   owned: false },
-    { id: 'sonata',  name: 'Hyundai Sonata',     tariff: 'Комфорт+', price: 8500,  maxSpd: 45, accel: 30, color: 0xf8fafc, grill: 'hyundai',  owned: false },
-    { id: 'bmw5',    name: 'BMW 530i G30',       tariff: 'Бизнес',   price: 13000, maxSpd: 52, accel: 35, color: 0x0f172a, grill: 'bmw',      owned: false },
-    { id: 'audia6',  name: 'Audi A6 Quattro',    tariff: 'Бизнес',   price: 14500, maxSpd: 53, accel: 36, color: 0x334155, grill: 'audi',     owned: false },
-    { id: 'eclass',  name: 'Mercedes-Benz E300', tariff: 'Бизнес',   price: 16500, maxSpd: 54, accel: 37, color: 0x090d16, grill: 'mercedes', owned: false },
-    { id: 'sclass',  name: 'Mercedes-Benz S500', tariff: 'Премиум',  price: 25000, maxSpd: 60, accel: 42, color: 0x05070c, grill: 'mercedes', owned: false }
+    { id: 'logan',   name: 'Renault Logan',      tariff: 'Эконом',   price: 0,     maxSpd: 34, accel: 20, color: 0xfacc15, grill: 'renault',  owned: true },
+    { id: 'rio',     name: 'Kia Rio',            tariff: 'Эконом',   price: 2200,  maxSpd: 36, accel: 22, color: 0xf8fafc, grill: 'kia',      owned: false },
+    { id: 'solaris', name: 'Hyundai Solaris',    tariff: 'Эконом',   price: 3200,  maxSpd: 37, accel: 23, color: 0xfacc15, grill: 'hyundai',  owned: false },
+    { id: 'octavia', name: 'Skoda Octavia',      tariff: 'Комфорт',  price: 5800,  maxSpd: 42, accel: 27, color: 0xf8fafc, grill: 'skoda',    owned: false },
+    { id: 'camry',   name: 'Toyota Camry 3.5',   tariff: 'Комфорт+', price: 9500,  maxSpd: 46, accel: 30, color: 0x1e293b, grill: 'toyota',   owned: false },
+    { id: 'sonata',  name: 'Hyundai Sonata',     tariff: 'Комфорт+', price: 11000, maxSpd: 45, accel: 29, color: 0xf8fafc, grill: 'hyundai',  owned: false },
+    { id: 'bmw5',    name: 'BMW 530i G30',       tariff: 'Бизнес',   price: 17500, maxSpd: 52, accel: 34, color: 0x0f172a, grill: 'bmw',      owned: false },
+    { id: 'audia6',  name: 'Audi A6 Quattro',    tariff: 'Бизнес',   price: 19500, maxSpd: 53, accel: 35, color: 0x334155, grill: 'audi',     owned: false },
+    { id: 'eclass',  name: 'Mercedes-Benz E300', tariff: 'Бизнес',   price: 22000, maxSpd: 54, accel: 36, color: 0x090d16, grill: 'mercedes', owned: false },
+    { id: 'sclass',  name: 'Mercedes-Benz S500', tariff: 'Премиум',  price: 34000, maxSpd: 60, accel: 41, color: 0x05070c, grill: 'mercedes', owned: false }
 );
 let activeCarId = 'logan';
 
-const SAVE_KEY = 'kiklaud_taxi_evo_profile_v5';
+// ТЮНИНГ ДЛЯ КАЖДОГО АВТО (ДВИГАТЕЛЬ, ПОДВЕСКА, СПОЙЛЕР, ТОНИРОВКА, НЕОН)
+let carTuningMap = {};
+function getCarTuning(carId) {
+    if (!carTuningMap[carId]) {
+        carTuningMap[carId] = { engineStage: 0, sportSusp: false, spoiler: false, tint: false, neon: false };
+    }
+    return carTuningMap[carId];
+}
+
+const SAVE_KEY = 'kiklaud_taxi_evo_profile_v6';
 
 function saveGameProgress() {
     try {
@@ -44,8 +54,11 @@ function saveGameProgress() {
         CARS_DB.forEach(c => { carColors[c.id] = c.color; });
         const data = {
             driverName, money, bankDebt, fuel: Math.round(fuel * 10) / 10,
-            driverRating, completedTrips, driverReviews: driverReviews.slice(0, 15),
-            activeCarId, ownedIds, carColors,
+            driverRating, completedTrips, driverReviews: driverReviews.slice(0, 20),
+            activeCarId, ownedIds, carColors, carTuningMap,
+            savedActiveOrder: activeOrder,
+            savedMissionStage: (missionStage === 'pickup' || missionStage === 'dropoff' || missionStage === 'custom') ? missionStage : 'none',
+            savedCustomWaypoint: savedWaypoint,
             trafficCount, showFps, currentGfxPreset, currentSteerType
         };
         localStorage.setItem(SAVE_KEY, JSON.stringify(data));
@@ -63,7 +76,12 @@ function loadGameProgress() {
         if (typeof data.fuel === 'number') fuel = Math.max(5, Math.min(100, data.fuel));
         if (typeof data.driverRating === 'number') driverRating = data.driverRating;
         if (typeof data.completedTrips === 'number') completedTrips = data.completedTrips;
-        if (Array.isArray(data.driverReviews) && data.driverReviews.length > 0) driverReviews = data.driverReviews;
+        if (Array.isArray(data.driverReviews) && data.driverReviews.length > 0) {
+            driverReviews = data.driverReviews.slice(0, 20);
+        }
+        if (data.carTuningMap && typeof data.carTuningMap === 'object') {
+            carTuningMap = data.carTuningMap;
+        }
         if (Array.isArray(data.ownedIds)) {
             CARS_DB.forEach(c => { c.owned = data.ownedIds.includes(c.id) || c.id === 'logan'; });
         }
@@ -72,6 +90,13 @@ function loadGameProgress() {
         }
         if (typeof data.activeCarId === 'string' && CARS_DB.some(c => c.id === data.activeCarId && c.owned)) {
             activeCarId = data.activeCarId;
+        }
+        if (data.savedActiveOrder && typeof data.savedActiveOrder === 'object') {
+            activeOrder = data.savedActiveOrder;
+            missionStage = data.savedMissionStage || 'pickup';
+        } else if (data.savedCustomWaypoint && typeof data.savedCustomWaypoint === 'object') {
+            savedWaypoint = data.savedCustomWaypoint;
+            missionStage = 'custom';
         }
         if (typeof data.trafficCount === 'number') trafficCount = data.trafficCount;
         if (typeof data.showFps === 'boolean') showFps = data.showFps;
@@ -129,7 +154,7 @@ window.enterGame = function(mode) {
     isPlaying = true;
     document.getElementById('title-overlay').classList.add('hidden');
     document.getElementById('hud-layer').classList.add('active');
-    if (window.setGameMode) window.setGameMode(mode);
+    if (window.setGameMode) window.setGameMode(mode, true);
 };
 
 window.returnToTitle = function() {
@@ -201,32 +226,32 @@ function showToast(text, isGood = false) {
     el.style.background = isGood ? 'rgba(22, 163, 74, 0.92)' : 'rgba(220, 38, 38, 0.92)';
     el.style.display = 'block';
     clearTimeout(el._timer);
-    el._timer = setTimeout(() => { el.style.display = 'none'; }, 2500);
+    el._timer = setTimeout(() => { el.style.display = 'none'; }, 2600);
 }
-
+// --- КОНЕЦ ЧАСТИ 1/2 WORLD.JS ---
 function buildCityEnvironment(scene, renderer) {
     const BLOCK_SIZE = 56;
-    const GRID_RADIUS = 7;
+    const GRID_RADIUS = 10; // 21 x 21 кварталов (1176 x 1176 метров — в 2 раза больше!)
     const CELLS = GRID_RADIUS * 2 + 1;
     const CITY_SPAN = BLOCK_SIZE * CELLS;
     const HALF_CITY = CITY_SPAN / 2;
-    const MKAD_RADIUS = 196;
+    const RING_RADIUS = 235; // Скоростная кольцевая магистраль вокруг Киклауд-Сити (не пересекает реку)
 
-    // 1. АСФАЛЬТ, РАЗМЕТКА И ПЕШЕХОДНЫЕ ПЕРЕХОДЫ
+    // 1. ВЫСОКОДЕТАЛИЗИРОВАННЫЙ АСФАЛЬТ, РАЗМЕТКА И ПЕШЕХОДНЫЕ ПЕРЕХОДЫ
     const c = document.createElement('canvas');
     c.width = 1024; c.height = 1024;
     const ctx = c.getContext('2d');
 
-    ctx.fillStyle = '#1b2028';
+    ctx.fillStyle = '#181d25';
     ctx.fillRect(0, 0, 1024, 1024);
-    for (let i = 0; i < 28000; i++) {
-        const v = 22 + Math.floor(Math.random() * 22);
-        ctx.fillStyle = `rgb(${v},${v + 2},${v + 4})`;
+    for (let i = 0; i < 34000; i++) {
+        const v = 20 + Math.floor(Math.random() * 24);
+        ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
         ctx.fillRect(Math.random() * 1024, Math.random() * 1024, 2, 2);
     }
 
     const roadHalf = 148;
-    ctx.strokeStyle = 'rgba(234, 179, 8, 0.9)';
+    ctx.strokeStyle = 'rgba(234, 179, 8, 0.92)';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(roadHalf + 46, 3); ctx.lineTo(1024 - roadHalf - 46, 3);
@@ -235,7 +260,7 @@ function buildCityEnvironment(scene, renderer) {
     ctx.moveTo(1021, roadHalf + 46); ctx.lineTo(1021, 1024 - roadHalf - 46);
     ctx.stroke();
 
-    ctx.fillStyle = 'rgba(248, 250, 252, 0.78)';
+    ctx.fillStyle = 'rgba(248, 250, 252, 0.8)';
     for (let s = roadHalf + 54; s < 1024 - roadHalf - 54; s += 44) {
         ctx.fillRect(s, roadHalf / 2 - 2, 18, 3);
         ctx.fillRect(s, 1024 - roadHalf / 2 - 2, 18, 3);
@@ -267,50 +292,35 @@ function buildCityEnvironment(scene, renderer) {
 
     const ground = new THREE.Mesh(
         new THREE.PlaneGeometry(CITY_SPAN, CITY_SPAN),
-        new THREE.MeshStandardMaterial({ map: groundTex, bumpMap: groundTex, bumpScale: 0.04, roughness: 0.85, metalness: 0.08 })
+        new THREE.MeshStandardMaterial({ map: groundTex, bumpMap: groundTex, bumpScale: 0.045, roughness: 0.84, metalness: 0.08 })
     );
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     scene.add(ground);
 
-    // 2. КОЛЬЦЕВАЯ МАГИСТРАЛЬ (МКАД) + 4 РАЗВЯЗКИ-СЪЕЗДА
-    const mkadAsphalt = new THREE.Mesh(
-        new THREE.RingGeometry(MKAD_RADIUS - 12, MKAD_RADIUS + 12, 112).rotateX(-Math.PI / 2),
-        new THREE.MeshStandardMaterial({ color: 0x161b22, roughness: 0.82, metalness: 0.1 })
+    // 2. КОЛЬЦЕВОЕ ШОССЕ ВОКРУГ ДЕЛОВОГО ЦЕНТРА КИКЛАУД-СИТИ (БЕЗ ПЕРЕСЕЧЕНИЙ С РЕКОЙ)
+    const ringAsphalt = new THREE.Mesh(
+        new THREE.RingGeometry(RING_RADIUS - 12, RING_RADIUS + 12, 128).rotateX(-Math.PI / 2),
+        new THREE.MeshStandardMaterial({ color: 0x161b22, roughness: 0.8, metalness: 0.12 })
     );
-    mkadAsphalt.position.y = 0.03;
-    mkadAsphalt.receiveShadow = true;
-    scene.add(mkadAsphalt);
+    ringAsphalt.position.y = 0.03;
+    ringAsphalt.receiveShadow = true;
+    scene.add(ringAsphalt);
 
-    const mkadDivider = new THREE.Mesh(
-        new THREE.RingGeometry(MKAD_RADIUS - 0.35, MKAD_RADIUS + 0.35, 112).rotateX(-Math.PI / 2),
+    const ringDivider = new THREE.Mesh(
+        new THREE.RingGeometry(RING_RADIUS - 0.35, RING_RADIUS + 0.35, 128).rotateX(-Math.PI / 2),
         new THREE.MeshBasicMaterial({ color: 0xfacc15 })
     );
-    mkadDivider.position.y = 0.045;
-    scene.add(mkadDivider);
+    ringDivider.position.y = 0.045;
+    scene.add(ringDivider);
 
-    new Array(MKAD_RADIUS - 11.4, MKAD_RADIUS + 11.4).forEach(edgeR => {
+    new Array(RING_RADIUS - 11.4, RING_RADIUS + 11.4).forEach(edgeR => {
         const edgeLine = new THREE.Mesh(
-            new THREE.RingGeometry(edgeR - 0.22, edgeR + 0.22, 112).rotateX(-Math.PI / 2),
+            new THREE.RingGeometry(edgeR - 0.22, edgeR + 0.22, 128).rotateX(-Math.PI / 2),
             new THREE.MeshBasicMaterial({ color: 0xf8fafc })
         );
         edgeLine.position.y = 0.045;
         scene.add(edgeLine);
-    });
-
-    // 4 плавных съезда-развязки на МКАД (Север, Юг, Запад, Восток)
-    const mkadExits = new Array(
-        { x: BLOCK_SIZE / 2, z: -MKAD_RADIUS, rot: 0 },
-        { x: BLOCK_SIZE / 2, z: MKAD_RADIUS, rot: Math.PI },
-        { x: -MKAD_RADIUS, z: BLOCK_SIZE / 2, rot: Math.PI / 2 },
-        { x: MKAD_RADIUS, z: BLOCK_SIZE / 2, rot: -Math.PI / 2 }
-    );
-    const rampMat = new THREE.MeshStandardMaterial({ color: 0x1e2530, roughness: 0.84 });
-    mkadExits.forEach(ex => {
-        const rampDeck = new THREE.Mesh(new THREE.BoxGeometry(24, 0.08, 34), rampMat);
-        rampDeck.position.set(ex.x, 0.04, ex.z);
-        rampDeck.rotation.y = ex.rot;
-        scene.add(rampDeck);
     });
 
     function makeFacade(baseColor, glassTint, frameColor) {
@@ -333,7 +343,7 @@ function buildCityEnvironment(scene, renderer) {
                 const lit = ((r * 7 + col * 13) % 7 === 0);
                 fctx.fillStyle = lit ? '#fef08a' : glassTint;
                 fctx.fillRect(wx, wy, wW, wH);
-                fctx.fillStyle = 'rgba(255,255,255,0.14)';
+                fctx.fillStyle = 'rgba(255,255,255,0.16)';
                 fctx.fillRect(wx + 4, wy + 4, wW * 0.35, wH - 8);
             }
         }
@@ -363,18 +373,20 @@ function buildCityEnvironment(scene, renderer) {
         new THREE.MeshStandardMaterial({ map: makeShopfrontTexture('ПРОДУКТЫ 24/7 · СУПЕРМАРКЕТ', '#16a34a'), emissive: 0xfef3c7, emissiveIntensity: 0.35 }),
         new THREE.MeshStandardMaterial({ map: makeShopfrontTexture('КОФЕЙНЯ · ПЕКАРНЯ', '#d97706'), emissive: 0xfef3c7, emissiveIntensity: 0.35 }),
         new THREE.MeshStandardMaterial({ map: makeShopfrontTexture('АПТЕКА · ОПТИКА', '#0284c7'), emissive: 0xfef3c7, emissiveIntensity: 0.35 }),
-        new THREE.MeshStandardMaterial({ map: makeShopfrontTexture('ЭЛЕКТРОНИКА · САЛОН СВЯЗИ', '#7c3aed'), emissive: 0xfef3c7, emissiveIntensity: 0.35 })
+        new THREE.MeshStandardMaterial({ map: makeShopfrontTexture('АВТОЗАПЧАСТИ · ТЮНИНГ', '#7c3aed'), emissive: 0xfef3c7, emissiveIntensity: 0.35 })
     );
 
+    const matCitySkyscraper = new THREE.MeshStandardMaterial({ map: makeFacade('#091326', '#1e40af', '#38bdf8'), metalness: 0.88, roughness: 0.12 });
     const matTowerGlass = new THREE.MeshStandardMaterial({ map: makeFacade('#0b1320', '#1d3557', '#334155'), metalness: 0.85, roughness: 0.14 });
     const matModernConcrete = new THREE.MeshStandardMaterial({ map: makeFacade('#2a323d', '#111827', '#475569'), metalness: 0.35, roughness: 0.52 });
     const matWarmBrick = new THREE.MeshStandardMaterial({ map: makeFacade('#523a32', '#18202c', '#291d1a'), metalness: 0.18, roughness: 0.72 });
     const matBeigeHouse = new THREE.MeshStandardMaterial({ map: makeFacade('#5c5346', '#1e293b', '#332e27'), metalness: 0.15, roughness: 0.75 });
 
-    // 3. РЕКА И ВСЕГО 3 КАПИТАЛЬНЫХ МОСТА (БЕЗ «ПАЛОК» И БЕЗ ЛИШНИХ МОСТОВ)
-    const RIVER_X = 3 * BLOCK_SIZE;
+    // 3. ВОСТОЧНАЯ РЕКА И 4 КАПИТАЛЬНЫХ МОСТА (ПОЛНОСТЬЮ ЗА ПРЕДЕЛАМИ КОЛЬЦЕВОЙ ДОРОГИ!)
+    const RIVER_GX = 7;
+    const RIVER_X = RIVER_GX * BLOCK_SIZE; // 392 м от центра — ноль пересечений с кольцом
     const RIVER_WIDTH = 36;
-    const BRIDGE_GZ_LIST = new Array(-4, 0, 4); // Всего 3 моста: Северный, Центральный, Южный
+    const BRIDGE_GZ_LIST = new Array(-6, -2, 2, 6);
 
     const riverMesh = new THREE.Mesh(
         new THREE.PlaneGeometry(RIVER_WIDTH, CITY_SPAN),
@@ -389,13 +401,11 @@ function buildCityEnvironment(scene, renderer) {
     const bridgeWalkMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.7 });
     const archSteelMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.2 });
 
-    // Гранитные набережные вдоль реки (разрываются в местах 3 мостов, чтобы не торчали перед въездом)
     new Array(-1, 1).forEach(side => {
         const qx = RIVER_X + side * (RIVER_WIDTH / 2 + 1);
         for (let gz = -GRID_RADIUS; gz <= GRID_RADIUS; gz++) {
             const zCenter = gz * BLOCK_SIZE + BLOCK_SIZE / 2;
-            const isBridgeHere = BRIDGE_GZ_LIST.includes(gz);
-            if (!isBridgeHere) {
+            if (!BRIDGE_GZ_LIST.includes(gz)) {
                 const quaySeg = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.95, BLOCK_SIZE), quayMat);
                 quaySeg.position.set(qx, 0.45, zCenter);
                 scene.add(quaySeg);
@@ -403,7 +413,6 @@ function buildCityEnvironment(scene, renderer) {
         }
     });
 
-    // Строим только 3 чистых современных моста без вертикальных тросов-палок
     const archGeo = new THREE.TorusGeometry(19, 0.45, 8, 32, Math.PI);
     BRIDGE_GZ_LIST.forEach(gz => {
         const bz = gz * BLOCK_SIZE + BLOCK_SIZE / 2;
@@ -433,12 +442,14 @@ function buildCityEnvironment(scene, renderer) {
         });
     });
 
-    // 4. АЗС (ЗАПРАВКИ)
+    // 4. 6 ЗАПРАВОК (АЗС) ПО ВСЕМУ МЕГАПОЛИСУ
     const gasStations = new Array(
-        { x: -BLOCK_SIZE, z: BLOCK_SIZE, name: 'АЗС Центр' },
-        { x: -4 * BLOCK_SIZE, z: -4 * BLOCK_SIZE, name: 'АЗС Север-Запад' },
-        { x: 5 * BLOCK_SIZE, z: -2 * BLOCK_SIZE, name: 'АЗС Восток' },
-        { x: -2 * BLOCK_SIZE, z: 5 * BLOCK_SIZE, name: 'АЗС Юг' }
+        { x: -BLOCK_SIZE, z: BLOCK_SIZE, name: 'АЗС Киклауд-Сити' },
+        { x: -5 * BLOCK_SIZE, z: -5 * BLOCK_SIZE, name: 'АЗС Северный Парк' },
+        { x: 4 * BLOCK_SIZE, z: -3 * BLOCK_SIZE, name: 'АЗС Старый Бульвар' },
+        { x: -3 * BLOCK_SIZE, z: 6 * BLOCK_SIZE, name: 'АЗС Южный Квартал' },
+        { x: 9 * BLOCK_SIZE, z: 2 * BLOCK_SIZE, name: 'АЗС Речной Порт' },
+        { x: -8 * BLOCK_SIZE, z: 2 * BLOCK_SIZE, name: 'АЗС Западный Проспект' }
     );
     const roofOrangeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 });
     const pumpMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
@@ -462,23 +473,29 @@ function buildCityEnvironment(scene, renderer) {
         scene.add(pump, ring);
     });
 
-    // 5. ЗАСТРОЙКА: НЕБОСКРЁБЫ ВНУТРИ МКАД, ЖИЛЫЕ ДОМА И МАГАЗИНЫ ЗА МКАД
+    // 5. РАЙОНЫ ГОРОДА: КИКЛАУД-СИТИ (НЕБОСКРЁБЫ СО ШПИЛЯМИ) И ОКРАИНЫ С МАГАЗИНАМИ
     const colliders = new Array();
     const roadNodes = new Array();
     const trafficLights = new Array();
     const buildingFootprints = new Array();
 
-    const insideNames = new Array("Москва-Сити", "Тверская", "Новый Арбат", "Кремлёвская набережная", "Садовое кольцо", "Цветной бульвар");
-    const outsideNames = new Array("Спальный район", "Южное Бутово", "Митино", "Ясенево", "Пригородное шоссе", "Лесной квартал");
-
     const sidewalkMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 });
     const curbMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.65 });
     const roofTrimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.35 });
+    const spireMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3e2723, roughness: 0.92 });
     const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x1b4332, roughness: 0.85 });
     const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x2d6a4f, roughness: 0.82 });
 
-    function addBuildingBox(x, z, w, d, h, mat, hasShopFirstFloor, shopIdx) {
+    function getDistrictName(gx, gz, distFromCenter) {
+        if (distFromCenter < RING_RADIUS - 18) return 'Киклауд-Сити';
+        if (gx >= 6) return 'Речной Порт';
+        if (gz <= -5) return 'Северный Парк';
+        if (gz >= 5) return 'Южный Квартал';
+        return 'Старый Бульвар';
+    }
+
+    function addBuildingBox(x, z, w, d, h, mat, hasShopFirstFloor, shopIdx, hasSpire) {
         const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
         mesh.position.set(x, h / 2 + 0.22, z);
         mesh.castShadow = true;
@@ -487,6 +504,12 @@ function buildCityEnvironment(scene, renderer) {
         const roofRim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.5, 0.7, d + 0.5), roofTrimMat);
         roofRim.position.set(x, h + 0.5, z);
         scene.add(mesh, roofRim);
+
+        if (hasSpire) {
+            const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.5, 16, 8), spireMat);
+            spire.position.set(x, h + 8.5, z);
+            scene.add(spire);
+        }
 
         if (hasShopFirstFloor) {
             const shopBase = new THREE.Mesh(new THREE.BoxGeometry(w + 0.22, 3.6, d + 0.22), shopMaterials[shopIdx % shopMaterials.length]);
@@ -503,18 +526,16 @@ function buildCityEnvironment(scene, renderer) {
             const cx = gx * BLOCK_SIZE;
             const cz = gz * BLOCK_SIZE;
             const distFromCenter = Math.hypot(cx, cz);
-            const insideMkad = distFromCenter < MKAD_RADIUS - 16;
-            const onMkadRing = Math.abs(distFromCenter - MKAD_RADIUS) <= 18;
-            const areaName = insideMkad
-                ? insideNames[Math.abs(gx * 3 + gz * 5) % insideNames.length]
-                : outsideNames[Math.abs(gx * 5 + gz * 3) % outsideNames.length];
+            const insideCityCenter = distFromCenter < RING_RADIUS - 18;
+            const onRingRoad = Math.abs(distFromCenter - RING_RADIUS) <= 18;
+            const areaName = getDistrictName(gx, gz, distFromCenter);
 
             if (gx < GRID_RADIUS && gz < GRID_RADIUS) {
                 const rx = cx + BLOCK_SIZE / 2;
                 const rz = cz + BLOCK_SIZE / 2;
                 roadNodes.push({ x: rx, z: rz, area: areaName });
 
-                if ((gx + gz) % 2 === 0 && Math.abs(rx - RIVER_X) > 14 && insideMkad) {
+                if ((gx + gz) % 2 === 0 && Math.abs(rx - RIVER_X) > 14 && insideCityCenter) {
                     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 4.4, 8), archSteelMat);
                     pole.position.set(rx - 8.4, 2.2, rz - 8.4);
                     const bulbMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
@@ -525,7 +546,7 @@ function buildCityEnvironment(scene, renderer) {
                 }
             }
 
-            if (gx === 3 || onMkadRing) continue;
+            if (gx === RIVER_GX || onRingRoad) continue;
 
             const sidewalk = new THREE.Mesh(new THREE.BoxGeometry(39.4, 0.22, 39.4), sidewalkMat);
             sidewalk.position.set(cx, 0.11, cz);
@@ -538,7 +559,7 @@ function buildCityEnvironment(scene, renderer) {
 
             const hash = Math.abs(gx * 13 + gz * 19);
 
-            if (insideMkad) {
+            if (insideCityCenter) {
                 if (hash % 5 === 0) {
                     buildingFootprints.push({ x: cx, z: cz, w: 36, d: 36, isPark: true });
                     for (let tx = -1; tx <= 1; tx += 2) {
@@ -552,12 +573,12 @@ function buildCityEnvironment(scene, renderer) {
                         }
                     }
                 } else if (hash % 2 === 0) {
-                    const hMain = 52 + (hash % 44);
-                    addBuildingBox(cx - 4, cz - 3, 21, 22, hMain, matTowerGlass, true, hash);
-                    addBuildingBox(cx + 11, cz + 8, 12, 14, 18 + (hash % 12), matModernConcrete, true, hash + 1);
+                    const hMain = 64 + (hash % 48);
+                    addBuildingBox(cx - 4, cz - 3, 21, 22, hMain, matCitySkyscraper, true, hash, true);
+                    addBuildingBox(cx + 11, cz + 8, 12, 14, 22 + (hash % 14), matModernConcrete, true, hash + 1, false);
                 } else {
-                    addBuildingBox(cx - 8, cz + 5, 16, 20, 44 + (hash % 32), matTowerGlass, true, hash + 2);
-                    addBuildingBox(cx + 9, cz - 7, 15, 17, 34 + (hash % 24), matModernConcrete, false, 0);
+                    addBuildingBox(cx - 8, cz + 5, 16, 20, 52 + (hash % 36), matTowerGlass, true, hash + 2, hash % 3 === 0);
+                    addBuildingBox(cx + 9, cz - 7, 15, 17, 38 + (hash % 26), matModernConcrete, false, 0, false);
                 }
             } else {
                 if (hash % 4 === 0) {
@@ -573,15 +594,16 @@ function buildCityEnvironment(scene, renderer) {
                         }
                     }
                 } else {
-                    addBuildingBox(cx - 8, cz - 9, 17, 11, 11 + (hash % 7), matWarmBrick, true, hash);
-                    addBuildingBox(cx + 8, cz + 7, 16, 12, 9 + (hash % 6), matBeigeHouse, true, hash + 1);
+                    addBuildingBox(cx - 8, cz - 9, 17, 11, 11 + (hash % 7), matWarmBrick, true, hash, false);
+                    addBuildingBox(cx + 8, cz + 7, 16, 12, 9 + (hash % 6), matBeigeHouse, true, hash + 1, false);
                     if (hash % 3 !== 0) {
-                        addBuildingBox(cx - 9, cz + 8, 11, 12, 8 + (hash % 5), matModernConcrete, true, hash + 2);
+                        addBuildingBox(cx - 9, cz + 8, 11, 12, 8 + (hash % 5), matModernConcrete, true, hash + 2, false);
                     }
                 }
             }
         }
     }
 
-    return { BLOCK_SIZE, GRID_RADIUS, HALF_CITY, RIVER_X, RIVER_WIDTH, BRIDGE_GZ_LIST, MKAD_RADIUS, gasStations, colliders, roadNodes, trafficLights, buildingFootprints };
+    return { BLOCK_SIZE, GRID_RADIUS, HALF_CITY, RIVER_GX, RIVER_X, RIVER_WIDTH, BRIDGE_GZ_LIST, RING_RADIUS, gasStations, colliders, roadNodes, trafficLights, buildingFootprints };
 }
+
