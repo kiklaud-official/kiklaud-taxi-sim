@@ -473,7 +473,7 @@ function initGameLoop() {
     gpsLine.visible = false;
     scene.add(gpsLine);
 
-    const clients = ["Алексей", "Мария", "Дмитрий", "Елена", "Артём", "София", "Максим", "Виктория"];
+    var clients = ["Алексей", "Мария", "Дмитрий", "Елена", "Артём", "София", "Максим", "Виктория"];
 
     function generateOrders() {
         availableOrders = [];
