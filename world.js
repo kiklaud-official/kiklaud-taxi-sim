@@ -115,8 +115,10 @@ window.updateDriverName = function(val) {
 
 window.toggleFpsCounter = function(enabled) {
     showFps = !!enabled;
-    document.getElementById('fps-stat-box').style.display = showFps ? 'flex' : 'none';
-    document.getElementById('fps-toggle-select').value = showFps ? '1' : '0';
+    const box = document.getElementById('fps-stat-box');
+    const sel = document.getElementById('fps-toggle-select');
+    if (box) box.style.display = showFps ? 'flex' : 'none';
+    if (sel) sel.value = showFps ? '1' : '0';
     saveGameProgress();
 };
 
