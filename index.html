@@ -166,7 +166,6 @@
             box-shadow: 0 8px 24px rgba(0,0,0,0.7);
         }
 
-        /* ПОЛНОЭКРАННАЯ ИНТЕРАКТИВНАЯ КАРТА */
         #fullmap-modal {
             display: none; position: fixed; inset: 0; z-index: 55;
             background: rgba(5, 9, 18, 0.95); backdrop-filter: blur(12px);
@@ -191,8 +190,7 @@
         }
         .fmap-btn.gas { background: #f97316; color: #090d16; border: none; }
         .fmap-btn.clear { background: #ef4444; color: #fff; border: none; }
-
-        /* СМАРТФОН ВОДИТЕЛЯ */
+/* --- КОНЕЦ БЛОКА 1/2 INDEX.HTML --- */
         #driver-phone {
             position: fixed; right: 18px; bottom: -580px;
             width: 300px; max-width: calc(100vw - 36px); height: 515px; max-height: 80vh;
@@ -461,7 +459,6 @@
         БАК ПУСТ · ВЫЗВАТЬ ЭВАКУАТОР ДО АЗС (150 ₽)
     </button>
 
-    <!-- БОЛЬШАЯ ИНТЕРАКТИВНАЯ КАРТА -->
     <div id="fullmap-modal">
         <div class="fullmap-top">
             <div>
@@ -479,7 +476,6 @@
         </div>
     </div>
 
-    <!-- СМАРТФОН ВОДИТЕЛЯ -->
     <div id="driver-phone">
         <div class="phone-status-top">
             <span>KIKLAUD 5G</span>
@@ -691,7 +687,6 @@
             </div>
             <div class="setting-line">
                 <span>Показывать счётчик FPS</span>
-                <select class="cpm-select" id="fps-toggle-
                 <select class="cpm-select" id="fps-toggle-select" onchange="toggleFpsCounter(this.value === '1')">
                     <option value="0" selected>Выкл</option>
                     <option value="1">Вкл</option>
@@ -710,4 +705,4 @@
 </body>
 </html>
 
-                    
+        
