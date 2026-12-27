@@ -1,16 +1,14 @@
 {
-  "id": "/kiklaud-taxi-sim/",
-  "name": "Kiklaud Taxi Evo",
-  "short_name": "Taxi Evo",
-  "start_url": "/kiklaud-taxi-sim/",
-  "scope": "/kiklaud-taxi-sim/",
-  "display": "fullscreen",
+  "name": "Kiklaud Taxi Evo RP",
+  "short_name": "Kiklaud Taxi",
+  "start_url": "./index.html",
+  "display": "standalone",
   "orientation": "landscape",
-  "background_color": "#04070f",
-  "theme_color": "#04070f",
+  "background_color": "#050811",
+  "theme_color": "#050811",
   "icons": [
     {
-      "src": "icon.png",
+      "src": "https://flaticon.com",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
