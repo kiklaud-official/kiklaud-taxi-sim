@@ -2,6 +2,13 @@ let isPlaying = false;
 let money = 3500;
 let fuel = 100.0;
 let driverName = 'Водитель #01';
+let driverRating = 5.0;
+let completedTrips = 0;
+let driverReviews = new Array(
+    { author: 'Анна', stars: 5, text: 'Очень чистый салон и аккуратное вождение!', tag: 'Комфорт' },
+    { author: 'Дмитрий', stars: 5, text: 'Приехал за 2 минуты, знал короткую дорогу через мост.', tag: 'Быстрая подача' },
+    { author: 'Елена', stars: 5, text: 'Приятная музыка и вежливый водитель, спасибо!', tag: 'Вежливость' }
+);
 let gameMode = 'career';
 let activeOrder = null;
 let missionStage = 'none';
@@ -27,8 +34,7 @@ const CARS_DB = new Array(
 );
 let activeCarId = 'logan';
 
-// --- СИСТЕМА АВТОСОХРАНЕНИЯ АККАУНТА ИГРОКА ---
-const SAVE_KEY = 'kiklaud_taxi_evo_profile_v1';
+const SAVE_KEY = 'kiklaud_taxi_evo_profile_v2';
 
 function saveGameProgress() {
     try {
@@ -37,6 +43,7 @@ function saveGameProgress() {
         CARS_DB.forEach(c => { carColors[c.id] = c.color; });
         const data = {
             driverName, money, fuel: Math.round(fuel * 10) / 10,
+            driverRating, completedTrips, driverReviews: driverReviews.slice(0, 15),
             activeCarId, ownedIds, carColors,
             trafficCount, showFps, currentGfxPreset, currentSteerType
         };
@@ -52,6 +59,9 @@ function loadGameProgress() {
         if (typeof data.driverName === 'string' && data.driverName.trim()) driverName = data.driverName.trim();
         if (typeof data.money === 'number') money = data.money;
         if (typeof data.fuel === 'number') fuel = Math.max(5, Math.min(100, data.fuel));
+        if (typeof data.driverRating === 'number') driverRating = data.driverRating;
+        if (typeof data.completedTrips === 'number') completedTrips = data.completedTrips;
+        if (Array.isArray(data.driverReviews) && data.driverReviews.length > 0) driverReviews = data.driverReviews;
         if (Array.isArray(data.ownedIds)) {
             CARS_DB.forEach(c => { c.owned = data.ownedIds.includes(c.id) || c.id === 'logan'; });
         }
@@ -72,7 +82,7 @@ loadGameProgress();
 window.updateDriverName = function(val) {
     const clean = (val || '').trim();
     driverName = clean ? clean : 'Водитель #01';
-    document.getElementById('title-driver-name').textContent = driverName;
+    if (window.updateShowcaseUI) window.updateShowcaseUI();
     saveGameProgress();
 };
 
@@ -199,14 +209,13 @@ function buildCityEnvironment(scene, renderer) {
     const CITY_SPAN = BLOCK_SIZE * CELLS;
     const HALF_CITY = CITY_SPAN / 2;
 
-    // 1. ВОЗВРАЩАЕМ ДОРОГУ СТРОГО НА МЕСТО (1 ТАЙЛ = 1 КВАРТАЛ, БЕЗ СДВИГА!)
     const c = document.createElement('canvas');
     c.width = 1024; c.height = 1024;
     const ctx = c.getContext('2d');
 
     ctx.fillStyle = '#181c24';
     ctx.fillRect(0, 0, 1024, 1024);
-    for (let i = 0; i < 18000; i++) {
+    for (let i = 0; i < 16000; i++) {
         const v = 20 + Math.floor(Math.random() * 18);
         ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
         ctx.fillRect(Math.random() * 1024, Math.random() * 1024, 2, 2);
@@ -353,7 +362,6 @@ function buildCityEnvironment(scene, renderer) {
         { x: -3 * BLOCK_SIZE, z: -3 * BLOCK_SIZE },
         { x: 5 * BLOCK_SIZE, z: -2 * BLOCK_SIZE }
     );
-    const roofOrangeMat = new THREE.MeshStandardMaterial({ color: 0xf973
     const roofOrangeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 });
     const pumpMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
 
@@ -498,4 +506,3 @@ function buildCityEnvironment(scene, renderer) {
     return { BLOCK_SIZE, GRID_RADIUS, HALF_CITY, RIVER_X, RIVER_WIDTH, ROUND_X, ROUND_Z, gasStations, colliders, roadNodes, trafficLights };
 }
 
-                                                           
