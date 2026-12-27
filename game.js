@@ -78,7 +78,7 @@ function initGameLoop() {
     scene.add(dirLight);
 
     const world = buildCityEnvironment(scene, renderer);
-    const { BLOCK_SIZE, GRID_RADIUS, HALF_CITY, RIVER_X, RIVER_WIDTH, MKAD_RADIUS, gasStations, colliders, roadNodes, trafficLights, buildingFootprints } = world;
+    const { BLOCK_SIZE, GRID_RADIUS, HALF_CITY, RIVER_X, RIVER_WIDTH, BRIDGE_GZ_LIST, MKAD_RADIUS, gasStations, colliders, roadNodes, trafficLights, buildingFootprints } = world;
 
     function createSideCheckersTexture() {
         const c = document.createElement('canvas');
@@ -114,27 +114,28 @@ function initGameLoop() {
         return new THREE.CanvasTexture(c);
     }
 
+    // --- 1. РЕАЛИСТИЧНАЯ 3D-МАШИНА (УРОВЕНЬ CAR PARKING MULTIPLAYER / GTA 5) ---
     const carGroup = new THREE.Group();
     carGroup.position.set(BLOCK_SIZE / 2 + 3.6, 0, BLOCK_SIZE / 2);
     scene.add(carGroup);
 
     const lowerShape = new THREE.Shape();
-    lowerShape.moveTo(-2.35, 0.28);
-    lowerShape.lineTo(-2.38, 0.56);
-    lowerShape.quadraticCurveTo(-2.32, 0.94, -1.78, 0.98);
-    lowerShape.lineTo(1.12, 0.96);
-    lowerShape.quadraticCurveTo(1.98, 0.88, 2.34, 0.68);
-    lowerShape.quadraticCurveTo(2.42, 0.46, 2.32, 0.26);
+    lowerShape.moveTo(-2.36, 0.26);
+    lowerShape.lineTo(-2.40, 0.56);
+    lowerShape.quadraticCurveTo(-2.34, 0.96, -1.78, 0.99);
+    lowerShape.lineTo(1.14, 0.97);
+    lowerShape.quadraticCurveTo(2.02, 0.89, 2.36, 0.68);
+    lowerShape.quadraticCurveTo(2.44, 0.44, 2.34, 0.25);
     lowerShape.closePath();
 
     const lowerGeo = new THREE.ExtrudeGeometry(lowerShape, {
-        depth: 1.72, bevelEnabled: true, bevelSegments: 6, steps: 1, bevelSize: 0.14, bevelThickness: 0.14
+        depth: 1.74, bevelEnabled: true, bevelSegments: 6, steps: 1, bevelSize: 0.14, bevelThickness: 0.14
     });
-    lowerGeo.translate(0, 0, -0.86);
+    lowerGeo.translate(0, 0, -0.87);
     lowerGeo.rotateY(-Math.PI / 2);
 
     const initCar = CARS_DB.find(c => c.id === activeCarId) || CARS_DB[0];
-    const bodyMat = new THREE.MeshStandardMaterial({ color: initCar.color, metalness: 0.62, roughness: 0.16 });
+    const bodyMat = new THREE.MeshStandardMaterial({ color: initCar.color, metalness: 0.68, roughness: 0.14 });
     const chassis = new THREE.Mesh(lowerGeo, bodyMat);
     chassis.castShadow = true;
     carGroup.add(chassis);
@@ -153,7 +154,7 @@ function initGameLoop() {
     cabinGeo.rotateY(-Math.PI / 2);
 
     const glassMat = new THREE.MeshStandardMaterial({
-        color: 0x0f172a, metalness: 0.88, roughness: 0.06, transparent: true, opacity: 0.62
+        color: 0x090d16, metalness: 0.92, roughness: 0.05, transparent: true, opacity: 0.64
     });
     const cabinGlass = new THREE.Mesh(cabinGeo, glassMat);
     carGroup.add(cabinGlass);
@@ -162,19 +163,35 @@ function initGameLoop() {
     roofPanel.position.set(0, 1.54, -0.22);
     carGroup.add(roofPanel);
 
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.55 });
-    const leatherMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.48 });
-    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.92, roughness: 0.12 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 });
+    const leatherMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45 });
+    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.94, roughness: 0.1 });
+    const caliperMat = new THREE.MeshStandardMaterial({ color: 0xef4444, metalness: 0.6, roughness: 0.3 });
+
+    // Объёмные передний и задний бамперы + диффузор и выхлопные трубы
+    const frontSplitter = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.08, 0.28), trimMat);
+    frontSplitter.position.set(0, 0.25, 2.38);
+    const rearDiffuser = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.14, 0.18), trimMat);
+    rearDiffuser.position.set(0, 0.30, -2.42);
+    carGroup.add(frontSplitter, rearDiffuser);
+
+    new Array(-0.62, 0.62).forEach(ex => {
+        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.20, 12).rotateX(Math.PI / 2), chromeMat);
+        pipe.position.set(ex, 0.28, -2.48);
+        carGroup.add(pipe);
+    });
 
     new Array(-0.98, 0.98).forEach(mx => {
         const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.11, 0.14), bodyMat);
         mirror.position.set(mx, 1.04, 0.86);
-        carGroup.add(mirror);
+        const sideSkirt = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.09, 2.35), trimMat);
+        sideSkirt.position.set(mx * 0.99, 0.26, 0);
+        carGroup.add(mirror, sideSkirt);
     });
 
     const sideCheckerMat = new THREE.MeshBasicMaterial({ map: createSideCheckersTexture(), transparent: true });
     const sideDecals = new Array();
-    new Array(-0.995, 0.995).forEach(sx => {
+    new Array(-1.005, 1.005).forEach(sx => {
         const decal = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 0.34), sideCheckerMat);
         decal.position.set(sx, 0.72, -0.15);
         decal.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2;
@@ -195,59 +212,64 @@ function initGameLoop() {
         if (car.grill === 'bmw') {
             new Array(-0.22, 0.22).forEach(kx => {
                 const rim = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.25, 0.08), chromeMat);
-                rim.position.set(kx, 0.56, 2.43);
+                rim.position.set(kx, 0.56, 2.45);
                 const core = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.20, 0.09), trimMat);
-                core.position.set(kx, 0.56, 2.435);
+                core.position.set(kx, 0.56, 2.455);
                 brandKitGroup.add(rim, core);
             });
         } else if (car.grill === 'mercedes') {
             const frame = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.28, 0.07), chromeMat);
-            frame.position.set(0, 0.56, 2.425);
+            frame.position.set(0, 0.56, 2.445);
             const core = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.23, 0.08), trimMat);
-            core.position.set(0, 0.56, 2.43);
+            core.position.set(0, 0.56, 2.45);
             const starRing = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.01, 8, 16), chromeMat);
-            starRing.position.set(0, 0.86, 2.18);
+            starRing.position.set(0, 0.86, 2.20);
             brandKitGroup.add(frame, core, starRing);
         } else if (car.grill === 'audi') {
             const frame = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.30, 0.07), chromeMat);
-            frame.position.set(0, 0.55, 2.425);
+            frame.position.set(0, 0.55, 2.445);
             const core = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.25, 0.08), trimMat);
-            core.position.set(0, 0.55, 2.43);
+            core.position.set(0, 0.55, 2.45);
             brandKitGroup.add(frame, core);
         } else {
             const frame = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.24, 0.06), chromeMat);
-            frame.position.set(0, 0.56, 2.42);
+            frame.position.set(0, 0.56, 2.44);
             const core = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.19, 0.07), trimMat);
-            core.position.set(0, 0.56, 2.425);
+            core.position.set(0, 0.56, 2.445);
             brandKitGroup.add(frame, core);
         }
     }
 
     const plateFront = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.11, 0.04), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-    plateFront.position.set(0, 0.38, 2.45);
-    carGroup.add(plateFront);
+    plateFront.position.set(0, 0.38, 2.47);
+    const plateRear = plateFront.clone();
+    plateRear.position.set(0, 0.54, -2.47);
+    carGroup.add(plateFront, plateRear);
 
     const headLightMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+    const drlMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
     const brakeLightMat = new THREE.MeshBasicMaterial({ color: 0x991b1b });
     const leftTurnMat = new THREE.MeshBasicMaterial({ color: 0x451a03 });
     const rightTurnMat = new THREE.MeshBasicMaterial({ color: 0x451a03 });
 
     new Array(-0.68, 0.68).forEach(lx => {
-        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.12), headLightMat);
-        hl.position.set(lx, 0.64, 2.38);
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.13, 0.12), headLightMat);
+        hl.position.set(lx, 0.64, 2.40);
         hl.rotation.y = lx > 0 ? 0.18 : -0.18;
-        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.15, 0.1), brakeLightMat);
-        tl.position.set(lx, 0.78, -2.44);
-        carGroup.add(hl, tl);
+        const drl = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.03, 0.13), drlMat);
+        drl.position.set(lx, 0.56, 2.40);
+        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.14, 0.1), brakeLightMat);
+        tl.position.set(lx, 0.78, -2.45);
+        carGroup.add(hl, drl, tl);
     });
 
     const ltFront = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.13, 0.1), leftTurnMat);
-    ltFront.position.set(0.88, 0.64, 2.35);
-    const ltRear = ltFront.clone(); ltRear.position.set(0.92, 0.78, -2.42);
+    ltFront.position.set(0.88, 0.64, 2.37);
+    const ltRear = ltFront.clone(); ltRear.position.set(0.92, 0.78, -2.43);
 
     const rtFront = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.13, 0.1), rightTurnMat);
-    rtFront.position.set(-0.88, 0.64, 2.35);
-    const rtRear = rtFront.clone(); rtRear.position.set(-0.92, 0.78, -2.42);
+    rtFront.position.set(-0.88, 0.64, 2.37);
+    const rtRear = rtFront.clone(); rtRear.position.set(-0.92, 0.78, -2.43);
     carGroup.add(ltFront, ltRear, rtFront, rtRear);
 
     let blinkerState = 'none';
@@ -357,6 +379,7 @@ function initGameLoop() {
     let isPhoneOpen = false;
     carGroup.add(cockpitGroup);
 
+    // Реалистичные колёса с тормозными дисками и красными суппортами
     const wheels = new Array();
     const tireGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.30, 26).rotateZ(Math.PI / 2);
     const tireMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.82 });
@@ -365,14 +388,18 @@ function initGameLoop() {
     const wheelWellMat = new THREE.MeshBasicMaterial({ color: 0x05070c });
 
     new Array(
-        new Array(-0.94, 0.42, 1.42),
-        new Array(0.94, 0.42, 1.42),
-        new Array(-0.94, 0.42, -1.42),
-        new Array(0.94, 0.42, -1.42)
+        new Array(-0.95, 0.42, 1.42),
+        new Array(0.95, 0.42, 1.42),
+        new Array(-0.95, 0.42, -1.42),
+        new Array(0.95, 0.42, -1.42)
     ).forEach(pos => {
         const arch = new THREE.Mesh(wheelWellGeo, wheelWellMat);
         arch.position.set(pos[0] * 0.96, pos[1], pos[2]);
         carGroup.add(arch);
+
+        const caliper = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.10), caliperMat);
+        caliper.position.set(pos[0] * 0.88, pos[1] + 0.14, pos[2] + 0.12);
+        carGroup.add(caliper);
 
         const wGroup = new THREE.Group();
         const tire = new THREE.Mesh(tireGeo, tireMat);
@@ -380,7 +407,7 @@ function initGameLoop() {
         wGroup.add(tire, rim);
 
         for (let sp = 0; sp < 5; sp++) {
-            const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.035, 0.50), trimMat);
+            const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.032, 0.50), trimMat);
             spoke.rotation.x = (sp * Math.PI) / 5;
             wGroup.add(spoke);
         }
@@ -397,7 +424,7 @@ function initGameLoop() {
         saveGameProgress();
     };
 
-    // --- 3. РЕАЛИСТИЧНЫЕ 3D-ЛЮДИ (РУКИ, НОГИ, ПЛЕЧИ, АНИМАЦИЯ ШАГА) ---
+    // --- 3. АНАТОМИЧЕСКИ РЕАЛИСТИЧНЫЕ 3D-ЛЮДИ ---
     function createHumanMesh(shirtHex, pantsHex, hairHex, hasHat, skinHex) {
         const person = new THREE.Group();
         const skinMat = new THREE.MeshStandardMaterial({ color: skinHex || 0xf1c27d, roughness: 0.65 });
@@ -504,19 +531,21 @@ function initGameLoop() {
 
     function createTrafficCarMesh(colorHex) {
         const tGroup = new THREE.Group();
-        const tBody = new THREE.Mesh(lowerGeo, new THREE.MeshStandardMaterial({ color: colorHex, metalness: 0.6, roughness: 0.2 }));
+        const tBody = new THREE.Mesh(lowerGeo, new THREE.MeshStandardMaterial({ color: colorHex, metalness: 0.65, roughness: 0.18 }));
         tBody.castShadow = true;
         const tCabin = new THREE.Mesh(cabinGeo, glassMat);
 
         const grill = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.22, 0.06), trimMat);
-        grill.position.set(0, 0.56, 2.42);
+        grill.position.set(0, 0.56, 2.44);
         const plate = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.10, 0.04), headLightMat);
-        plate.position.set(0, 0.38, 2.45);
-        tGroup.add(tBody, tCabin, grill, plate);
+        plate.position.set(0, 0.38, 2.47);
+        const bumper = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.08, 0.24), trimMat);
+        bumper.position.set(0, 0.26, 2.38);
+        tGroup.add(tBody, tCabin, grill, plate, bumper);
 
         new Array(-0.68, 0.68).forEach(lx => {
             const hl = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.13, 0.1), headLightMat);
-            hl.position.set(lx, 0.64, 2.38);
+            hl.position.set(lx, 0.64, 2.40);
             const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.10, 0.12), trimMat);
             mirror.position.set(lx * 1.4, 1.02, 0.85);
             tGroup.add(hl, mirror);
@@ -524,7 +553,7 @@ function initGameLoop() {
 
         const tBrakeMat = new THREE.MeshBasicMaterial({ color: 0x7f1d1d });
         const tTail = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.14, 0.08), tBrakeMat);
-        tTail.position.set(0, 0.78, -2.42);
+        tTail.position.set(0, 0.78, -2.44);
         tGroup.add(tTail);
 
         const tWheels = new Array();
@@ -564,9 +593,12 @@ function initGameLoop() {
 
         const axis = i % 2 === 0 ? 'x' : 'z';
         const dir = i % 4 < 2 ? 1 : -1;
-        const roadIndex = ((i % 13) - 6) * BLOCK_SIZE + BLOCK_SIZE / 2;
+        let roadIndex = ((i % 13) - 6) * BLOCK_SIZE + BLOCK_SIZE / 2;
 
+        // Горизонтальный трафик по X ездит только по дорогам с одним из 3 мостов, чтобы не заезжать в воду
         if (axis === 'x') {
+            const bGz = BRIDGE_GZ_LIST[i % BRIDGE_GZ_LIST.length];
+            roadIndex = bGz * BLOCK_SIZE + BLOCK_SIZE / 2;
             const laneZ = roadIndex + dir * 3.6;
             const startX = -320 + ((i * 67) % 640);
             tGroup.position.set(startX, 0, laneZ);
@@ -629,7 +661,7 @@ function initGameLoop() {
     };
     window.setTrafficDensity(trafficCount);
 // --- КОНЕЦ ЧАСТИ 2/3 ---
-    // --- 5. НАВИГАТОР «КИКЛАУД ПРО» И ЭВАКУАТОР ---
+    // --- 5. НАВИГАТОР «КИКЛАУД ПРО», ПОЛЬЗОВАТЕЛЬСКИЕ МЕТКИ И ИНТЕРАКТИВНАЯ КАРТА ---
     const markerGeo = new THREE.RingGeometry(2.3, 3.6, 32).rotateX(-Math.PI / 2);
     const markerMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide });
     const targetMarker = new THREE.Mesh(markerGeo, markerMat);
@@ -637,6 +669,7 @@ function initGameLoop() {
     targetMarker.visible = false;
     scene.add(targetMarker);
 
+    let customWaypoint = null;
     let dynamicRoutePoints = new Array();
     let lastRouteCalcTime = 0;
 
@@ -653,10 +686,16 @@ function initGameLoop() {
         const pts = new Array({ x: carX, z: carZ }, startSnap);
         const crossesRiver = (startSnap.x < RIVER_X && destX > RIVER_X) || (startSnap.x > RIVER_X && destX < RIVER_X);
         if (crossesRiver) {
-            const halfB = BLOCK_SIZE / 2;
-            const bridgeZ = Math.round((destZ - halfB) / BLOCK_SIZE) * BLOCK_SIZE + halfB;
-            pts.push({ x: startSnap.x, z: bridgeZ });
-            pts.push({ x: destX, z: bridgeZ });
+            // Выбираем ближайший из 3 капитальных мостов (BRIDGE_GZ_LIST)
+            let bestBridgeZ = BRIDGE_GZ_LIST[0] * BLOCK_SIZE + BLOCK_SIZE / 2;
+            let bestCost = Infinity;
+            BRIDGE_GZ_LIST.forEach(gz => {
+                const bz = gz * BLOCK_SIZE + BLOCK_SIZE / 2;
+                const cost = Math.abs(startSnap.z - bz) + Math.abs(destZ - bz);
+                if (cost < bestCost) { bestCost = cost; bestBridgeZ = bz; }
+            });
+            pts.push({ x: startSnap.x, z: bestBridgeZ });
+            pts.push({ x: destX, z: bestBridgeZ });
         } else {
             pts.push({ x: startSnap.x, z: destZ });
         }
@@ -674,6 +713,196 @@ function initGameLoop() {
             navBannerEl.classList.remove('hidden');
         }
     }
+
+    function setCustomWaypoint(wx, wz, label) {
+        if (activeOrder) {
+            showToast('СНАЧАЛА ЗАВЕРШИТЕ ИЛИ ОТМЕНИТЕ ТЕКУЩИЙ ЗАКАЗ');
+            return;
+        }
+        customWaypoint = { x: wx, z: wz, label: label || 'Точка на карте' };
+        missionStage = 'custom';
+        targetMarker.visible = true;
+        markerMat.color.setHex(0xf97316);
+        targetMarker.position.set(wx, 0.08, wz);
+        recalculateProRoute(carGroup.position.x, carGroup.position.z, wx, wz);
+        setNavBanner(`МАРШРУТ: ${customWaypoint.label.toUpperCase()}`);
+        drawFullMapCanvas();
+    }
+
+    window.clearCustomWaypoint = function() {
+        customWaypoint = null;
+        if (missionStage === 'custom') {
+            missionStage = 'none';
+            targetMarker.visible = false;
+            dynamicRoutePoints = new Array();
+            document.getElementById('navi-turn-pill').style.display = 'none';
+            setNavBanner('');
+        }
+        drawFullMapCanvas();
+    };
+
+    window.routeToNearestGas = function() {
+        let nearest = gasStations[0];
+        let bestDist = Infinity;
+        gasStations.forEach(gs => {
+            const d = Math.hypot(gs.x - carGroup.position.x, gs.z - carGroup.position.z);
+            if (d < bestDist) { bestDist = d; nearest = gs; }
+        });
+        setCustomWaypoint(nearest.x, nearest.z + 4.2, nearest.name || 'АЗС');
+        showToast(`МАРШРУТ ПОСТРОЕН: ${nearest.name || 'АЗС'}`, true);
+    };
+
+    // БОЛЬШАЯ ИНТЕРАКТИВНАЯ КАРТА (GTA 5 / ЯНДЕКС КАРТЫ)
+    const fullMapModal = document.getElementById('fullmap-modal');
+    const fullMapCanvas = document.getElementById('fullmap-canvas');
+    const fmCtx = fullMapCanvas.getContext('2d');
+
+    window.openFullMap = function() {
+        fullMapModal.classList.add('open');
+        const rect = fullMapCanvas.parentElement.getBoundingClientRect();
+        fullMapCanvas.width = Math.max(300, Math.floor(rect.width));
+        fullMapCanvas.height = Math.max(300, Math.floor(rect.height));
+        drawFullMapCanvas();
+    };
+
+    window.closeFullMap = function() {
+        fullMapModal.classList.remove('open');
+    };
+
+    window.addEventListener('keydown', e => {
+        if (e.code === 'KeyM' && isPlaying) {
+            if (fullMapModal.classList.contains('open')) window.closeFullMap();
+            else window.openFullMap();
+        }
+    });
+
+    function drawFullMapCanvas() {
+        if (!fullMapModal.classList.contains('open')) return;
+        const W = fullMapCanvas.width;
+        const H = fullMapCanvas.height;
+        const cx = W / 2;
+        const cy = H / 2;
+        const scale = Math.min(W, H) / (HALF_CITY * 2.15);
+
+        fmCtx.clearRect(0, 0, W, H);
+        fmCtx.fillStyle = '#18221d';
+        fmCtx.fillRect(0, 0, W, H);
+
+        // Дорожная сетка города
+        fmCtx.strokeStyle = '#334155';
+        fmCtx.lineWidth = Math.max(4, 15 * scale);
+        for (let g = -GRID_RADIUS; g < GRID_RADIUS; g++) {
+            const rPos = (g * BLOCK_SIZE + BLOCK_SIZE / 2) * scale;
+            fmCtx.beginPath(); fmCtx.moveTo(cx + rPos, cy - HALF_CITY * scale); fmCtx.lineTo(cx + rPos, cy + HALF_CITY * scale); fmCtx.stroke();
+            fmCtx.beginPath(); fmCtx.moveTo(cx - HALF_CITY * scale, cy + rPos); fmCtx.lineTo(cx + HALF_CITY * scale, cy + rPos); fmCtx.stroke();
+        }
+
+        // Река и 3 капитальных моста
+        fmCtx.fillStyle = '#074366';
+        fmCtx.fillRect(cx + (RIVER_X - RIVER_WIDTH / 2) * scale, cy - HALF_CITY * scale, RIVER_WIDTH * scale, HALF_CITY * 2 * scale);
+
+        fmCtx.fillStyle = '#64748b';
+        BRIDGE_GZ_LIST.forEach(gz => {
+            const bz = (gz * BLOCK_SIZE + BLOCK_SIZE / 2) * scale;
+            fmCtx.fillRect(cx + (RIVER_X - RIVER_WIDTH / 2 - 3) * scale, cy + bz - 7 * scale, (RIVER_WIDTH + 6) * scale, 14 * scale);
+        });
+
+        // Контуры всех домов и парков
+        if (buildingFootprints) {
+            for (let b = 0; b < buildingFootprints.length; b++) {
+                const fp = buildingFootprints[b];
+                const bx = cx + fp.x * scale;
+                const bz = cy + fp.z * scale;
+                const bw = fp.w * scale;
+                const bd = fp.d * scale;
+                fmCtx.fillStyle = fp.isPark ? '#166534' : '#475569';
+                fmCtx.fillRect(bx - bw / 2, bz - bd / 2, bw, bd);
+            }
+        }
+
+        // Кольцевая дорога МКАД и 4 съезда
+        fmCtx.strokeStyle = '#f59e0b';
+        fmCtx.lineWidth = Math.max(5, 18 * scale);
+        fmCtx.beginPath();
+        fmCtx.arc(cx, cy, MKAD_RADIUS * scale, 0, Math.PI * 2);
+        fmCtx.stroke();
+
+        fmCtx.fillStyle = '#facc15';
+        fmCtx.font = '900 11px Arial';
+        fmCtx.textAlign = 'center';
+        fmCtx.fillText('МКАД', cx, cy - MKAD_RADIUS * scale - 6);
+        fmCtx.fillText('ЦЕНТР · СИТИ', cx, cy - 8);
+
+        // Иконки АЗС с подписями
+        gasStations.forEach(gs => {
+            const gx = cx + gs.x * scale;
+            const gz = cy + gs.z * scale;
+            fmCtx.fillStyle = '#f97316';
+            fmCtx.beginPath(); fmCtx.arc(gx, gz, 8, 0, Math.PI * 2); fmCtx.fill();
+            fmCtx.strokeStyle = '#fff'; fmCtx.lineWidth = 2; fmCtx.stroke();
+            fmCtx.fillStyle = '#fff'; fmCtx.font = '900 9px Arial';
+            fmCtx.fillText('АЗС', gx, gz + 3);
+        });
+
+        // Линия активного маршрута
+        if (targetMarker.visible && dynamicRoutePoints.length > 1) {
+            fmCtx.strokeStyle = missionStage === 'pickup' ? '#22c55e' : (missionStage === 'custom' ? '#f97316' : '#facc15');
+            fmCtx.lineWidth = 4.5;
+            fmCtx.lineCap = 'round';
+            fmCtx.lineJoin = 'round';
+            fmCtx.beginPath();
+            dynamicRoutePoints.forEach((pt, idx) => {
+                const rx = cx + pt.x * scale;
+                const rz = cy + pt.z * scale;
+                if (idx === 0) fmCtx.moveTo(rx, rz);
+                else fmCtx.lineTo(rx, rz);
+            });
+            fmCtx.stroke();
+
+            const tx = cx + targetMarker.position.x * scale;
+            const tz = cy + targetMarker.position.z * scale;
+            fmCtx.fillStyle = '#ef4444';
+            fmCtx.beginPath(); fmCtx.arc(tx, tz, 8, 0, Math.PI * 2); fmCtx.fill();
+            fmCtx.strokeStyle = '#fff'; fmCtx.lineWidth = 2; fmCtx.stroke();
+        }
+
+        // Маркер игрока на большой карте
+        const px = cx + carGroup.position.x * scale;
+        const pz = cy + carGroup.position.z * scale;
+        fmCtx.save();
+        fmCtx.translate(px, pz);
+        fmCtx.rotate(-heading + Math.PI);
+        fmCtx.fillStyle = '#38bdf8';
+        fmCtx.beginPath(); fmCtx.moveTo(0, -10); fmCtx.lineTo(7, 8); fmCtx.lineTo(0, 4); fmCtx.lineTo(-7, 8); fmCtx.closePath(); fmCtx.fill();
+        fmCtx.restore();
+    }
+
+    fullMapCanvas.addEventListener('pointerdown', e => {
+        const rect = fullMapCanvas.getBoundingClientRect();
+        const clickX = e.clientX - rect.left;
+        const clickY = e.clientY - rect.top;
+        const W = fullMapCanvas.width;
+        const H = fullMapCanvas.height;
+        const scale = Math.min(W, H) / (HALF_CITY * 2.15);
+
+        const worldX = (clickX - W / 2) / scale;
+        const worldZ = (clickY - H / 2) / scale;
+
+        // Проверяем, нажал ли игрок рядом с АЗС
+        let clickedGas = null;
+        gasStations.forEach(gs => {
+            if (Math.hypot(gs.x - worldX, gs.z - worldZ) < 28) clickedGas = gs;
+        });
+
+        if (clickedGas) {
+            setCustomWaypoint(clickedGas.x, clickedGas.z + 4.2, clickedGas.name || 'АЗС');
+            showToast(`МЕТКА УСТАНОВЛЕНА: ${clickedGas.name || 'АЗС'}`, true);
+        } else {
+            const snapped = snapToNearestRoad(worldX, worldZ);
+            setCustomWaypoint(snapped.x, snapped.z, 'Точка на карте');
+            showToast('МЕТКА УСТАНОВЛЕНА НА КАРТЕ', true);
+        }
+    });
 
     window.callTowTruck = function() {
         let nearest = gasStations[0];
@@ -968,6 +1197,7 @@ function initGameLoop() {
 
     window.acceptOrder = function(idx) {
         initAudio();
+        customWaypoint = null;
         activeOrder = availableOrders[idx];
         tripFines = 0; missionStage = 'pickup';
         targetMarker.visible = true;
@@ -1006,7 +1236,7 @@ function initGameLoop() {
         gameMode = mode;
         document.querySelectorAll('#msec-modes .opt-card').forEach(el => el.classList.remove('selected'));
         document.getElementById('mode-' + mode).classList.add('selected');
-        activeOrder = null; passengerGroup.visible = false; dynamicRoutePoints = new Array();
+        activeOrder = null; customWaypoint = null; passengerGroup.visible = false; dynamicRoutePoints = new Array();
         document.getElementById('navi-turn-pill').style.display = 'none';
         if (mode === 'freeroam') {
             missionStage = 'none'; targetMarker.visible = false;
@@ -1370,12 +1600,13 @@ function initGameLoop() {
         const nextX = carGroup.position.x + Math.sin(heading) * speed * dt;
         const nextZ = carGroup.position.z + Math.cos(heading) * speed * dt;
 
+        // Проверка проезда строго по 3 капитальным мостам
         let inRiver = false;
         if (Math.abs(nextX - RIVER_X) < RIVER_WIDTH / 2 - 1.2) {
             let onBridge = false;
-            for (let gz = -GRID_RADIUS; gz < GRID_RADIUS; gz++) {
-                const bz = gz * BLOCK_SIZE + BLOCK_SIZE / 2;
-                if (Math.abs(nextZ - bz) < 7.5) { onBridge = true; break; }
+            for (let b = 0; b < BRIDGE_GZ_LIST.length; b++) {
+                const bz = BRIDGE_GZ_LIST[b] * BLOCK_SIZE + BLOCK_SIZE / 2;
+                if (Math.abs(nextZ - bz) < 7.8) { onBridge = true; break; }
             }
             if (!onBridge) inRiver = true;
         }
@@ -1438,6 +1669,7 @@ function initGameLoop() {
             if (now - lastRouteCalcTime > 250) {
                 lastRouteCalcTime = now;
                 recalculateProRoute(carGroup.position.x, carGroup.position.z, targetMarker.position.x, targetMarker.position.z);
+                if (fullMapModal.classList.contains('open')) drawFullMapCanvas();
             }
 
             const distToM = Math.hypot(targetMarker.position.x - carGroup.position.x, targetMarker.position.z - carGroup.position.z);
@@ -1455,7 +1687,10 @@ function initGameLoop() {
             turnPill.style.display = 'block';
             turnPill.textContent = `${arrowIcon} · ${metersLeft} М`;
 
-            if (missionStage === 'pickup' && distToM < 5.2 && kmh < 10) {
+            if (missionStage === 'custom' && distToM < 6.0) {
+                showToast('ВЫ ПРИБЫЛИ В ТОЧКУ НАЗНАЧЕНИЯ!', true);
+                window.clearCustomWaypoint();
+            } else if (missionStage === 'pickup' && distToM < 5.2 && kmh < 10) {
                 missionStage = 'anim_in'; speed = 0;
                 setNavBanner('ПОСАДКА ПАССАЖИРА...');
                 passengerAnim = {
@@ -1533,6 +1768,7 @@ function initGameLoop() {
             camera.lookAt(carGroup.position.x, 1.0, carGroup.position.z);
         }
 
+        // МИНИ-КАРТА (С 3 МОСТАМИ, МКАД И КОНТУРАМИ ЗДАНИЙ)
         mctx.clearRect(0, 0, 132, 132);
         mctx.fillStyle = '#1b2420';
         mctx.fillRect(0, 0, 132, 132);
@@ -1548,10 +1784,10 @@ function initGameLoop() {
         mctx.fillStyle = '#074366';
         mctx.fillRect((RIVER_X - RIVER_WIDTH / 2 - carGroup.position.x) * scale, -300, RIVER_WIDTH * scale, 600);
         mctx.fillStyle = '#475569';
-        for (let gz = -GRID_RADIUS; gz < GRID_RADIUS; gz++) {
+        BRIDGE_GZ_LIST.forEach(gz => {
             const bz = gz * BLOCK_SIZE + BLOCK_SIZE / 2;
             mctx.fillRect((RIVER_X - RIVER_WIDTH / 2 - 2 - carGroup.position.x) * scale, (bz - 6 - carGroup.position.z) * scale, (RIVER_WIDTH + 4) * scale, 12 * scale);
-        }
+        });
 
         if (buildingFootprints) {
             for (let b = 0; b < buildingFootprints.length; b++) {
@@ -1588,7 +1824,7 @@ function initGameLoop() {
         });
 
         if (targetMarker.visible && dynamicRoutePoints.length > 1) {
-            mctx.strokeStyle = missionStage === 'pickup' ? '#22c55e' : '#facc15';
+            mctx.strokeStyle = missionStage === 'pickup' ? '#22c55e' : (missionStage === 'custom' ? '#f97316' : '#facc15');
             mctx.lineWidth = 3.5;
             mctx.lineCap = 'round';
             mctx.lineJoin = 'round';
@@ -1605,7 +1841,7 @@ function initGameLoop() {
             const tz = (targetMarker.position.z - carGroup.position.z) * scale;
             const clamped = Math.min(Math.hypot(tx, tz), 52);
             const ang = Math.atan2(tz, tx);
-            mctx.fillStyle = missionStage === 'pickup' ? '#22c55e' : (missionStage === 'dropoff' ? '#facc15' : '#38bdf8');
+            mctx.fillStyle = missionStage === 'pickup' ? '#22c55e' : (missionStage === 'custom' ? '#f97316' : (missionStage === 'dropoff' ? '#facc15' : '#38bdf8'));
             mctx.beginPath(); mctx.arc(Math.cos(ang) * clamped, Math.sin(ang) * clamped, 5.0, 0, Math.PI * 2); mctx.fill();
         }
         mctx.restore();
