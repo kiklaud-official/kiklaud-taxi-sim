@@ -34,7 +34,7 @@ function initGameLoop() {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.18;
 
     const scene = new THREE.Scene();
 
@@ -49,9 +49,9 @@ function initGameLoop() {
     }
 
     const skyPresets = new Array(
-        { top: '#1e3a8a', mid: '#60a5fa', bot: '#fde68a', fog: 0x93c5fd, sunCol: 0xfff7ed, sunInt: 1.85, hemiInt: 1.1 },
-        { top: '#020617', mid: '#0f172a', bot: '#1e293b', fog: 0x091124, sunCol: 0x7dd3fc, sunInt: 0.55, hemiInt: 0.45 },
-        { top: '#0f172a', mid: '#334155', bot: '#ea580c', fog: 0x475569, sunCol: 0xfdba74, sunInt: 1.5, hemiInt: 0.85 }
+        { top: '#1e3a8a', mid: '#60a5fa', bot: '#fde68a', fog: 0x93c5fd, sunCol: 0xfff7ed, sunInt: 1.9, hemiInt: 1.15 },
+        { top: '#020617', mid: '#0f172a', bot: '#1e293b', fog: 0x091124, sunCol: 0x7dd3fc, sunInt: 0.6, hemiInt: 0.48 },
+        { top: '#0f172a', mid: '#334155', bot: '#ea580c', fog: 0x475569, sunCol: 0xfdba74, sunInt: 1.55, hemiInt: 0.88 }
     );
 
     scene.background = new THREE.Color(skyPresets[0].fog);
@@ -60,7 +60,7 @@ function initGameLoop() {
         new THREE.MeshBasicMaterial({ map: createSkyTexture(skyPresets[0].top, skyPresets[0].mid, skyPresets[0].bot), side: THREE.BackSide, depthWrite: false, fog: false })
     );
     scene.add(skyDome);
-    scene.fog = new THREE.FogExp2(skyPresets[0].fog, 0.0015);
+    scene.fog = new THREE.FogExp2(skyPresets[0].fog, 0.0014);
 
     const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 1300);
 
@@ -78,7 +78,7 @@ function initGameLoop() {
     scene.add(dirLight);
 
     const world = buildCityEnvironment(scene, renderer);
-    const { BLOCK_SIZE, GRID_RADIUS, HALF_CITY, RIVER_X, RIVER_WIDTH, gasStations, colliders, roadNodes, trafficLights, parkBlocks } = world;
+    const { BLOCK_SIZE, GRID_RADIUS, HALF_CITY, RIVER_X, RIVER_WIDTH, MKAD_RADIUS, gasStations, colliders, roadNodes, trafficLights, buildingFootprints } = world;
 
     function createSideCheckersTexture() {
         const c = document.createElement('canvas');
@@ -115,7 +115,7 @@ function initGameLoop() {
     }
 
     const carGroup = new THREE.Group();
-    carGroup.position.set(BLOCK_SIZE / 2 - 3.6, 0, BLOCK_SIZE / 2);
+    carGroup.position.set(BLOCK_SIZE / 2 + 3.6, 0, BLOCK_SIZE / 2);
     scene.add(carGroup);
 
     const lowerShape = new THREE.Shape();
@@ -134,7 +134,7 @@ function initGameLoop() {
     lowerGeo.rotateY(-Math.PI / 2);
 
     const initCar = CARS_DB.find(c => c.id === activeCarId) || CARS_DB[0];
-    const bodyMat = new THREE.MeshStandardMaterial({ color: initCar.color, metalness: 0.58, roughness: 0.18 });
+    const bodyMat = new THREE.MeshStandardMaterial({ color: initCar.color, metalness: 0.62, roughness: 0.16 });
     const chassis = new THREE.Mesh(lowerGeo, bodyMat);
     chassis.castShadow = true;
     carGroup.add(chassis);
@@ -153,7 +153,7 @@ function initGameLoop() {
     cabinGeo.rotateY(-Math.PI / 2);
 
     const glassMat = new THREE.MeshStandardMaterial({
-        color: 0x0f172a, metalness: 0.85, roughness: 0.08, transparent: true, opacity: 0.62
+        color: 0x0f172a, metalness: 0.88, roughness: 0.06, transparent: true, opacity: 0.62
     });
     const cabinGlass = new THREE.Mesh(cabinGeo, glassMat);
     carGroup.add(cabinGlass);
@@ -331,11 +331,10 @@ function initGameLoop() {
         c.width = 128; c.height = 256;
         const ctx = c.getContext('2d');
         ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, 128, 256);
-        ctx.fillStyle = '#facc15'; ctx.fillRect(0, 0, 128, 44);
-        ctx.fillStyle = '#090d16'; ctx.font = 'bold 15px Arial'; ctx.fillText('Киклауд Про', 12, 28);
-        ctx.fillStyle = '#22c55e'; ctx.fillRect(12, 60, 104, 32);
-        ctx.fillStyle = '#052e16'; ctx.font = 'bold 13px Arial'; ctx.fillText('НА ЛИНИИ', 28, 81);
-        ctx.fillStyle = '#1e293b'; ctx.fillRect(12, 105, 104, 130);
+        ctx.fillStyle = '#facc15'; ctx.fillRect(14, 40, 44, 44);
+        ctx.fillStyle = '#10b981'; ctx.fillRect(70, 40, 44, 44);
+        ctx.fillStyle = '#6366f1'; ctx.fillRect(14, 100, 44, 44);
+        ctx.fillStyle = '#0ea5e9'; ctx.fillRect(70, 100, 44, 44);
         return new THREE.CanvasTexture(c);
     }
 
@@ -398,7 +397,75 @@ function initGameLoop() {
         saveGameProgress();
     };
 
-    // --- 3. 20 РАЗНЫХ ПАССАЖИРОВ + ПРАВОСТОРОННИЙ ПДД-ТРАФИК ---
+    // --- 3. РЕАЛИСТИЧНЫЕ 3D-ЛЮДИ (С РУКАМИ, НОГАМИ, ПЛЕЧАМИ И ШАГОМ) ---
+    function createHumanMesh(shirtHex, pantsHex, hairHex, hasHat, skinHex) {
+        const person = new THREE.Group();
+        const skinMat = new THREE.MeshStandardMaterial({ color: skinHex || 0xf1c27d, roughness: 0.65 });
+        const shirtMat = new THREE.MeshStandardMaterial({ color: shirtHex, roughness: 0.72 });
+        const pantsMat = new THREE.MeshStandardMaterial({ color: pantsHex, roughness: 0.78 });
+        const shoeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 });
+        const hairMat = new THREE.MeshStandardMaterial({ color: hairHex, roughness: 0.85 });
+
+        // Торс и плечи
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.56, 0.22), shirtMat);
+        torso.position.y = 1.12;
+        torso.castShadow = true;
+        const shoulders = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.48, 10).rotateZ(Math.PI / 2), shirtMat);
+        shoulders.position.y = 1.36;
+
+        // Шея и голова
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.10, 10), skinMat);
+        neck.position.y = 1.44;
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.135, 14, 14), skinMat);
+        head.position.y = 1.58;
+        head.scale.set(0.92, 1.08, 0.96);
+
+        const hair = new THREE.Mesh(new THREE.SphereGeometry(0.142, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
+        hair.position.set(0, 1.60, -0.01);
+
+        const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.155, 0.08, 12), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+        hat.position.y = 1.68;
+        hat.visible = !!hasHat;
+
+        // Левая и правая руки (шарнир в плече для анимации)
+        const leftArmPivot = new THREE.Group();
+        leftArmPivot.position.set(-0.26, 1.36, 0);
+        const lSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.28, 8), shirtMat);
+        lSleeve.position.y = -0.14;
+        const lHand = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.038, 0.26, 8), skinMat);
+        lHand.position.y = -0.39;
+        leftArmPivot.add(lSleeve, lHand);
+
+        const rightArmPivot = new THREE.Group();
+        rightArmPivot.position.set(0.26, 1.36, 0);
+        const rSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.28, 8), shirtMat);
+        rSleeve.position.y = -0.14;
+        const rHand = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.038, 0.26, 8), skinMat);
+        rHand.position.y = -0.39;
+        rightArmPivot.add(rSleeve, rHand);
+
+        // Левая и правая ноги (шарнир в бедре + обувь)
+        const leftLegPivot = new THREE.Group();
+        leftLegPivot.position.set(-0.11, 0.84, 0);
+        const lLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.06, 0.76, 10), pantsMat);
+        lLeg.position.y = -0.38;
+        const lShoe = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.24), shoeMat);
+        lShoe.position.set(0, -0.80, 0.04);
+        leftLegPivot.add(lLeg, lShoe);
+
+        const rightLegPivot = new THREE.Group();
+        rightLegPivot.position.set(0.11, 0.84, 0);
+        const rLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.06, 0.76, 10), pantsMat);
+        rLeg.position.y = -0.38;
+        const rShoe = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.24), shoeMat);
+        rShoe.position.set(0, -0.80, 0.04);
+        rightLegPivot.add(rLeg, rShoe);
+
+        person.add(torso, shoulders, neck, head, hair, hat, leftArmPivot, rightArmPivot, leftLegPivot, rightLegPivot);
+        person.userData = { leftArmPivot, rightArmPivot, leftLegPivot, rightLegPivot, shirtMat, pantsMat, hairMat, hat };
+        return person;
+    }
+
     const PASSENGERS_DB = new Array(
         { name: "Алексей",   shirt: 0x3b82f6, pants: 0x1e293b, hair: 0x271c19, hat: false },
         { name: "Мария",     shirt: 0xec4899, pants: 0x0f172a, hair: 0x78350f, hat: false },
@@ -422,96 +489,140 @@ function initGameLoop() {
         { name: "Екатерина", shirt: 0xe11d48, pants: 0x1e293b, hair: 0x78350f, hat: false }
     );
 
-    const passengerGroup = new THREE.Group();
-    const pTorsoMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8 });
-    const pLegsMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
-    const pHairMat = new THREE.MeshStandardMaterial({ color: 0x271c19 });
-
-    const pTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.85, 10), pTorsoMat);
-    pTorso.position.y = 1.15;
-    const pHead = new THREE.Mesh(new THREE.SphereGeometry(0.20, 12, 12), new THREE.MeshStandardMaterial({ color: 0xfed7aa }));
-    pHead.position.y = 1.78;
-    const pHair = new THREE.Mesh(new THREE.SphereGeometry(0.21, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), pHairMat);
-    pHair.position.y = 1.80;
-    const pHat = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.12, 12), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
-    pHat.position.y = 1.94;
-    const pLegs = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.18, 0.55, 10), pLegsMat);
-    pLegs.position.y = 0.48;
-    passengerGroup.add(pTorso, pHead, pHair, pHat, pLegs);
+    const passengerGroup = createHumanMesh(0x38bdf8, 0x1e293b, 0x271c19, false);
     passengerGroup.visible = false;
     scene.add(passengerGroup);
     let passengerAnim = null;
 
     function stylePassengerMesh(pData) {
-        pTorsoMat.color.setHex(pData.shirt);
-        pLegsMat.color.setHex(pData.pants);
-        pHairMat.color.setHex(pData.hair);
-        pHat.visible = !!pData.hat;
+        passengerGroup.userData.shirtMat.color.setHex(pData.shirt);
+        passengerGroup.userData.pantsMat.color.setHex(pData.pants);
+        passengerGroup.userData.hairMat.color.setHex(pData.hair);
+        passengerGroup.userData.hat.visible = !!pData.hat;
     }
 
+    // --- 4. ДЕТАЛИЗИРОВАННЫЕ МАШИНЫ ТРАФИКА + 100% ПРАВОСТОРОННЕЕ ДВИЖЕНИЕ ---
     const trafficCars = new Array();
     const pedestrians = new Array();
     const tColors = new Array(0x64748b, 0x1d4ed8, 0xb91c1c, 0xe2e8f0, 0x0f766e, 0xd97706, 0x334155, 0x0f172a, 0xf8fafc);
 
-    // СТРОГО ПРАВОСТОРОННЕЕ РАЗМЕЩЕНИЕ ТРАФИКА ПО ПОЛОСАМ
-    for (let i = 0; i < 45; i++) {
+    function createTrafficCarMesh(colorHex) {
         const tGroup = new THREE.Group();
+        const tBody = new THREE.Mesh(lowerGeo, new THREE.MeshStandardMaterial({ color: colorHex, metalness: 0.6, roughness: 0.2 }));
+        tBody.castShadow = true;
+        const tCabin = new THREE.Mesh(cabinGeo, glassMat);
+
+        // Решётка радиатора, номер и фары
+        const grill = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.22, 0.06), trimMat);
+        grill.position.set(0, 0.56, 2.42);
+        const plate = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.10, 0.04), headLightMat);
+        plate.position.set(0, 0.38, 2.45);
+        tGroup.add(tBody, tCabin, grill, plate);
+
+        new Array(-0.68, 0.68).forEach(lx => {
+            const hl = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.13, 0.1), headLightMat);
+            hl.position.set(lx, 0.64, 2.38);
+            const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.10, 0.12), trimMat);
+            mirror.position.set(lx * 1.4, 1.02, 0.85);
+            tGroup.add(hl, mirror);
+        });
+
         const tBrakeMat = new THREE.MeshBasicMaterial({ color: 0x7f1d1d });
-        const tTail = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.14, 0.08), tBrakeMat);
+        const tTail = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.14, 0.08), tBrakeMat);
         tTail.position.set(0, 0.78, -2.42);
-        tGroup.add(
-            new THREE.Mesh(lowerGeo, new THREE.MeshStandardMaterial({ color: tColors[i % tColors.length], metalness: 0.55, roughness: 0.22 })),
-            new THREE.Mesh(cabinGeo, glassMat),
-            tTail
-        );
-        tGroup.scale.set(0.95, 0.95, 0.95);
+        tGroup.add(tTail);
+
+        const tWheels = new Array();
+        new Array(
+            new Array(-0.92, 0.42, 1.40),
+            new Array(0.92, 0.42, 1.40),
+            new Array(-0.92, 0.42, -1.40),
+            new Array(0.92, 0.42, -1.40)
+        ).forEach(wp => {
+            const w = new THREE.Mesh(tireGeo, tireMat);
+            const r = new THREE.Mesh(rimGeo, chromeMat);
+            const wg = new THREE.Group();
+            wg.add(w, r);
+            wg.position.set(wp[0], wp[1], wp[2]);
+            tGroup.add(wg);
+            tWheels.push(wg);
+        });
+
+        tGroup.scale.set(0.96, 0.96, 0.96);
+        return { tGroup, tBrakeMat, tWheels };
+    }
+
+    for (let i = 0; i < 45; i++) {
+        const { tGroup, tBrakeMat, tWheels } = createTrafficCarMesh(tColors[i % tColors.length]);
+
+        // Первые 8 машин едут по кольцевой дороге МКАД (против часовой стрелки по правой полосе)
+        if (i < 8) {
+            const ang = (i / 8) * Math.PI * 2;
+            const laneR = MKAD_RADIUS + 4.8;
+            tGroup.position.set(Math.cos(ang) * laneR, 0, Math.sin(ang) * laneR);
+            scene.add(tGroup);
+            trafficCars.push({
+                mesh: tGroup, brakeMat: tBrakeMat, wheels: tWheels,
+                isMkad: true, mkadAngle: ang, mkadR: laneR, baseSpd: 16, curSpd: 16
+            });
+            continue;
+        }
 
         const axis = i % 2 === 0 ? 'x' : 'z';
         const dir = i % 4 < 2 ? 1 : -1;
         const roadIndex = ((i % 13) - 6) * BLOCK_SIZE + BLOCK_SIZE / 2;
 
         if (axis === 'x') {
-            // Движение по X: dir=+1 (на Восток) -> правая полоса z = roadIndex + 3.6; dir=-1 (на Запад) -> правая полоса z = roadIndex - 3.6
+            // Движение по X: dir=+1 (Восток, +X) -> правая полоса z = roadIndex + 3.6; dir=-1 (Запад, -X) -> правая полоса z = roadIndex - 3.6
             const laneZ = roadIndex + dir * 3.6;
             const startX = -320 + ((i * 67) % 640);
             tGroup.position.set(startX, 0, laneZ);
             tGroup.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
         } else {
-            // Движение по Z: dir=+1 (на Юг) -> правая полоса x = roadIndex - 3.6; dir=-1 (на Север) -> правая полоса x = roadIndex + 3.6
+            // Движение по Z: dir=+1 (Юг, +Z) -> правая полоса x = roadIndex - 3.6; dir=-1 (Север, -Z) -> правая полоса x = roadIndex + 3.6
             const laneX = roadIndex - dir * 3.6;
             const startZ = -320 + ((i * 73) % 640);
             tGroup.position.set(laneX, 0, startZ);
             tGroup.rotation.y = dir > 0 ? 0 : Math.PI;
         }
         scene.add(tGroup);
-        trafficCars.push({ mesh: tGroup, brakeMat: tBrakeMat, axis, dir, roadIndex, baseSpd: 11.5 + (i % 3), curSpd: 11.5 });
+        trafficCars.push({
+            mesh: tGroup, brakeMat: tBrakeMat, wheels: tWheels,
+            isMkad: false, axis, dir, roadIndex, baseSpd: 11.5 + (i % 3), curSpd: 11.5
+        });
     }
 
+    // 70 реалистичных пешеходов на тротуарах
     const pedShirtColors = new Array(0xef4444, 0x3b82f6, 0x10b981, 0xf59e0b, 0xa855f7, 0xec4899, 0x06b6d4, 0xf8fafc, 0x84cc16);
+    const pedPantsColors = new Array(0x0f172a, 0x1e293b, 0x334155, 0x1e3a8a, 0x27272a);
+    const pedHairColors = new Array(0x1c1917, 0x451a03, 0x78350f, 0xd97706, 0x94a3b8);
+
     for (let p = 0; p < 70; p++) {
-        const ped = new THREE.Group();
-        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.8, 8), new THREE.MeshStandardMaterial({ color: pedShirtColors[p % pedShirtColors.length] }));
-        body.position.y = 0.85;
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 8), new THREE.MeshStandardMaterial({ color: 0xfed7aa }));
-        head.position.y = 1.42;
-        const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.15, 0.45, 8), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
-        legs.position.y = 0.22;
-        ped.add(body, head, legs);
+        const ped = createHumanMesh(
+            pedShirtColors[p % pedShirtColors.length],
+            pedPantsColors[p % pedPantsColors.length],
+            pedHairColors[p % pedHairColors.length],
+            p % 5 === 0
+        );
 
         let gx = ((p % 13) - 6);
         if (gx === 3) gx = 2;
         const gz = ((Math.floor(p / 5) % 13) - 6);
-        const sideOffset = (p % 2 === 0 ? 1 : -1) * 17.5;
+        const sideOffset = (p % 2 === 0 ? 1 : -1) * 18.2;
+        const axis = p % 2 === 0 ? 'x' : 'z';
+        const dir = p % 4 < 2 ? 1 : -1;
+
         ped.position.set(gx * BLOCK_SIZE + sideOffset, 0.22, gz * BLOCK_SIZE + sideOffset);
+        if (axis === 'x') ped.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+        else ped.rotation.y = dir > 0 ? 0 : Math.PI;
+
         scene.add(ped);
         pedestrians.push({
-            mesh: ped,
-            axis: p % 2 === 0 ? 'x' : 'z',
-            dir: p % 4 < 2 ? 1 : -1,
-            spd: 1.5 + (p % 4) * 0.3,
-            phase: p,
-            minBound: (p % 2 === 0 ? gx : gz) * BLOCK_SIZE - 18,
-            maxBound: (p % 2 === 0 ? gx : gz) * BLOCK_SIZE + 18
+            mesh: ped, axis, dir,
+            spd: 1.45 + (p % 4) * 0.25,
+            phase: p * 1.1,
+            minBound: (axis === 'x' ? gx : gz) * BLOCK_SIZE - 18.5,
+            maxBound: (axis === 'x' ? gx : gz) * BLOCK_SIZE + 18.5
         });
     }
 
@@ -527,7 +638,7 @@ function initGameLoop() {
     };
     window.setTrafficDensity(trafficCount);
 
-    // --- 4. ДИНАМИЧЕСКИЙ НАВИГАТОР «КИКЛАУД ПРО» ---
+    // --- 5. НАВИГАТОР «КИКЛАУД ПРО» И ЭВАКУАТОР ---
     const markerGeo = new THREE.RingGeometry(2.3, 3.6, 32).rotateX(-Math.PI / 2);
     const markerMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide });
     const targetMarker = new THREE.Mesh(markerGeo, markerMat);
@@ -588,19 +699,40 @@ function initGameLoop() {
         document.getElementById('hud-money').textContent = money.toLocaleString('ru-RU') + ' ₽';
         document.getElementById('hud-fuel').textContent = '35%';
         document.getElementById('tow-truck-btn').style.display = 'none';
+        isPhoneOpen = false;
+        document.getElementById('driver-phone').classList.remove('open');
         saveGameProgress();
         showToast(`ЭВАКУАТОР ДОСТАВИЛ НА АЗС (-${towFee} ₽, +35% ТОПЛИВА)`, true);
     };
 
-    // --- 5. ПРИЛОЖЕНИЯ В СМАРТФОНЕ: «КИКЛАУД ПРО» И «КИКЛАУД БАНК» ---
-    window.switchPhoneApp = function(app) {
+    // --- 6. РАБОЧИЙ СТОЛ ТЕЛЕФОНА (GTA 6), «КИКЛАУД ПРО» И «КИКЛАУД БАНК» ---
+    window.goPhoneHome = function() {
+        document.getElementById('phone-home-screen').style.display = 'flex';
+        document.getElementById('app-view-pro').style.display = 'none';
+        document.getElementById('app-view-bank').style.display = 'none';
+        updatePhoneHomeWidget();
+    };
+
+    window.openPhoneApp = function(app, subTab) {
+        document.getElementById('phone-home-screen').style.display = 'none';
         document.getElementById('app-view-pro').style.display = app === 'pro' ? 'flex' : 'none';
         document.getElementById('app-view-bank').style.display = app === 'bank' ? 'flex' : 'none';
-        document.getElementById('switch-app-pro').className = 'app-switch-btn' + (app === 'pro' ? ' active-pro' : '');
-        document.getElementById('switch-app-bank').className = 'app-switch-btn' + (app === 'bank' ? ' active-bank' : '');
-        if (app === 'bank') renderBankApp();
-        else renderProApp();
+        if (app === 'bank') {
+            renderBankApp();
+        } else {
+            renderProApp();
+            if (subTab) window.switchProTab(subTab);
+        }
     };
+
+    function updatePhoneHomeWidget() {
+        const elName = document.getElementById('phone-home-driver');
+        if (elName) elName.textContent = driverName;
+        const elMoney = document.getElementById('phone-home-money');
+        if (elMoney) elMoney.textContent = money.toLocaleString('ru-RU') + ' ₽';
+        const elRat = document.getElementById('phone-home-rating');
+        if (elRat) elRat.textContent = '★ ' + driverRating.toFixed(2);
+    }
 
     window.takeBankLoan = function(amount) {
         if (bankDebt > 30000) { showToast('ПРЕВЫШЕН КРЕДИТНЫЙ ЛИМИТ БАНКА'); return; }
@@ -613,7 +745,7 @@ function initGameLoop() {
         playCashSound();
         showToast(`КРЕДИТ ЗАЧИСЛЕН: +${amount} ₽ (ДОЛГ +${totalWithInterest} ₽)`, true);
         renderBankApp();
-        renderProApp();
+        updatePhoneHomeWidget();
     };
 
     window.buyCarInstallment = function(carId) {
@@ -635,6 +767,7 @@ function initGameLoop() {
         showToast(`${car.name} ОФОРМЛЕН В РАССРОЧКУ 0%!`, true);
         generateOrders();
         renderBankApp();
+        updatePhoneHomeWidget();
     };
 
     window.repayBankDebt = function(amount) {
@@ -648,18 +781,19 @@ function initGameLoop() {
         saveGameProgress();
         showToast(`ПОГАШЕНО ${pay} ₽ · ОСТАТОК ДОЛГА: ${bankDebt} ₽`, true);
         renderBankApp();
-        renderProApp();
+        updatePhoneHomeWidget();
     };
 
     function renderBankApp() {
         const box = document.getElementById('bank-sec-body');
+        if (!box) return;
         const lockedCars = CARS_DB.filter(c => !c.owned);
         box.innerHTML = `
             <div class="job-item" style="border-color:#10b981;">
                 <div style="font-size:11px; color:#94a3b8;">ТЕКУЩИЙ БАЛАНС</div>
                 <div style="font-size:20px; font-weight:900; color:#4ade80;">${money.toLocaleString('ru-RU')} ₽</div>
                 <div style="font-size:12px; color:${bankDebt > 0 ? '#f87171' : '#94a3b8'}; margin-top:4px; font-weight:800;">
-                    Задолженность по кредитам/рассрочке: ${bankDebt.toLocaleString('ru-RU')} ₽
+                    Задолженность: ${bankDebt.toLocaleString('ru-RU')} ₽
                 </div>
                 ${bankDebt > 0 ? `<button class="bank-btn" onclick="repayBankDebt(2500)">Погасить 2 500 ₽</button>` : ''}
             </div>
@@ -713,6 +847,8 @@ function initGameLoop() {
             });
         }
         document.getElementById('orders-badge').textContent = availableOrders.length;
+        const iconBadge = document.getElementById('phone-icon-badge');
+        if (iconBadge) iconBadge.textContent = availableOrders.length;
         renderProApp();
     }
 
@@ -729,7 +865,7 @@ function initGameLoop() {
         const ratingStr = driverRating.toFixed(2);
         document.getElementById('hud-rating').textContent = '★ ' + ratingStr;
         document.getElementById('pro-rating-header').textContent = `★ ${ratingStr}`;
-        document.getElementById('pro-debt-hint').textContent = bankDebt > 0 ? `Автосписание: 25% (долг ${bankDebt} ₽)` : 'Автосписание: 0%';
+        document.getElementById('pro-debt-hint').textContent = bankDebt > 0 ? `Долг банку: ${bankDebt} ₽` : 'Долг банку: 0 ₽';
         document.getElementById('reviews-count').textContent = driverReviews.length;
 
         const ordersBox = document.getElementById('pro-sec-orders');
@@ -836,7 +972,7 @@ function initGameLoop() {
     window.togglePhone = function() {
         isPhoneOpen = !isPhoneOpen;
         document.getElementById('driver-phone').classList.toggle('open', isPhoneOpen);
-        if (isPhoneOpen) { renderProApp(); renderBankApp(); }
+        if (isPhoneOpen) window.goPhoneHome();
     };
 
     window.acceptOrder = function(idx) {
@@ -1012,12 +1148,13 @@ function initGameLoop() {
 
     let camMode = 0;
     window.cycleCamera = function() {
+        camMode = (
         camMode = (camMode + 1) % 3;
         cabinGlass.visible = (camMode !== 1);
         roofPanel.visible = (camMode !== 1);
     };
 
-    // --- 6. ГЛАВНЫЙ ИГРОВОЙ ЦИКЛ (ПДД-ТРАФИК + ГИБРИДНАЯ КАРТА) ---
+    // --- 7. ГЛАВНЫЙ ИГРОВОЙ ЦИКЛ ---
     let speed = 0, heading = 0, steerAngle = 0;
     const mapCanvas = document.getElementById('minimap');
     const mctx = mapCanvas.getContext('2d');
@@ -1030,6 +1167,23 @@ function initGameLoop() {
         document.getElementById('hud-money').textContent = money.toLocaleString('ru-RU') + ' ₽';
         saveGameProgress();
         showToast(`ШТРАФ ПДД (${reason.toUpperCase()}): -250 ₽`);
+    }
+
+    function animateHumanStep(humanGroup, phaseVal, isMoving) {
+        const ud = humanGroup.userData;
+        if (!ud || !ud.leftLegPivot) return;
+        if (!isMoving) {
+            ud.leftLegPivot.rotation.x = 0;
+            ud.rightLegPivot.rotation.x = 0;
+            ud.leftArmPivot.rotation.x = 0;
+            ud.rightArmPivot.rotation.x = 0;
+            return;
+        }
+        const swing = Math.sin(phaseVal) * 0.55;
+        ud.leftLegPivot.rotation.x = swing;
+        ud.rightLegPivot.rotation.x = -swing;
+        ud.leftArmPivot.rotation.x = -swing * 0.75;
+        ud.rightArmPivot.rotation.x = swing * 0.75;
     }
 
     function animate(now) {
@@ -1067,27 +1221,36 @@ function initGameLoop() {
         const carLimit = Math.min(trafficCars.length, Math.ceil(trafficCount * 0.4));
         const pedLimit = Math.min(pedestrians.length, Math.max(0, trafficCount - carLimit));
 
-        // ПРАВОСТОРОННЕЕ ДВИЖЕНИЕ ПО ПДД
         if (trafficCount > 0) {
             for (let i = 0; i < carLimit; i++) {
                 const tc = trafficCars[i];
+
+                if (tc.isMkad) {
+                    tc.mkadAngle -= (tc.baseSpd / tc.mkadR) * dt;
+                    const nx = Math.cos(tc.mkadAngle) * tc.mkadR;
+                    const nz = Math.sin(tc.mkadAngle) * tc.mkadR;
+                    const tx = Math.sin(tc.mkadAngle);
+                    const tz = -Math.cos(tc.mkadAngle);
+                    tc.mesh.position.set(nx, 0, nz);
+                    tc.mesh.rotation.y = Math.atan2(tx, tz);
+                    if (tc.wheels) tc.wheels.forEach(w => { w.rotation.x += tc.baseSpd * dt * 2.2; });
+                    continue;
+                }
+
                 let targetSpd = tc.baseSpd;
 
-                // Не заезжать на продольную реку на вертикальных улицах
                 if (tc.axis === 'z' && Math.abs(tc.mesh.position.x - RIVER_X) < RIVER_WIDTH / 2 + 2) {
                     tc.mesh.position.x = RIVER_X - BLOCK_SIZE / 2 - tc.dir * 3.6;
                 }
 
-                // Дистанция до машины игрока
                 const dxPlayer = carGroup.position.x - tc.mesh.position.x;
                 const dzPlayer = carGroup.position.z - tc.mesh.position.z;
                 if (tc.axis === 'x' && Math.abs(dzPlayer) < 3.4 && dxPlayer * tc.dir > 0 && dxPlayer * tc.dir < 17) targetSpd = 0;
                 if (tc.axis === 'z' && Math.abs(dxPlayer) < 3.4 && dzPlayer * tc.dir > 0 && dzPlayer * tc.dir < 17) targetSpd = 0;
 
-                // Дистанция до попутных машин и пропуск на перекрёстке
                 if (targetSpd > 0) {
                     for (let j = 0; j < carLimit; j++) {
-                        if (i === j) continue;
+                        if (i === j || trafficCars[j].isMkad) continue;
                         const other = trafficCars[j];
                         const dx = other.mesh.position.x - tc.mesh.position.x;
                         const dz = other.mesh.position.z - tc.mesh.position.z;
@@ -1096,7 +1259,6 @@ function initGameLoop() {
                     }
                 }
 
-                // Остановка перед красным светофором у стоп-линии
                 if (targetSpd > 0) {
                     for (let k = 0; k < trafficLights.length; k++) {
                         const tl = trafficLights[k];
@@ -1111,8 +1273,8 @@ function initGameLoop() {
                 tc.curSpd += (targetSpd - tc.curSpd) * Math.min(1, dt * 5);
                 tc.brakeMat.color.setHex(tc.curSpd < tc.baseSpd * 0.5 ? 0xef4444 : 0x7f1d1d);
                 tc.mesh.position[tc.axis] += tc.dir * tc.curSpd * dt;
+                if (tc.wheels) tc.wheels.forEach(w => { w.rotation.x += tc.curSpd * dt * 2.2; });
 
-                // Разворот в конце города строго в правую полосу встречного направления
                 if (Math.abs(tc.mesh.position[tc.axis]) > HALF_CITY - 22) {
                     tc.dir *= -1;
                     if (tc.axis === 'x') {
@@ -1128,9 +1290,16 @@ function initGameLoop() {
             for (let pIdx = 0; pIdx < pedLimit; pIdx++) {
                 const p = pedestrians[pIdx];
                 p.mesh.position[p.axis] += p.dir * p.spd * dt;
-                p.mesh.position.y = 0.22 + Math.abs(Math.sin(now * 0.008 + p.phase)) * 0.06;
-                if (p.mesh.position[p.axis] > p.maxBound) p.dir = -1;
-                if (p.mesh.position[p.axis] < p.minBound) p.dir = 1;
+                p.phase += dt * 7.5;
+                animateHumanStep(p.mesh, p.phase, true);
+                if (p.mesh.position[p.axis] > p.maxBound) {
+                    p.dir = -1;
+                    p.mesh.rotation.y = p.axis === 'x' ? -Math.PI / 2 : Math.PI;
+                }
+                if (p.mesh.position[p.axis] < p.minBound) {
+                    p.dir = 1;
+                    p.mesh.rotation.y = p.axis === 'x' ? Math.PI / 2 : 0;
+                }
             }
         }
 
@@ -1144,16 +1313,19 @@ function initGameLoop() {
 
         if (passengerAnim) {
             passengerAnim.progress += dt * 1.4;
-            const t = Math.min(1
             const t = Math.min(1, passengerAnim.progress);
             passengerGroup.position.x = passengerAnim.startX + (passengerAnim.endX - passengerAnim.startX) * t;
             passengerGroup.position.z = passengerAnim.startZ + (passengerAnim.endZ - passengerAnim.startZ) * t;
-            passengerGroup.position.y = Math.abs(Math.sin(t * Math.PI * 6)) * 0.14;
+            passengerGroup.rotation.y = Math.atan2(passengerAnim.endX - passengerAnim.startX, passengerAnim.endZ - passengerAnim.startZ);
+            animateHumanStep(passengerGroup, t * Math.PI * 6, true);
             if (t >= 1) {
+                animateHumanStep(passengerGroup, 0, false);
                 const cb = passengerAnim.onDone;
                 passengerAnim = null;
                 cb();
             }
+        } else if (passengerGroup.visible) {
+            animateHumanStep(passengerGroup, 0, false);
         }
 
         const carSpec = CARS_DB.find(c => c.id === activeCarId) || CARS_DB[0];
@@ -1371,16 +1543,16 @@ function initGameLoop() {
             camera.lookAt(carGroup.position.x, 1.0, carGroup.position.z);
         }
 
-        mctx.clearRect(0, 0, 122, 122);
+        mctx.clearRect(0, 0, 132, 132);
         mctx.fillStyle = '#1b2420';
-        mctx.fillRect(0, 0, 122, 122);
+        mctx.fillRect(0, 0, 132, 132);
 
         mctx.save();
-        mctx.translate(61, 61);
+        mctx.translate(66, 66);
         mctx.rotate(heading - Math.PI);
 
-        const scale = 0.31;
-        mctx.fillStyle = '#334155';
+        const scale = 0.30;
+        mctx.fillStyle = '#2d3748';
         mctx.fillRect(-300, -300, 600, 600);
 
         mctx.fillStyle = '#074366';
@@ -1391,36 +1563,32 @@ function initGameLoop() {
             mctx.fillRect((RIVER_X - RIVER_WIDTH / 2 - 2 - carGroup.position.x) * scale, (bz - 6 - carGroup.position.z) * scale, (RIVER_WIDTH + 4) * scale, 12 * scale);
         }
 
-        for (let gx = -GRID_RADIUS; gx <= GRID_RADIUS; gx++) {
-            if (gx === 3) continue;
-            for (let gz = -GRID_RADIUS; gz <= GRID_RADIUS; gz++) {
-                const bx = (gx * BLOCK_SIZE - carGroup.position.x) * scale;
-                const bz = (gz * BLOCK_SIZE - carGroup.position.z) * scale;
-                const bw = 39.4 * scale;
-                const isPark = parkBlocks && parkBlocks.some(p => Math.abs(p.x - gx * BLOCK_SIZE) < 2 && Math.abs(p.z - gz * BLOCK_SIZE) < 2);
+        if (buildingFootprints) {
+            for (let b = 0; b < buildingFootprints.length; b++) {
+                const fp = buildingFootprints[b];
+                const bx = (fp.x - carGroup.position.x) * scale;
+                const bz = (fp.z - carGroup.position.z) * scale;
+                if (Math.abs(bx) > 95 || Math.abs(bz) > 95) continue;
+                const bw = fp.w * scale;
+                const bd = fp.d * scale;
 
-                mctx.fillStyle = 'rgba(0,0,0,0.45)';
-                mctx.fillRect(bx - bw / 2 + 1.5, bz - bw / 2 + 1.5, bw, bw);
-
-                mctx.fillStyle = isPark ? '#165b33' : '#253142';
-                mctx.fillRect(bx - bw / 2, bz - bw / 2, bw, bw);
-
-                if (!isPark) {
-                    mctx.fillStyle = '#384659';
-                    mctx.fillRect(bx - bw * 0.35, bz - bw * 0.35, bw * 0.7, bw * 0.7);
+                if (fp.isPark) {
+                    mctx.fillStyle = '#155730';
+                    mctx.fillRect(bx - bw / 2, bz - bd / 2, bw, bd);
+                } else {
+                    mctx.fillStyle = 'rgba(0,0,0,0.45)';
+                    mctx.fillRect(bx - bw / 2 + 1.5, bz - bd / 2 + 1.5, bw, bd);
+                    mctx.fillStyle = '#475569';
+                    mctx.fillRect(bx - bw / 2, bz - bd / 2, bw, bd);
                 }
             }
         }
 
-        mctx.strokeStyle = 'rgba(248, 250, 252, 0.22)';
-        mctx.lineWidth = 1;
-        for (let g = -GRID_RADIUS; g < GRID_RADIUS; g++) {
-            const rPos = g * BLOCK_SIZE + BLOCK_SIZE / 2;
-            const rx = (rPos - carGroup.position.x) * scale;
-            const rz = (rPos - carGroup.position.z) * scale;
-            mctx.beginPath(); mctx.moveTo(rx, -260); mctx.lineTo(rx, 260); mctx.stroke();
-            mctx.beginPath(); mctx.moveTo(-260, rz); mctx.lineTo(260, rz); mctx.stroke();
-        }
+        mctx.strokeStyle = '#f59e0b';
+        mctx.lineWidth = 4.5;
+        mctx.beginPath();
+        mctx.arc(-carGroup.position.x * scale, -carGroup.position.z * scale, MKAD_RADIUS * scale, 0, Math.PI * 2);
+        mctx.stroke();
 
         mctx.fillStyle = '#f97316';
         gasStations.forEach(gs => {
@@ -1445,7 +1613,7 @@ function initGameLoop() {
 
             const tx = (targetMarker.position.x - carGroup.position.x) * scale;
             const tz = (targetMarker.position.z - carGroup.position.z) * scale;
-            const clamped = Math.min(Math.hypot(tx, tz), 49);
+            const clamped = Math.min(Math.hypot(tx, tz), 52);
             const ang = Math.atan2(tz, tx);
             mctx.fillStyle = missionStage === 'pickup' ? '#22c55e' : (missionStage === 'dropoff' ? '#facc15' : '#38bdf8');
             mctx.beginPath(); mctx.arc(Math.cos(ang) * clamped, Math.sin(ang) * clamped, 5.0, 0, Math.PI * 2); mctx.fill();
@@ -1453,7 +1621,7 @@ function initGameLoop() {
         mctx.restore();
 
         mctx.fillStyle = '#facc15';
-        mctx.beginPath(); mctx.moveTo(61, 53); mctx.lineTo(67, 66); mctx.lineTo(61, 63); mctx.lineTo(55, 66); mctx.closePath(); mctx.fill();
+        mctx.beginPath(); mctx.moveTo(66, 58); mctx.lineTo(72, 71); mctx.lineTo(66, 68); mctx.lineTo(60, 71); mctx.closePath(); mctx.fill();
 
         renderer.render(scene, camera);
     }
