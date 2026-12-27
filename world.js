@@ -4,12 +4,12 @@ let fuel = 100.0;
 let gameMode = 'career';
 let activeOrder = null;
 let missionStage = 'none';
-let availableOrders = [];
+let availableOrders = new Array();
 let tripFines = 0;
 let lastFineTime = 0;
 let trafficCount = 24;
 
-const CARS_DB = [
+const CARS_DB = new Array(
     { id: 'logan',   name: 'Renault Logan',      tariff: 'Эконом',   price: 0,     maxSpd: 34, accel: 21, color: 0xfacc15, grill: 'renault',  owned: true },
     { id: 'rio',     name: 'Kia Rio',            tariff: 'Эконом',   price: 1800,  maxSpd: 36, accel: 23, color: 0xf8fafc, grill: 'kia',      owned: false },
     { id: 'solaris', name: 'Hyundai Solaris',    tariff: 'Эконом',   price: 2600,  maxSpd: 37, accel: 24, color: 0xfacc15, grill: 'hyundai',  owned: false },
@@ -20,7 +20,7 @@ const CARS_DB = [
     { id: 'audia6',  name: 'Audi A6 Quattro',    tariff: 'Бизнес',   price: 14500, maxSpd: 53, accel: 36, color: 0x334155, grill: 'audi',     owned: false },
     { id: 'eclass',  name: 'Mercedes-Benz E300', tariff: 'Бизнес',   price: 16500, maxSpd: 54, accel: 37, color: 0x090d16, grill: 'mercedes', owned: false },
     { id: 'sclass',  name: 'Mercedes-Benz S500', tariff: 'Премиум',  price: 25000, maxSpd: 60, accel: 42, color: 0x05070c, grill: 'mercedes', owned: false }
-];
+);
 let activeCarId = 'logan';
 
 let audioCtx = null, engineOsc = null, engineGain = null, soundEnabled = true;
@@ -78,7 +78,7 @@ window.playHorn = function() {
     if (!audioCtx || !soundEnabled) return;
     if (audioCtx.state === 'suspended') audioCtx.resume();
     const now = audioCtx.currentTime;
-    [330, 415].forEach(freq => {
+    new Array(330, 415).forEach(freq => {
         const osc = audioCtx.createOscillator();
         const g = audioCtx.createGain();
         osc.type = 'triangle';
@@ -106,7 +106,7 @@ function playRelayClick() {
 function playCashSound() {
     if (!audioCtx || !soundEnabled) return;
     const now = audioCtx.currentTime;
-    [523, 659, 784].forEach((f, idx) => {
+    new Array(523, 659, 784).forEach((f, idx) => {
         const o = audioCtx.createOscillator();
         const g = audioCtx.createGain();
         o.type = 'sine'; o.frequency.setValueAtTime(f, now + idx * 0.08);
@@ -227,7 +227,7 @@ function buildCityEnvironment(scene, renderer) {
     const archSteelMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.2 });
     const lampGlowMat = new THREE.MeshBasicMaterial({ color: 0xfef3c7 });
 
-    [-1, 1].forEach(side => {
+    new Array(-1, 1).forEach(side => {
         const quay = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.1, CITY_SPAN), quayMat);
         quay.position.set(RIVER_X + side * (RIVER_WIDTH / 2 + 1), 0.5, 0);
         scene.add(quay);
@@ -248,7 +248,7 @@ function buildCityEnvironment(scene, renderer) {
         centerLine.position.set(RIVER_X, 0.51, bz);
         scene.add(centerLine);
 
-        [-7.2, 7.2].forEach(zOff => {
+        new Array(-7.2, 7.2).forEach(zOff => {
             const walk = new THREE.Mesh(new THREE.BoxGeometry(bridgeSpan, 0.65, 1.8), bridgeWalkMat);
             walk.position.set(RIVER_X, 0.32, bz + zOff);
             scene.add(walk);
@@ -262,7 +262,7 @@ function buildCityEnvironment(scene, renderer) {
             arch.position.set(RIVER_X, 0.5, outerZ);
             scene.add(arch);
 
-            [-14, -10, -6, -2, 2, 6, 10, 14].forEach(vx => {
+            new Array(-14, -10, -6, -2, 2, 6, 10, 14).forEach(vx => {
                 const hCable = Math.sqrt(Math.max(0.5, 19 * 19 - vx * vx));
                 const cable = new THREE.Mesh(cableGeo, archSteelMat);
                 cable.scale.set(1, hCable, 1);
@@ -270,7 +270,7 @@ function buildCityEnvironment(scene, renderer) {
                 scene.add(cable);
             });
 
-            [-12, 0, 12].forEach(lx => {
+            new Array(-12, 0, 12).forEach(lx => {
                 const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 4.2, 8), archSteelMat);
                 post.position.set(RIVER_X + lx, 2.5, outerZ);
                 const arm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 1.2), archSteelMat);
@@ -282,11 +282,11 @@ function buildCityEnvironment(scene, renderer) {
         });
     }
 
-    const gasStations = [
+    const gasStations = new Array(
         { x: -BLOCK_SIZE, z: BLOCK_SIZE },
         { x: -3 * BLOCK_SIZE, z: -3 * BLOCK_SIZE },
         { x: 5 * BLOCK_SIZE, z: -2 * BLOCK_SIZE }
-    ];
+    );
     const roofOrangeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 });
     const pumpMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
 
@@ -294,7 +294,7 @@ function buildCityEnvironment(scene, renderer) {
         const canopy = new THREE.Mesh(new THREE.BoxGeometry(16, 0.8, 12), roofOrangeMat);
         canopy.position.set(gs.x, 5.2, gs.z);
         scene.add(canopy);
-        [-6, 6].forEach(px => [-4, 4].forEach(pz => {
+        new Array(-6, 6).forEach(px => new Array(-4, 4).forEach(pz => {
             const col = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 5.2, 8), archSteelMat);
             col.position.set(gs.x + px, 2.6, gs.z + pz);
             scene.add(col);
@@ -325,10 +325,10 @@ function buildCityEnvironment(scene, renderer) {
     monumentSpire.position.set(ROUND_X, 8.2, ROUND_Z);
     scene.add(roundaboutIsland, monumentBase, monumentSpire);
 
-    const colliders = [{ minX: ROUND_X - 7.4, maxX: ROUND_X + 7.4, minZ: ROUND_Z - 7.4, maxZ: ROUND_Z + 7.4 }];
-    const roadNodes = [];
-    const trafficLights = [];
-    const districtNames = ["Тверской проспект", "Арбатская площадь", "Деловой Сити", "Кремлёвская набережная", "Парк Горького", "Ленинградский вокзал", "Садовое кольцо", "Загородное шоссе", "Южный порт"];
+    const colliders = new Array({ minX: ROUND_X - 7.4, maxX: ROUND_X + 7.4, minZ: ROUND_Z - 7.4, maxZ: ROUND_Z + 7.4 });
+    const roadNodes = new Array();
+    const trafficLights = new Array();
+    const districtNames = new Array("Тверской проспект", "Арбатская площадь", "Деловой Сити", "Кремлёвская набережная", "Парк Горького", "Ленинградский вокзал", "Садовое кольцо", "Загородное шоссе", "Южный порт");
 
     const sidewalkMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 });
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3e2723, roughness: 0.92 });
