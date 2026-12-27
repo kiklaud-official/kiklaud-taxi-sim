@@ -1671,7 +1671,6 @@ function initGameLoop() {
 
         if (engineOsc && engineGain && soundEnabled) {
             if (audioCtx.state === 'suspended') audioCtx.resume();
-            if (!hasFuel) engineGain.gain.set
             if (!hasFuel) engineGain.gain.setTargetAtTime(0.0, audioCtx.currentTime, 0.05);
             else {
                 engineOsc.frequency.setTargetAtTime(46 + rpmRatio * 98 + (input.gas ? 14 : 0), audioCtx.currentTime, 0.06);
