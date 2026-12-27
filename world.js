@@ -1,5 +1,6 @@
 let isPlaying = false;
 let money = 3500;
+let bankDebt = 0;
 let fuel = 100.0;
 let driverName = 'Водитель #01';
 let driverRating = 5.0;
@@ -34,7 +35,7 @@ const CARS_DB = new Array(
 );
 let activeCarId = 'logan';
 
-const SAVE_KEY = 'kiklaud_taxi_evo_profile_v2';
+const SAVE_KEY = 'kiklaud_taxi_evo_profile_v3';
 
 function saveGameProgress() {
     try {
@@ -42,7 +43,7 @@ function saveGameProgress() {
         const carColors = {};
         CARS_DB.forEach(c => { carColors[c.id] = c.color; });
         const data = {
-            driverName, money, fuel: Math.round(fuel * 10) / 10,
+            driverName, money, bankDebt, fuel: Math.round(fuel * 10) / 10,
             driverRating, completedTrips, driverReviews: driverReviews.slice(0, 15),
             activeCarId, ownedIds, carColors,
             trafficCount, showFps, currentGfxPreset, currentSteerType
@@ -58,6 +59,7 @@ function loadGameProgress() {
         const data = JSON.parse(raw);
         if (typeof data.driverName === 'string' && data.driverName.trim()) driverName = data.driverName.trim();
         if (typeof data.money === 'number') money = data.money;
+        if (typeof data.bankDebt === 'number') bankDebt = Math.max(0, data.bankDebt);
         if (typeof data.fuel === 'number') fuel = Math.max(5, Math.min(100, data.fuel));
         if (typeof data.driverRating === 'number') driverRating = data.driverRating;
         if (typeof data.completedTrips === 'number') completedTrips = data.completedTrips;
@@ -209,43 +211,62 @@ function buildCityEnvironment(scene, renderer) {
     const CITY_SPAN = BLOCK_SIZE * CELLS;
     const HALF_CITY = CITY_SPAN / 2;
 
+    // 1. РЕАЛИСТИЧНЫЙ АСФАЛЬТ + ПРАВИЛЬНЫЕ ПЕШЕХОДНЫЕ ПЕРЕХОДЫ ПЕРЕД ПЕРЕКРЁСТКАМИ
     const c = document.createElement('canvas');
     c.width = 1024; c.height = 1024;
     const ctx = c.getContext('2d');
 
-    ctx.fillStyle = '#181c24';
+    ctx.fillStyle = '#1b2028';
     ctx.fillRect(0, 0, 1024, 1024);
-    for (let i = 0; i < 16000; i++) {
-        const v = 20 + Math.floor(Math.random() * 18);
-        ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
+    for (let i = 0; i < 24000; i++) {
+        const v = 22 + Math.floor(Math.random() * 20);
+        ctx.fillStyle = `rgb(${v},${v + 2},${v + 4})`;
         ctx.fillRect(Math.random() * 1024, Math.random() * 1024, 2, 2);
     }
 
     const roadHalf = 148;
-    ctx.strokeStyle = 'rgba(234, 179, 8, 0.85)';
-    ctx.lineWidth = 4;
+
+    // Двойная жёлтая осевая только по прямым участкам улиц (не заходит на перекрёсток)
+    ctx.strokeStyle = 'rgba(234, 179, 8, 0.9)';
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(roadHalf, 3); ctx.lineTo(1024 - roadHalf, 3);
-    ctx.moveTo(roadHalf, 1021); ctx.lineTo(1024 - roadHalf, 1021);
-    ctx.moveTo(3, roadHalf); ctx.lineTo(3, 1024 - roadHalf);
-    ctx.moveTo(1021, roadHalf); ctx.lineTo(1021, 1024 - roadHalf);
+    ctx.moveTo(roadHalf + 46, 3); ctx.lineTo(1024 - roadHalf - 46, 3);
+    ctx.moveTo(roadHalf + 46, 1021); ctx.lineTo(1024 - roadHalf - 46, 1021);
+    ctx.moveTo(3, roadHalf + 46); ctx.lineTo(3, 1024 - roadHalf - 46);
+    ctx.moveTo(1021, roadHalf + 46); ctx.lineTo(1021, 1024 - roadHalf - 46);
     ctx.stroke();
 
-    ctx.fillStyle = 'rgba(248, 250, 252, 0.85)';
-    for (let s = roadHalf + 20; s < 1024 - roadHalf - 20; s += 44) {
-        ctx.fillRect(s, roadHalf / 2 - 2, 20, 4);
-        ctx.fillRect(s, 1024 - roadHalf / 2 - 2, 20, 4);
-        ctx.fillRect(roadHalf / 2 - 2, s, 4, 20);
-        ctx.fillRect(1024 - roadHalf / 2 - 2, s, 4, 20);
+    // Пунктир разделения попутных полос на прямых участках
+    ctx.fillStyle = 'rgba(248, 250, 252, 0.78)';
+    for (let s = roadHalf + 54; s < 1024 - roadHalf - 54; s += 44) {
+        ctx.fillRect(s, roadHalf / 2 - 2, 18, 3);
+        ctx.fillRect(s, 1024 - roadHalf / 2 - 2, 18, 3);
+        ctx.fillRect(roadHalf / 2 - 2, s, 3, 18);
+        ctx.fillRect(1024 - roadHalf / 2 - 2, s, 3, 18);
     }
 
-    for (let z = 18; z < roadHalf * 2 - 18; z += 26) {
-        ctx.fillRect(z, roadHalf - 46, 13, 38);
-        ctx.fillRect(z, 1024 - roadHalf + 8, 13, 38);
-        ctx.fillRect(roadHalf - 46, z, 38, 13);
-        ctx.fillRect(1024 - roadHalf + 8, z, 38, 13);
-    }
+    // ПРАВИЛЬНЫЕ ПЕШЕХОДНЫЕ ПЕРЕХОДЫ («ЗЕБРА») СТРОГО ПЕРЕД ПЕРЕКРЁСТКАМИ + СТОП-ЛИНИИ
+    ctx.fillStyle = 'rgba(248, 250, 252, 0.9)';
+    for (let z = 14; z < roadHalf - 12; z += 22) {
+        // Верхняя и нижняя дороги перед перекрёстком
+        ctx.fillRect(roadHalf + 8, z, 32, 11);
+        ctx.fillRect(1024 - roadHalf - 40, z, 32, 11);
+        ctx.fillRect(roadHalf + 8, 1024 - roadHalf + z, 32, 11);
+        ctx.fillRect(1024 - roadHalf - 40, 1024 - roadHalf + z, 32, 11);
 
+        // Левая и правая дороги перед перекрёстком
+        ctx.fillRect(z, roadHalf + 8, 11, 32);
+        ctx.fillRect(z, 1024 - roadHalf - 40, 11, 32);
+        ctx.fillRect(1024 - roadHalf + z, roadHalf + 8, 11, 32);
+        ctx.fillRect(1024 - roadHalf + z, 1024 - roadHalf - 40, 11, 32);
+    }
+    // Стоп-линии перед зебрами
+    ctx.fillRect(roadHalf + 48, 8, 5, roadHalf - 16);
+    ctx.fillRect(1024 - roadHalf - 53, 8, 5, roadHalf - 16);
+    ctx.fillRect(roadHalf + 48, 1024 - roadHalf + 8, 5, roadHalf - 16);
+    ctx.fillRect(1024 - roadHalf - 53, 1024 - roadHalf + 8, 5, roadHalf - 16);
+
+    // Основание квартала под 3D-тротуар
     ctx.fillStyle = '#334155';
     ctx.fillRect(roadHalf, roadHalf, 1024 - roadHalf * 2, 1024 - roadHalf * 2);
 
@@ -257,24 +278,36 @@ function buildCityEnvironment(scene, renderer) {
 
     const ground = new THREE.Mesh(
         new THREE.PlaneGeometry(CITY_SPAN, CITY_SPAN),
-        new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.86, metalness: 0.08 })
+        new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.88, metalness: 0.06 })
     );
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     scene.add(ground);
 
-    function makeFacade(baseColor, glassTint) {
+    function makeFacade(baseColor, glassTint, frameColor) {
         const fc = document.createElement('canvas');
-        fc.width = 256; fc.height = 512;
+        fc.width = 512; fc.height = 1024;
         const fctx = fc.getContext('2d');
-        fctx.fillStyle = baseColor; fctx.fillRect(0, 0, 256, 512);
-        const cols = 6, rows = 16, padX = 10, padY = 8;
-        const wW = (256 - padX * (cols + 1)) / cols;
-        const wH = (512 - padY * (rows + 1)) / rows;
+        fctx.fillStyle = baseColor; fctx.fillRect(0, 0, 512, 1024);
+        // Межэтажные перекрытия
+        fctx.fillStyle = frameColor;
+        for (let y = 0; y < 1024; y += 64) fctx.fillRect(0, y, 512, 6);
+
+        const cols = 6, rows = 16, padX = 18, padY = 14;
+        const wW = (512 - padX * (cols + 1)) / cols;
+        const wH = (1024 - padY * (rows + 1)) / rows;
         for (let r = 0; r < rows; r++) {
             for (let col = 0; col < cols; col++) {
-                fctx.fillStyle = ((r * 7 + col * 13) % 6 === 0) ? '#fef08a' : glassTint;
-                fctx.fillRect(padX + col * (wW + padX), padY + r * (wH + padY), wW, wH);
+                const wx = padX + col * (wW + padX);
+                const wy = padY + r * (wH + padY);
+                fctx.fillStyle = frameColor;
+                fctx.fillRect(wx - 3, wy - 3, wW + 6, wH + 6);
+                const lit = ((r * 7 + col * 13) % 7 === 0);
+                fctx.fillStyle = lit ? '#fef08a' : glassTint;
+                fctx.fillRect(wx, wy, wW, wH);
+                // Блик на стекле
+                fctx.fillStyle = 'rgba(255,255,255,0.12)';
+                fctx.fillRect(wx + 4, wy + 4, wW * 0.35, wH - 8);
             }
         }
         const tex = new THREE.CanvasTexture(fc);
@@ -282,15 +315,15 @@ function buildCityEnvironment(scene, renderer) {
         return tex;
     }
 
-    const matTowerGlass = new THREE.MeshStandardMaterial({ map: makeFacade('#0f172a', '#1e3a5f'), metalness: 0.82, roughness: 0.16 });
-    const matModernConcrete = new THREE.MeshStandardMaterial({ map: makeFacade('#27303f', '#131b29'), metalness: 0.35, roughness: 0.55 });
-    const matWarmBrick = new THREE.MeshStandardMaterial({ map: makeFacade('#42332c', '#18202c'), metalness: 0.2, roughness: 0.72 });
+    const matTowerGlass = new THREE.MeshStandardMaterial({ map: makeFacade('#0b1320', '#1d3557', '#334155'), metalness: 0.85, roughness: 0.14 });
+    const matModernConcrete = new THREE.MeshStandardMaterial({ map: makeFacade('#2a323d', '#111827', '#475569'), metalness: 0.35, roughness: 0.52 });
+    const matWarmBrick = new THREE.MeshStandardMaterial({ map: makeFacade('#4a3731', '#18202c', '#291d1a'), metalness: 0.18, roughness: 0.72 });
 
     const RIVER_X = 3 * BLOCK_SIZE;
     const RIVER_WIDTH = 36;
     const riverMesh = new THREE.Mesh(
         new THREE.PlaneGeometry(RIVER_WIDTH, CITY_SPAN),
-        new THREE.MeshStandardMaterial({ color: 0x06324d, metalness: 0.92, roughness: 0.1 })
+        new THREE.MeshStandardMaterial({ color: 0x052c44, metalness: 0.94, roughness: 0.08 })
     );
     riverMesh.rotation.x = -Math.PI / 2;
     riverMesh.position.set(RIVER_X, 0.04, 0);
@@ -384,28 +417,15 @@ function buildCityEnvironment(scene, renderer) {
         scene.add(pump, ring);
     });
 
-    const ROUND_X = -BLOCK_SIZE / 2;
-    const ROUND_Z = -BLOCK_SIZE / 2;
-    const roundaboutIsland = new THREE.Mesh(
-        new THREE.CylinderGeometry(6.8, 7.2, 0.36, 32),
-        new THREE.MeshStandardMaterial({ color: 0x1c3d2e, roughness: 0.85 })
-    );
-    roundaboutIsland.position.set(ROUND_X, 0.18, ROUND_Z);
-    const monumentBase = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 2.8, 2.6, 16), quayMat);
-    monumentBase.position.set(ROUND_X, 1.5, ROUND_Z);
-    const monumentSpire = new THREE.Mesh(
-        new THREE.ConeGeometry(0.95, 11, 16),
-        new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.85, roughness: 0.22 })
-    );
-    monumentSpire.position.set(ROUND_X, 8.2, ROUND_Z);
-    scene.add(roundaboutIsland, monumentBase, monumentSpire);
-
-    const colliders = new Array({ minX: ROUND_X - 7.4, maxX: ROUND_X + 7.4, minZ: ROUND_Z - 7.4, maxZ: ROUND_Z + 7.4 });
+    // ЁЛКА НА ПЕРЕКРЁСТКЕ УБРАНА — ЧИСТАЯ РАЗВЯЗКА
+    const colliders = new Array();
     const roadNodes = new Array();
     const trafficLights = new Array();
+    const parkBlocks = new Array();
     const districtNames = new Array("Тверской проспект", "Арбатская площадь", "Деловой Сити", "Кремлёвская набережная", "Парк Горького", "Ленинградский вокзал", "Садовое кольцо", "Загородное шоссе", "Южный порт");
 
     const sidewalkMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 });
+    const curbMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.65 });
     const roofTrimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.35 });
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3e2723, roughness: 0.92 });
     const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x1b4332, roughness: 0.85 });
@@ -421,9 +441,8 @@ function buildCityEnvironment(scene, renderer) {
             if (gx < GRID_RADIUS && gz < GRID_RADIUS) {
                 const rx = cx + BLOCK_SIZE / 2;
                 const rz = cz + BLOCK_SIZE / 2;
-                if (Math.hypot(rx - ROUND_X, rz - ROUND_Z) > 14) {
-                    roadNodes.push({ x: rx, z: rz, area: areaName });
-                }
+                roadNodes.push({ x: rx, z: rz, area: areaName });
+
                 if ((gx + gz) % 2 === 0 && Math.abs(rx - RIVER_X) > 14 && !isSuburb) {
                     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 4.4, 8), archSteelMat);
                     pole.position.set(rx - 8.4, 2.2, rz - 8.4);
@@ -437,10 +456,13 @@ function buildCityEnvironment(scene, renderer) {
 
             if (gx === 3) continue;
 
+            // Реалистичный тротуар с бетонным 3D-бордюром по краям
             const sidewalk = new THREE.Mesh(new THREE.BoxGeometry(39.4, 0.22, 39.4), sidewalkMat);
             sidewalk.position.set(cx, 0.11, cz);
             sidewalk.receiveShadow = true;
-            scene.add(sidewalk);
+            const curbFrame = new THREE.Mesh(new THREE.BoxGeometry(39.8, 0.16, 39.8), curbMat);
+            curbFrame.position.set(cx, 0.08, cz);
+            scene.add(curbFrame, sidewalk);
 
             if (!isSuburb && (gx + gz) % 2 === 0) {
                 new Array(-18.2, 18.2).forEach(lx => {
@@ -458,6 +480,7 @@ function buildCityEnvironment(scene, renderer) {
             const archType = isSuburb ? (hash % 2 === 0 ? 3 : 2) : (hash % 4);
 
             if (archType === 3) {
+                parkBlocks.push({ x: cx, z: cz });
                 for (let tx = -1; tx <= 1; tx += 2) {
                     for (let tz = -1; tz <= 1; tz += 2) {
                         const px = cx + tx * 9, pz = cz + tz * 9;
@@ -475,34 +498,39 @@ function buildCityEnvironment(scene, renderer) {
 
             if (archType === 0) {
                 const rad = 14.5, h = 42 + (hash % 46);
-                const tower = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad + 0.6, h, 28), matTowerGlass);
+                const tower = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad + 0.6, h, 32), matTowerGlass);
                 tower.position.set(cx, h / 2 + 0.22, cz); tower.castShadow = true; tower.receiveShadow = true;
-                const crown = new THREE.Mesh(new THREE.CylinderGeometry(rad + 0.3, rad + 0.3, 1.2, 28), roofTrimMat);
+                const crown = new THREE.Mesh(new THREE.CylinderGeometry(rad + 0.35, rad + 0.35, 1.4, 32), roofTrimMat);
                 crown.position.set(cx, h + 0.8, cz);
-                scene.add(tower, crown);
+                const hvac = new THREE.Mesh(new THREE.BoxGeometry(8, 2.2, 8), archSteelMat);
+                hvac.position.set(cx, h + 1.8, cz);
+                scene.add(tower, crown, hvac);
                 colliders.push({ minX: cx - rad - 0.8, maxX: cx + rad + 0.8, minZ: cz - rad - 0.8, maxZ: cz + rad + 0.8 });
             } else if (archType === 1) {
                 const h1 = 28 + (hash % 18);
                 const tier1 = new THREE.Mesh(new THREE.BoxGeometry(31, h1, 31), matModernConcrete);
                 tier1.position.set(cx, h1 / 2 + 0.22, cz); tier1.castShadow = true;
+                const parapet = new THREE.Mesh(new THREE.BoxGeometry(31.6, 1.1, 31.6), roofTrimMat);
+                parapet.position.set(cx, h1 + 0.6, cz);
                 const tier2 = new THREE.Mesh(new THREE.BoxGeometry(20, 20, 20), matModernConcrete);
                 tier2.position.set(cx, h1 + 10.22, cz);
                 const spire = new THREE.Mesh(new THREE.ConeGeometry(1.1, 14, 12), archSteelMat);
                 spire.position.set(cx, h1 + 27, cz);
-                scene.add(tier1, tier2, spire);
+                scene.add(tier1, parapet, tier2, spire);
                 colliders.push({ minX: cx - 16.2, maxX: cx + 16.2, minZ: cz - 16.2, maxZ: cz + 16.2 });
             } else {
                 const h = isSuburb ? (10 + (hash % 8)) : (20 + (hash % 16));
                 const house = new THREE.Mesh(new THREE.BoxGeometry(30, h, 26), matWarmBrick);
                 house.position.set(cx, h / 2 + 0.22, cz); house.castShadow = true;
+                const cornice = new THREE.Mesh(new THREE.BoxGeometry(30.8, 0.9, 26.8), roofTrimMat);
+                cornice.position.set(cx, h + 0.45, cz);
                 const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 20.5, 4.8, 4), archSteelMat);
-                roof.rotation.y = Math.PI / 4; roof.position.set(cx, h + 2.6, cz);
-                scene.add(house, roof);
+                roof.rotation.y = Math.PI / 4; roof.position.set(cx, h + 2.8, cz);
+                scene.add(house, cornice, roof);
                 colliders.push({ minX: cx - 15.8, maxX: cx + 15.8, minZ: cz - 13.8, maxZ: cz + 13.8 });
             }
         }
     }
 
-    return { BLOCK_SIZE, GRID_RADIUS, HALF_CITY, RIVER_X, RIVER_WIDTH, ROUND_X, ROUND_Z, gasStations, colliders, roadNodes, trafficLights };
+    return { BLOCK_SIZE, GRID_RADIUS, HALF_CITY, RIVER_X, RIVER_WIDTH, gasStations, colliders, roadNodes, trafficLights, parkBlocks };
 }
-
