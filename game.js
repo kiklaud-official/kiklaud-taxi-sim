@@ -268,7 +268,7 @@ function initGameLoop() {
     carGroup.add(taxiSign);
     applyBrandBodyKit(initCar);
 // --- КОНЕЦ ЧАСТИ 1 ---
-    // --- 2. ДЕТАЛИЗИРОВАННЫЙ 3D-САЛОН (ПРИБОРКИ И РУЛЬ НА МЕСТЕ) ---
+    // --- 2. ДЕТАЛИЗИРОВАННЫЙ 3D-САЛОН + РУКА СО СМАРТФОНОМ «КИКЛАУД ПРО» ---
     const cockpitGroup = new THREE.Group();
 
     new Array(-0.40, 0.40).forEach(sx => {
@@ -326,6 +326,38 @@ function initGameLoop() {
     steeringGroup.add(wheelRim, wheelHub, spokeH, spokeV);
     cockpitGroup.add(steeringGroup);
 
+    // 3D-рука водителя со смартфоном «Киклауд Про» (выдвигается при открытии телефона)
+    function createPhoneScreenTex() {
+        const c = document.createElement('canvas');
+        c.width = 128; c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, 128, 256);
+        ctx.fillStyle = '#facc15'; ctx.fillRect(0, 0, 128, 44);
+        ctx.fillStyle = '#090d16'; ctx.font = 'bold 16px Arial'; ctx.fillText('Киклауд Про', 12, 28);
+        ctx.fillStyle = '#22c55e'; ctx.fillRect(12, 60, 104, 32);
+        ctx.fillStyle = '#052e16'; ctx.font = 'bold 13px Arial'; ctx.fillText('НА ЛИНИИ', 28, 81);
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(12, 105, 104, 130);
+        return new THREE.CanvasTexture(c);
+    }
+
+    const driverHandGroup = new THREE.Group();
+    driverHandGroup.position.set(0.18, 0.72, 0.44);
+    const forearmMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.045, 0.28, 10), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+    forearmMesh.position.set(-0.04, -0.14, -0.08);
+    forearmMesh.rotation.x = 0.65;
+    const handPalm = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.075, 0.03), new THREE.MeshStandardMaterial({ color: 0xfed7aa }));
+    handPalm.position.set(0, -0.01, -0.015);
+    const phoneBody3D = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.185, 0.012), new THREE.MeshStandardMaterial({ color: 0x090d16, metalness: 0.7 }));
+    const phoneScreen3D = new THREE.Mesh(new THREE.PlaneGeometry(0.086, 0.174), new THREE.MeshBasicMaterial({ map: createPhoneScreenTex() }));
+    phoneScreen3D.position.set(0, 0, -0.007);
+    phoneScreen3D.rotation.y = Math.PI;
+    driverHandGroup.add(forearmMesh, handPalm, phoneBody3D, phoneScreen3D);
+    driverHandGroup.rotation.set(0.25, -0.25, 0.06);
+    cockpitGroup.add(driverHandGroup);
+
+    let phoneLiftProgress = 0;
+    let isPhoneOpen = false;
+
     carGroup.add(cockpitGroup);
 
     const wheels = new Array();
@@ -368,7 +400,7 @@ function initGameLoop() {
         saveGameProgress();
     };
 
-    // --- 3. 20 РАЗНЫХ ПАССАЖИРОВ + БОЛЕЕ 115 НПС В ГОРОДЕ ---
+    // --- 3. 20 РАЗНЫХ ПАССАЖИРОВ + БОЛЕЕ 115 НПС ---
     const PASSENGERS_DB = new Array(
         { name: "Алексей",   shirt: 0x3b82f6, pants: 0x1e293b, hair: 0x271c19, hat: false },
         { name: "Мария",     shirt: 0xec4899, pants: 0x0f172a, hair: 0x78350f, hat: false },
@@ -423,7 +455,6 @@ function initGameLoop() {
     const pedestrians = new Array();
     const tColors = new Array(0x64748b, 0x1d4ed8, 0xb91c1c, 0xe2e8f0, 0x0f766e, 0xd97706, 0x334155, 0x0f172a, 0xf8fafc);
 
-    // 45 машин трафика
     for (let i = 0; i < 45; i++) {
         const tGroup = new THREE.Group();
         const tBrakeMat = new THREE.MeshBasicMaterial({ color: 0x7f1d1d });
@@ -452,7 +483,6 @@ function initGameLoop() {
         trafficCars.push({ mesh: tGroup, brakeMat: tBrakeMat, axis, dir, baseSpd: 12 + (i % 4), curSpd: 12 });
     }
 
-    // 70 пешеходов на 3D-тротуарах (в сумме 115 НПС в городе)
     const pedShirtColors = new Array(0xef4444, 0x3b82f6, 0x10b981, 0xf59e0b, 0xa855f7, 0xec4899, 0x06b6d4, 0xf8fafc, 0x84cc16);
     for (let p = 0; p < 70; p++) {
         const ped = new THREE.Group();
@@ -493,13 +523,43 @@ function initGameLoop() {
     };
     window.setTrafficDensity(trafficCount);
 
-    // --- 4. ТОЧКА НАЗНАЧЕНИЯ (БЕЗ 3D-ПОЛОСКИ ПЕРЕД МАШИНОЙ) И ЭВАКУАТОР ---
+    // --- 4. ДИНАМИЧЕСКИЙ НАВИГАТОР «КИКЛАУД ПРО» (АВТОПЕРЕСТРОЕНИЕ МАРШРУТА) ---
     const markerGeo = new THREE.RingGeometry(2.3, 3.6, 32).rotateX(-Math.PI / 2);
     const markerMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide });
     const targetMarker = new THREE.Mesh(markerGeo, markerMat);
     targetMarker.position.y = 0.08;
     targetMarker.visible = false;
     scene.add(targetMarker);
+
+    let dynamicRoutePoints = new Array();
+    let lastRouteCalcTime = 0;
+
+    function snapToNearestRoad(x, z) {
+        const halfB = BLOCK_SIZE / 2;
+        const rx = Math.round((x - halfB) / BLOCK_SIZE) * BLOCK_SIZE + halfB;
+        const rz = Math.round((z - halfB) / BLOCK_SIZE) * BLOCK_SIZE + halfB;
+        if (Math.abs(x - rx) < Math.abs(z - rz)) {
+            return { x: rx, z: z };
+        }
+        return { x: x, z: rz };
+    }
+
+    function recalculateProRoute(carX, carZ, destX, destZ) {
+        const startSnap = snapToNearestRoad(carX, carZ);
+        const pts = new Array({ x: carX, z: carZ }, startSnap);
+        // Построение маршрута по улицам города с учётом мостов через реку
+        const crossesRiver = (startSnap.x < RIVER_X && destX > RIVER_X) || (startSnap.x > RIVER_X && destX < RIVER_X);
+        if (crossesRiver) {
+            const halfB = BLOCK_SIZE / 2;
+            const bridgeZ = Math.round((destZ - halfB) / BLOCK_SIZE) * BLOCK_SIZE + halfB;
+            pts.push({ x: startSnap.x, z: bridgeZ });
+            pts.push({ x: destX, z: bridgeZ });
+        } else {
+            pts.push({ x: startSnap.x, z: destZ });
+        }
+        pts.push({ x: destX, z: destZ });
+        dynamicRoutePoints = pts;
+    }
 
     const navBannerEl = document.getElementById('mission-text');
     function setNavBanner(text) {
@@ -531,12 +591,14 @@ function initGameLoop() {
         showToast(`ЭВАКУАТОР ДОСТАВИЛ НА АЗС (-${towFee} ₽, +35% ТОПЛИВА)`, true);
     };
 
+    // --- 5. ПРИЛОЖЕНИЕ «КИКЛАУД ПРО»: ЗАКАЗЫ, ОТЗЫВЫ И РЕЙТИНГ ---
     function generateOrders() {
         availableOrders = new Array();
         if (!roadNodes || roadNodes.length === 0) return;
         const curCar = CARS_DB.find(c => c.id === activeCarId) || CARS_DB[0];
         const rankMap = { 'Эконом': 1, 'Комфорт': 2, 'Комфорт+': 3, 'Бизнес': 4, 'Премиум': 5 };
         const curRank = rankMap[curCar.tariff] || 1;
+        const ratingBonus = 1 + Math.max(0, (driverRating - 4.5) * 0.25);
 
         for (let i = 0; i < 4; i++) {
             const pNode = roadNodes[Math.floor(Math.random() * roadNodes.length)];
@@ -548,7 +610,7 @@ function initGameLoop() {
             const tariffs = new Array('Эконом', 'Комфорт', 'Бизнес', 'Премиум');
             const tariff = tariffs[i % tariffs.length];
             const mult = tariff === 'Премиум' ? 2.8 : (tariff === 'Бизнес' ? 2.1 : (tariff === 'Комфорт' ? 1.5 : 1.0));
-            const reward = Math.round((320 + dist * 0.55) * mult);
+            const reward = Math.round((320 + dist * 0.55) * mult * ratingBonus);
             const pProfile = PASSENGERS_DB[Math.floor(Math.random() * PASSENGERS_DB.length)];
 
             availableOrders.push({
@@ -558,42 +620,103 @@ function initGameLoop() {
             });
         }
         document.getElementById('orders-badge').textContent = availableOrders.length;
-        renderPhoneOrders();
+        renderProApp();
     }
 
-    function renderPhoneOrders() {
-        const box = document.getElementById('phone-orders-list');
+    window.switchProTab = function(tab) {
+        document.querySelectorAll('.pro-tab').forEach(b => b.classList.remove('active'));
+        document.getElementById('ptab-' + tab).classList.add('active');
+        document.getElementById('pro-sec-orders').style.display = tab === 'orders' ? 'block' : 'none';
+        document.getElementById('pro-sec-reviews').style.display = tab === 'reviews' ? 'block' : 'none';
+        document.getElementById('pro-sec-profile').style.display = tab === 'profile' ? 'block' : 'none';
+        renderProApp();
+    };
+
+    function renderProApp() {
+        const ratingStr = driverRating.toFixed(2);
+        document.getElementById('hud-rating').textContent = '★ ' + ratingStr;
+        document.getElementById('pro-rating-header').textContent = `★ ${ratingStr} · Приоритет +${Math.round(driverRating)}`;
+        document.getElementById('reviews-count').textContent = driverReviews.length;
+
+        const ordersBox = document.getElementById('pro-sec-orders');
         if (activeOrder) {
-            box.innerHTML = `
-                <div class="job-item" style="border-color:#f59e0b;">
-                    <div style="font-size:11px; color:#f59e0b; font-weight:800;">${activeOrder.tariff} · В ПУТИ</div>
-                    <div style="font-weight:800; font-size:14px; margin:3px 0;">${activeOrder.client}</div>
-                    <div style="font-size:11px; color:#94a3b8;">${activeOrder.pickup.area} → ${activeOrder.dropoff.area}</div>
-                    <div style="font-weight:800; color:#4ade80; margin-top:4px;">${activeOrder.reward} ₽</div>
+            ordersBox.innerHTML = `
+                <div class="job-item" style="border-color:#facc15;">
+                    <div style="font-size:11px; color:#facc15; font-weight:900;">${activeOrder.tariff.toUpperCase()} · АКТИВНЫЙ ЗАКАЗ</div>
+                    <div style="font-weight:900; font-size:15px; margin:4px 0;">${activeOrder.client}</div>
+                    <div style="font-size:11px; color:#cbd5e1;">А: ${activeOrder.pickup.area}</div>
+                    <div style="font-size:11px; color:#facc15;">Б: ${activeOrder.dropoff.area}</div>
+                    <div style="font-weight:900; color:#4ade80; font-size:15px; margin-top:6px;">${activeOrder.reward} ₽</div>
                     <button class="job-btn" style="background:#ef4444; color:#fff;" onclick="cancelOrder()">Отменить заказ</button>
                 </div>`;
-            return;
-        }
-        box.innerHTML = availableOrders.map((o, idx) => `
-            <div class="job-item">
-                <div style="display:flex; justify-content:space-between;">
-                    <span style="font-size:11px; font-weight:800; color:#38bdf8;">${o.tariff}</span>
-                    <strong style="color:#4ade80; font-size:13px;">${o.reward} ₽</strong>
+        } else {
+            ordersBox.innerHTML = availableOrders.map((o, idx) => `
+                <div class="job-item">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <span style="font-size:11px; font-weight:900; color:#facc15;">${o.tariff.toUpperCase()}</span>
+                        <strong style="color:#4ade80; font-size:14px;">${o.reward} ₽</strong>
+                    </div>
+                    <div style="font-weight:800; font-size:13px; margin:2px 0;">${o.client} · ${o.dist} м</div>
+                    <div style="font-size:11px; color:#94a3b8;">${o.pickup.area} → ${o.dropoff.area}</div>
+                    ${o.locked
+                        ? `<button class="job-btn" style="background:#334155; color:#94a3b8;" disabled>Требуется класс ${o.tariff}</button>`
+                        : `<button class="job-btn" onclick="acceptOrder(${idx})">Принять заказ</button>`}
                 </div>
-                <div style="font-weight:700; font-size:13px;">${o.client} · ${o.dist} м</div>
-                <div style="font-size:11px; color:#94a3b8;">${o.pickup.area} → ${o.dropoff.area}</div>
-                ${o.locked
-                    ? `<button class="job-btn" style="background:#334155; color:#94a3b8;" disabled>Нужен класс ${o.tariff}</button>`
-                    : `<button class="job-btn" onclick="acceptOrder(${idx})">Принять заказ</button>`}
+            `).join('');
+        }
+
+        const revBox = document.getElementById('pro-sec-reviews');
+        revBox.innerHTML = driverReviews.map(r => `
+            <div class="review-card">
+                <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+                    <strong>${r.author}</strong>
+                    <span style="color:#facc15; font-weight:900;">${'★'.repeat(r.stars)}</span>
+                </div>
+                <div style="color:#e2e8f0; font-size:12px; line-height:1.35;">${r.text}</div>
+                <div style="margin-top:5px;"><span style="background:rgba(250,204,21,0.16); color:#facc15; font-size:10px; padding:2px 7px; border-radius:6px; font-weight:800;">${r.tag}</span></div>
             </div>
         `).join('');
+
+        const curCar = CARS_DB.find(c => c.id === activeCarId) || CARS_DB[0];
+        document.getElementById('pro-sec-profile').innerHTML = `
+            <div class="job-item">
+                <div style="font-size:11px; color:#94a3b8;">ВОДИТЕЛЬ КИКЛАУД ПРО</div>
+                <div style="font-size:16px; font-weight:900; margin:2px 0;">${driverName}</div>
+                <div style="font-size:12px; color:#facc15; font-weight:800;">Рейтинг: ★ ${ratingStr} · Выполнено заказов: ${completedTrips}</div>
+            </div>
+            <div class="job-item">
+                <div style="font-size:11px; color:#94a3b8;">АВТОМОБИЛЬ НА ЛИНИИ</div>
+                <div style="font-size:14px; font-weight:800;">${curCar.name}</div>
+                <div style="font-size:11px; color:#38bdf8;">Доступный тариф: ${curCar.tariff}</div>
+            </div>
+        `;
     }
 
-    // --- 5. ВОССТАНОВЛЕНИЕ ПРОФИЛЯ И ВИТРИНА АВТО ---
+    function addPassengerReview(clientName, finesCount) {
+        const goodTexts = new Array(
+            { text: 'Идеальная поездка, по навигатору Киклауд Про доехали без единой задержки!', tag: 'Точный маршрут' },
+            { text: 'Очень комфортно и плавно, ни одного резкого торможения.', tag: 'Плавное вождение' },
+            { text: 'Отличный водитель и чистая машина, поставил 5 звёзд!', tag: 'Чистый салон' },
+            { text: 'Быстро подали машину, доехали раньше расчётного времени.', tag: 'Быстрая подача' }
+        );
+        const badTexts = new Array(
+            { text: 'Водитель нарушил ПДД по дороге, было немного страшно.', tag: 'Нарушение ПДД' },
+            { text: 'Поездка прошла с замечаниями по стилю вождения.', tag: 'Стиль вождения' }
+        );
+        const stars = finesCount === 0 ? 5 : (finesCount === 1 ? 4 : 3);
+        const pool = finesCount === 0 ? goodTexts : badTexts;
+        const pick = pool[Math.floor(Math.random() * pool.length)];
+
+        driverReviews.unshift({ author: clientName, stars, text: pick.text, tag: pick.tag });
+        if (driverReviews.length > 15) driverReviews.pop();
+        driverRating = Math.max(3.5, Math.min(5.0, (driverRating * 9 + stars) / 10));
+        completedTrips++;
+    }
+
     let showcaseIdx = Math.max(0, CARS_DB.findIndex(c => c.id === activeCarId));
     window.updateShowcaseUI = function() {
         const c = CARS_DB[showcaseIdx];
-        document.getElementById('title-driver-name').textContent = driverName;
+        document.getElementById('title-driver-name').textContent = `${driverName} · ★ ${driverRating.toFixed(2)}`;
         document.getElementById('driver-name-input').value = driverName;
         document.getElementById('title-money').textContent = money.toLocaleString('ru-RU') + ' ₽';
         document.getElementById('hud-money').textContent = money.toLocaleString('ru-RU') + ' ₽';
@@ -616,7 +739,12 @@ function initGameLoop() {
     window.updateShowcaseUI();
     window.toggleFpsCounter(showFps);
 
-    window.togglePhone = function() { document.getElementById('driver-phone').classList.toggle('open'); };
+    window.togglePhone = function() {
+        isPhoneOpen = !isPhoneOpen;
+        document.getElementById('driver-phone').classList.toggle('open', isPhoneOpen);
+        if (isPhoneOpen) renderProApp();
+    };
+
     window.acceptOrder = function(idx) {
         initAudio();
         activeOrder = availableOrders[idx];
@@ -624,17 +752,21 @@ function initGameLoop() {
         targetMarker.visible = true;
         markerMat.color.setHex(0x22c55e);
         targetMarker.position.set(activeOrder.pickup.x, 0.08, activeOrder.pickup.z);
+        recalculateProRoute(carGroup.position.x, carGroup.position.z, activeOrder.pickup.x, activeOrder.pickup.z);
         stylePassengerMesh(activeOrder.profile);
         passengerGroup.position.set(activeOrder.pickup.x + 2.8, 0, activeOrder.pickup.z + 2.8);
         passengerGroup.visible = true;
-        setNavBanner(`ПОСАДКА: ${activeOrder.client.toUpperCase()} (${activeOrder.pickup.area})`);
+        setNavBanner(`КИКЛАУД ПРО · ПОДАЧА: ${activeOrder.client.toUpperCase()}`);
+        isPhoneOpen = false;
         document.getElementById('driver-phone').classList.remove('open');
-        renderPhoneOrders();
+        renderProApp();
     };
 
     window.cancelOrder = function() {
         activeOrder = null; missionStage = 'none';
         targetMarker.visible = false; passengerGroup.visible = false;
+        dynamicRoutePoints = new Array();
+        document.getElementById('navi-turn-pill').style.display = 'none';
         setNavBanner('');
         generateOrders();
     };
@@ -653,7 +785,8 @@ function initGameLoop() {
         gameMode = mode;
         document.querySelectorAll('#msec-modes .opt-card').forEach(el => el.classList.remove('selected'));
         document.getElementById('mode-' + mode).classList.add('selected');
-        activeOrder = null; passengerGroup.visible = false;
+        activeOrder = null; passengerGroup.visible = false; dynamicRoutePoints = new Array();
+        document.getElementById('navi-turn-pill').style.display = 'none';
         if (mode === 'freeroam') {
             missionStage = 'none'; targetMarker.visible = false;
             setNavBanner('');
@@ -672,7 +805,8 @@ function initGameLoop() {
         targetMarker.visible = true;
         markerMat.color.setHex(0x38bdf8);
         targetMarker.position.set(cp.x, 0.08, cp.z);
-        setNavBanner('ЧЕКПОИНТ ОТМЕЧЕН НА РАДАРЕ (+300 ₽)');
+        recalculateProRoute(carGroup.position.x, carGroup.position.z, cp.x, cp.z);
+        setNavBanner('ЧЕКПОИНТ ОТМЕЧЕН НА НАВИГАТОРЕ (+300 ₽)');
     }
 
     function renderGarage() {
@@ -763,6 +897,7 @@ function initGameLoop() {
         if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = true;
         if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = true;
         if (e.code === 'KeyH') playHorn();
+        if (e.code === 'KeyP') togglePhone();
     });
     window.addEventListener('keyup', e => {
         if (e.code === 'KeyW' || e.code === 'ArrowUp') input.gas = false;
@@ -815,6 +950,13 @@ function initGameLoop() {
                 frames = 0; fpsAcc = 0;
             }
         }
+
+        // Анимация поднятия 3D-смартфона «Киклауд Про» в руке водителя
+        const targetLift = isPhoneOpen ? 1 : 0;
+        phoneLiftProgress += (targetLift - phoneLiftProgress) * Math.min(1, dt * 10);
+        driverHandGroup.position.y = 0.72 + phoneLiftProgress * 0.42;
+        driverHandGroup.position.z = 0.44 + phoneLiftProgress * 0.14;
+        driverHandGroup.visible = phoneLiftProgress > 0.04;
 
         const blinkOn = Math.floor(now / 380) % 2 === 0;
         if (blinkerState !== 'none' && blinkOn !== prevBlinkOn) playRelayClick();
@@ -908,7 +1050,6 @@ function initGameLoop() {
         const hasFuel = fuel > 0.05;
         const towBtn = document.getElementById('tow-truck-btn');
 
-        // ПРИ ПУСТОМ БАКЕ: БЛОКИРУЕМ ДВИЖЕНИЕ ВПЕРЁД И ЗАДНИМ ХОДОМ + ПОКАЗЫВАЕМ ЭВАКУАТОР
         if (!hasFuel) {
             fuel = 0;
             speed *= Math.pow(0.05, dt);
@@ -1019,9 +1160,29 @@ function initGameLoop() {
             });
         }
 
+        // ДИНАМИЧЕСКИЙ ПЕРЕСЧЁТ МАРШРУТА «КИКЛАУД ПРО» В РЕАЛЬНОМ ВРЕМЕНИ
+        const turnPill = document.getElementById('navi-turn-pill');
         if (targetMarker.visible && !passengerAnim) {
             targetMarker.scale.setScalar(1 + Math.sin(now * 0.006) * 0.12);
+            if (now - lastRouteCalcTime > 250) {
+                lastRouteCalcTime = now;
+                recalculateProRoute(carGroup.position.x, carGroup.position.z, targetMarker.position.x, targetMarker.position.z);
+            }
+
             const distToM = Math.hypot(targetMarker.position.x - carGroup.position.x, targetMarker.position.z - carGroup.position.z);
+            const metersLeft = Math.round(distToM * 3);
+            const angleToDest = Math.atan2(targetMarker.position.x - carGroup.position.x, targetMarker.position.z - carGroup.position.z);
+            let relAng = angleToDest - heading;
+                        while (relAng > Math.PI) relAng -= Math.PI * 2;
+            while (relAng < -Math.PI) relAng += Math.PI * 2;
+
+            let arrowIcon = '↑ ПРЯМО';
+            if (relAng > 0.55) arrowIcon = '↰ НАЛЕВО';
+            else if (relAng < -0.55) arrowIcon = '↱ НАПРАВО';
+            else if (Math.abs(relAng) > 2.3) arrowIcon = '↺ РАЗВОРОТ';
+
+            turnPill.style.display = 'block';
+            turnPill.textContent = `${arrowIcon} · ${metersLeft} М`;
 
             if (missionStage === 'pickup' && distToM < 5.2 && kmh < 10) {
                 missionStage = 'anim_in'; speed = 0;
@@ -1035,6 +1196,7 @@ function initGameLoop() {
                         missionStage = 'dropoff';
                         markerMat.color.setHex(0xfacc15);
                         targetMarker.position.set(activeOrder.dropoff.x, 0.08, activeOrder.dropoff.z);
+                        recalculateProRoute(carGroup.position.x, carGroup.position.z, activeOrder.dropoff.x, activeOrder.dropoff.z);
                         setNavBanner(`В ПУТИ: ${activeOrder.dropoff.area.toUpperCase()}`);
                     }
                 };
@@ -1045,6 +1207,8 @@ function initGameLoop() {
                 const totalPay = completedOrder.reward + cleanTips;
 
                 activeOrder = null; targetMarker.visible = false;
+                dynamicRoutePoints = new Array();
+                turnPill.style.display = 'none';
                 passengerGroup.position.set(carGroup.position.x, 0, carGroup.position.z);
                 passengerGroup.visible = true;
                 setNavBanner('ВЫСАДКА ПАССАЖИРА...');
@@ -1058,10 +1222,11 @@ function initGameLoop() {
                         passengerGroup.visible = false;
                         missionStage = 'none';
                         money += totalPay;
+                        addPassengerReview(completedOrder.client, tripFines);
                         document.getElementById('hud-money').textContent = money.toLocaleString('ru-RU') + ' ₽';
                         saveGameProgress();
                         playCashSound();
-                        showToast(`ЗАКАЗ ЗАВЕРШЁН: +${totalPay} ₽`, true);
+                        showToast(`ЗАКАЗ ВЫПОЛНЕН: +${totalPay} ₽ · НОВЫЙ ОТЗЫВ В КИКЛАУД ПРО!`, true);
                         setNavBanner('');
                         generateOrders();
                     }
@@ -1072,6 +1237,8 @@ function initGameLoop() {
                 saveGameProgress();
                 playCashSound(); spawnNextCheckpoint();
             }
+        } else if (!targetMarker.visible) {
+            turnPill.style.display = 'none';
         }
 
         if (camMode === 0) {
@@ -1091,12 +1258,12 @@ function initGameLoop() {
             camera.lookAt(carGroup.position.x, 1.0, carGroup.position.z);
         }
 
-        mctx.clearRect(0, 0, 104, 104);
+        mctx.clearRect(0, 0, 114, 114);
         mctx.save();
-        mctx.translate(52, 52);
+        mctx.translate(57, 57);
         mctx.rotate(heading - Math.PI);
 
-        const scale = 0.28;
+        const scale = 0.30;
         mctx.fillStyle = '#0369a1';
         mctx.fillRect((RIVER_X - RIVER_WIDTH / 2 - carGroup.position.x) * scale, -280, RIVER_WIDTH * scale, 560);
 
@@ -1123,24 +1290,31 @@ function initGameLoop() {
         mctx.arc((ROUND_X - carGroup.position.x) * scale, (ROUND_Z - carGroup.position.z) * scale, 7.2 * scale, 0, Math.PI * 2);
         mctx.fill();
 
-        if (targetMarker.visible) {
-            const tx = (targetMarker.position.x - carGroup.position.x) * scale;
-            const tz = (targetMarker.position.z - carGroup.position.z) * scale;
+        if (targetMarker.visible && dynamicRoutePoints.length > 1) {
             mctx.strokeStyle = missionStage === 'pickup' ? '#22c55e' : '#facc15';
-            mctx.lineWidth = 2.5;
+            mctx.lineWidth = 3.2;
+            mctx.lineCap = 'round';
+            mctx.lineJoin = 'round';
             mctx.beginPath();
-            mctx.moveTo(0, 0); mctx.lineTo(tx, 0); mctx.lineTo(tx, tz);
+            dynamicRoutePoints.forEach((pt, idx) => {
+                const rx = (pt.x - carGroup.position.x) * scale;
+                const rz = (pt.z - carGroup.position.z) * scale;
+                if (idx === 0) mctx.moveTo(rx, rz);
+                else mctx.lineTo(rx, rz);
+            });
             mctx.stroke();
 
-            const clamped = Math.min(Math.hypot(tx, tz), 42);
+            const tx = (targetMarker.position.x - carGroup.position.x) * scale;
+            const tz = (targetMarker.position.z - carGroup.position.z) * scale;
+            const clamped = Math.min(Math.hypot(tx, tz), 46);
             const ang = Math.atan2(tz, tx);
             mctx.fillStyle = missionStage === 'pickup' ? '#22c55e' : (missionStage === 'dropoff' ? '#facc15' : '#38bdf8');
-            mctx.beginPath(); mctx.arc(Math.cos(ang) * clamped, Math.sin(ang) * clamped, 4.5, 0, Math.PI * 2); mctx.fill();
+            mctx.beginPath(); mctx.arc(Math.cos(ang) * clamped, Math.sin(ang) * clamped, 4.8, 0, Math.PI * 2); mctx.fill();
         }
         mctx.restore();
 
-        mctx.fillStyle = '#f59e0b';
-        mctx.beginPath(); mctx.moveTo(52, 45); mctx.lineTo(57, 57); mctx.lineTo(52, 54); mctx.lineTo(47, 57); mctx.closePath(); mctx.fill();
+        mctx.fillStyle = '#facc15';
+        mctx.beginPath(); mctx.moveTo(57, 49); mctx.lineTo(63, 62); mctx.lineTo(57, 59); mctx.lineTo(51, 62); mctx.closePath(); mctx.fill();
 
         renderer.render(scene, camera);
     }
@@ -1153,5 +1327,6 @@ function initGameLoop() {
 
     requestAnimationFrame(animate);
 }
+
 
     
