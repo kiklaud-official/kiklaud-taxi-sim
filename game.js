@@ -267,7 +267,7 @@ function initGameLoop() {
     taxiSign.position.set(0, 1.65, -0.18);
     carGroup.add(taxiSign);
     applyBrandBodyKit(initCar);
-// --- КОНЕЦ ЧАСТИ 1 ---
+// --- КОНЕЦ ЧАСТИ 1/3 ---
     // --- 2. ДЕТАЛИЗИРОВАННЫЙ 3D-САЛОН + РУКА СО СМАРТФОНОМ ---
     const cockpitGroup = new THREE.Group();
 
@@ -397,7 +397,7 @@ function initGameLoop() {
         saveGameProgress();
     };
 
-    // --- 3. РЕАЛИСТИЧНЫЕ 3D-ЛЮДИ (С РУКАМИ, НОГАМИ, ПЛЕЧАМИ И ШАГОМ) ---
+    // --- 3. РЕАЛИСТИЧНЫЕ 3D-ЛЮДИ (РУКИ, НОГИ, ПЛЕЧИ, АНИМАЦИЯ ШАГА) ---
     function createHumanMesh(shirtHex, pantsHex, hairHex, hasHat, skinHex) {
         const person = new THREE.Group();
         const skinMat = new THREE.MeshStandardMaterial({ color: skinHex || 0xf1c27d, roughness: 0.65 });
@@ -406,14 +406,12 @@ function initGameLoop() {
         const shoeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 });
         const hairMat = new THREE.MeshStandardMaterial({ color: hairHex, roughness: 0.85 });
 
-        // Торс и плечи
         const torso = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.56, 0.22), shirtMat);
         torso.position.y = 1.12;
         torso.castShadow = true;
         const shoulders = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.48, 10).rotateZ(Math.PI / 2), shirtMat);
         shoulders.position.y = 1.36;
 
-        // Шея и голова
         const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.10, 10), skinMat);
         neck.position.y = 1.44;
         const head = new THREE.Mesh(new THREE.SphereGeometry(0.135, 14, 14), skinMat);
@@ -427,7 +425,6 @@ function initGameLoop() {
         hat.position.y = 1.68;
         hat.visible = !!hasHat;
 
-        // Левая и правая руки (шарнир в плече для анимации)
         const leftArmPivot = new THREE.Group();
         leftArmPivot.position.set(-0.26, 1.36, 0);
         const lSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.28, 8), shirtMat);
@@ -444,7 +441,6 @@ function initGameLoop() {
         rHand.position.y = -0.39;
         rightArmPivot.add(rSleeve, rHand);
 
-        // Левая и правая ноги (шарнир в бедре + обувь)
         const leftLegPivot = new THREE.Group();
         leftLegPivot.position.set(-0.11, 0.84, 0);
         const lLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.06, 0.76, 10), pantsMat);
@@ -501,7 +497,7 @@ function initGameLoop() {
         passengerGroup.userData.hat.visible = !!pData.hat;
     }
 
-    // --- 4. ДЕТАЛИЗИРОВАННЫЕ МАШИНЫ ТРАФИКА + 100% ПРАВОСТОРОННЕЕ ДВИЖЕНИЕ ---
+    // --- 4. ДЕТАЛИЗИРОВАННЫЕ МАШИНЫ ТРАФИКА + ПРАВОСТОРОННЕЕ ДВИЖЕНИЕ ---
     const trafficCars = new Array();
     const pedestrians = new Array();
     const tColors = new Array(0x64748b, 0x1d4ed8, 0xb91c1c, 0xe2e8f0, 0x0f766e, 0xd97706, 0x334155, 0x0f172a, 0xf8fafc);
@@ -512,7 +508,6 @@ function initGameLoop() {
         tBody.castShadow = true;
         const tCabin = new THREE.Mesh(cabinGeo, glassMat);
 
-        // Решётка радиатора, номер и фары
         const grill = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.22, 0.06), trimMat);
         grill.position.set(0, 0.56, 2.42);
         const plate = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.10, 0.04), headLightMat);
@@ -555,7 +550,6 @@ function initGameLoop() {
     for (let i = 0; i < 45; i++) {
         const { tGroup, tBrakeMat, tWheels } = createTrafficCarMesh(tColors[i % tColors.length]);
 
-        // Первые 8 машин едут по кольцевой дороге МКАД (против часовой стрелки по правой полосе)
         if (i < 8) {
             const ang = (i / 8) * Math.PI * 2;
             const laneR = MKAD_RADIUS + 4.8;
@@ -573,13 +567,11 @@ function initGameLoop() {
         const roadIndex = ((i % 13) - 6) * BLOCK_SIZE + BLOCK_SIZE / 2;
 
         if (axis === 'x') {
-            // Движение по X: dir=+1 (Восток, +X) -> правая полоса z = roadIndex + 3.6; dir=-1 (Запад, -X) -> правая полоса z = roadIndex - 3.6
             const laneZ = roadIndex + dir * 3.6;
             const startX = -320 + ((i * 67) % 640);
             tGroup.position.set(startX, 0, laneZ);
             tGroup.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
         } else {
-            // Движение по Z: dir=+1 (Юг, +Z) -> правая полоса x = roadIndex - 3.6; dir=-1 (Север, -Z) -> правая полоса x = roadIndex + 3.6
             const laneX = roadIndex - dir * 3.6;
             const startZ = -320 + ((i * 73) % 640);
             tGroup.position.set(laneX, 0, startZ);
@@ -592,7 +584,6 @@ function initGameLoop() {
         });
     }
 
-    // 70 реалистичных пешеходов на тротуарах
     const pedShirtColors = new Array(0xef4444, 0x3b82f6, 0x10b981, 0xf59e0b, 0xa855f7, 0xec4899, 0x06b6d4, 0xf8fafc, 0x84cc16);
     const pedPantsColors = new Array(0x0f172a, 0x1e293b, 0x334155, 0x1e3a8a, 0x27272a);
     const pedHairColors = new Array(0x1c1917, 0x451a03, 0x78350f, 0xd97706, 0x94a3b8);
@@ -637,7 +628,7 @@ function initGameLoop() {
         saveGameProgress();
     };
     window.setTrafficDensity(trafficCount);
-
+// --- КОНЕЦ ЧАСТИ 2/3 ---
     // --- 5. НАВИГАТОР «КИКЛАУД ПРО» И ЭВАКУАТОР ---
     const markerGeo = new THREE.RingGeometry(2.3, 3.6, 32).rotateX(-Math.PI / 2);
     const markerMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide });
@@ -1148,7 +1139,6 @@ function initGameLoop() {
 
     let camMode = 0;
     window.cycleCamera = function() {
-        camMode = (
         camMode = (camMode + 1) % 3;
         cabinGlass.visible = (camMode !== 1);
         roofPanel.visible = (camMode !== 1);
