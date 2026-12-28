@@ -127,75 +127,85 @@ function initGameLoop() {
     carGroup.add(chassisPivot);
 
     const initCar = CARS_DB.find(c => c.id === activeCarId) || CARS_DB[0];
-    const bodyMat = new THREE.MeshStandardMaterial({
-        color: initCar.color,
-        metalness: 0.72,
-        roughness: 0.16
-    });
-    const glassMat = new THREE.MeshStandardMaterial({
-        color: 0x070b14, metalness: 0.92, roughness: 0.08, transparent: true, opacity: 0.65
-    });
+    const bodyMat = new THREE.MeshStandardMaterial({ color: initCar.color, metalness: 0.72, roughness: 0.16 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x070b14, metalness: 0.92, roughness: 0.08, transparent: true, opacity: 0.65 });
     const trimMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.45 });
     const leatherMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45 });
     const chromeMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.94, roughness: 0.12 });
     const caliperMat = new THREE.MeshStandardMaterial({ color: 0xef4444, metalness: 0.65, roughness: 0.25 });
     const rotorMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.88, roughness: 0.28 });
 
-    const exteriorBodyGroup = new THREE.Group();
-    chassisPivot.add(exteriorBodyGroup);
+    // ОБЩИЕ ГЕОМЕТРИИ КУЗОВА (ДЛЯ ИГРОКА И ТРАФИКА)
+    const CAR_GEOS = {};
 
-    // 1. Центральный монокок
     const coreShape = new THREE.Shape();
     coreShape.moveTo(-1.35, 0.28); coreShape.lineTo(-1.35, 0.96);
     coreShape.lineTo(1.15, 0.96); coreShape.lineTo(1.15, 0.28); coreShape.closePath();
-    const coreGeo = new THREE.ExtrudeGeometry(coreShape, { depth: 1.72, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.11, bevelThickness: 0.11 });
-    coreGeo.translate(0, 0, -0.86); coreGeo.rotateY(-Math.PI / 2);
-    const coreBody = new THREE.Mesh(coreGeo, bodyMat); coreBody.castShadow = true;
+    CAR_GEOS.core = new THREE.ExtrudeGeometry(coreShape, { depth: 1.72, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.11, bevelThickness: 0.11 });
+    CAR_GEOS.core.translate(0, 0, -0.86); CAR_GEOS.core.rotateY(-Math.PI / 2);
 
-    // 2. Рельефный капот
     const hoodShape = new THREE.Shape();
     hoodShape.moveTo(1.05, 0.56); hoodShape.lineTo(1.05, 0.96);
     hoodShape.quadraticCurveTo(1.75, 0.92, 2.34, 0.68); hoodShape.lineTo(2.34, 0.54); hoodShape.closePath();
-    const hoodGeo = new THREE.ExtrudeGeometry(hoodShape, { depth: 1.62, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.09, bevelThickness: 0.09 });
-    hoodGeo.translate(0, 0, -0.81); hoodGeo.rotateY(-Math.PI / 2);
-    const hoodMesh = new THREE.Mesh(hoodGeo, bodyMat); hoodMesh.castShadow = true;
+    CAR_GEOS.hood = new THREE.ExtrudeGeometry(hoodShape, { depth: 1.62, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.09, bevelThickness: 0.09 });
+    CAR_GEOS.hood.translate(0, 0, -0.81); CAR_GEOS.hood.rotateY(-Math.PI / 2);
 
-    const hoodPowerDome = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.05, 1.05), bodyMat);
-    hoodPowerDome.position.set(0, 0.92, 1.62); hoodPowerDome.rotation.x = 0.14;
-
-    // 3. Передний бампер со сплиттером
     const fBumperShape = new THREE.Shape();
     fBumperShape.moveTo(2.18, 0.25); fBumperShape.lineTo(2.18, 0.68);
     fBumperShape.quadraticCurveTo(2.48, 0.58, 2.42, 0.25); fBumperShape.closePath();
-    const fBumperGeo = new THREE.ExtrudeGeometry(fBumperShape, { depth: 1.76, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.10, bevelThickness: 0.10 });
-    fBumperGeo.translate(0, 0, -0.88); fBumperGeo.rotateY(-Math.PI / 2);
-    const frontBumperMesh = new THREE.Mesh(fBumperGeo, bodyMat);
+    CAR_GEOS.fBumper = new THREE.ExtrudeGeometry(fBumperShape, { depth: 1.76, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.10, bevelThickness: 0.10 });
+    CAR_GEOS.fBumper.translate(0, 0, -0.88); CAR_GEOS.fBumper.rotateY(-Math.PI / 2);
 
-    const frontLip = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.06, 0.26), trimMat); frontLip.position.set(0, 0.24, 2.42);
-    const lowerIntake = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.14, 0.08), trimMat); lowerIntake.position.set(0, 0.34, 2.46);
-
-    // 4. Крышка багажника и задний бампер с диффузором и 4 трубами
     const trunkShape = new THREE.Shape();
     trunkShape.moveTo(-2.36, 0.56); trunkShape.quadraticCurveTo(-2.34, 0.98, -1.68, 0.99);
     trunkShape.lineTo(-1.25, 0.97); trunkShape.lineTo(-1.25, 0.56); trunkShape.closePath();
-    const trunkGeo = new THREE.ExtrudeGeometry(trunkShape, { depth: 1.66, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.09, bevelThickness: 0.09 });
-    trunkGeo.translate(0, 0, -0.83); trunkGeo.rotateY(-Math.PI / 2);
-    const trunkMesh = new THREE.Mesh(trunkGeo, bodyMat);
+    CAR_GEOS.trunk = new THREE.ExtrudeGeometry(trunkShape, { depth: 1.66, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.09, bevelThickness: 0.09 });
+    CAR_GEOS.trunk.translate(0, 0, -0.83); CAR_GEOS.trunk.rotateY(-Math.PI / 2);
 
     const rBumperShape = new THREE.Shape();
     rBumperShape.moveTo(-2.40, 0.25); rBumperShape.lineTo(-2.42, 0.64);
     rBumperShape.lineTo(-2.12, 0.64); rBumperShape.lineTo(-2.12, 0.25); rBumperShape.closePath();
-    const rBumperGeo = new THREE.ExtrudeGeometry(rBumperShape, { depth: 1.76, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.10, bevelThickness: 0.10 });
-    rBumperGeo.translate(0, 0, -0.88); rBumperGeo.rotateY(-Math.PI / 2);
-    const rearBumperMesh = new THREE.Mesh(rBumperGeo, bodyMat);
+    CAR_GEOS.rBumper = new THREE.ExtrudeGeometry(rBumperShape, { depth: 1.76, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.10, bevelThickness: 0.10 });
+    CAR_GEOS.rBumper.translate(0, 0, -0.88); CAR_GEOS.rBumper.rotateY(-Math.PI / 2);
 
+    const sedanCabinShape = new THREE.Shape();
+    sedanCabinShape.moveTo(-1.72, 0.94); sedanCabinShape.quadraticCurveTo(-1.26, 1.44, -0.58, 1.48);
+    sedanCabinShape.lineTo(0.26, 1.48); sedanCabinShape.quadraticCurveTo(0.84, 1.24, 1.24, 0.94); sedanCabinShape.closePath();
+    CAR_GEOS.sedanCabin = new THREE.ExtrudeGeometry(sedanCabinShape, { depth: 1.44, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.08, bevelThickness: 0.08 });
+    CAR_GEOS.sedanCabin.translate(0, 0, -0.72); CAR_GEOS.sedanCabin.rotateY(-Math.PI / 2);
+
+    const suvLowerShape = new THREE.Shape();
+    suvLowerShape.moveTo(-2.22, 0.36); suvLowerShape.lineTo(-2.26, 1.15);
+    suvLowerShape.lineTo(1.10, 1.15); suvLowerShape.lineTo(2.26, 1.05); suvLowerShape.lineTo(2.30, 0.36); suvLowerShape.closePath();
+    CAR_GEOS.suvLower = new THREE.ExtrudeGeometry(suvLowerShape, { depth: 1.84, bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: 0.08, bevelThickness: 0.08 });
+    CAR_GEOS.suvLower.translate(0, 0, -0.92); CAR_GEOS.suvLower.rotateY(-Math.PI / 2);
+
+    const suvCabinShape = new THREE.Shape();
+    suvCabinShape.moveTo(-2.14, 1.12); suvCabinShape.lineTo(-2.08, 1.88);
+    suvCabinShape.lineTo(0.62, 1.88); suvCabinShape.lineTo(1.12, 1.12); suvCabinShape.closePath();
+    CAR_GEOS.suvCabin = new THREE.ExtrudeGeometry(suvCabinShape, { depth: 1.66, bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: 0.05, bevelThickness: 0.05 });
+    CAR_GEOS.suvCabin.translate(0, 0, -0.83); CAR_GEOS.suvCabin.rotateY(-Math.PI / 2);
+
+    const exteriorBodyGroup = new THREE.Group();
+    chassisPivot.add(exteriorBodyGroup);
+
+    const coreBody = new THREE.Mesh(CAR_GEOS.core, bodyMat); coreBody.castShadow = true;
+    const hoodMesh = new THREE.Mesh(CAR_GEOS.hood, bodyMat); hoodMesh.castShadow = true;
+    const hoodPowerDome = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.05, 1.05), bodyMat);
+    hoodPowerDome.position.set(0, 0.92, 1.62); hoodPowerDome.rotation.x = 0.14;
+
+    const frontBumperMesh = new THREE.Mesh(CAR_GEOS.fBumper, bodyMat);
+    const frontLip = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.06, 0.26), trimMat); frontLip.position.set(0, 0.24, 2.42);
+    const lowerIntake = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.14, 0.08), trimMat); lowerIntake.position.set(0, 0.34, 2.46);
+
+    const trunkMesh = new THREE.Mesh(CAR_GEOS.trunk, bodyMat);
+    const rearBumperMesh = new THREE.Mesh(CAR_GEOS.rBumper, bodyMat);
     const rearDiffuser = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.15, 0.16), trimMat); rearDiffuser.position.set(0, 0.29, -2.46);
     [-0.68, -0.52, 0.52, 0.68].forEach(ex => {
         const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.22, 10).rotateX(Math.PI / 2), chromeMat);
         pipe.position.set(ex, 0.27, -2.51); exteriorBodyGroup.add(pipe);
     });
 
-    // 5. Крылья, пороги, ручки дверей и боковые зеркала на ножках
     [-0.92, 0.92].forEach(fx => {
         const fFender = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.44, 1.15), bodyMat); fFender.position.set(fx, 0.68, 1.42);
         const rFender = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.48, 1.25), bodyMat); rFender.position.set(fx, 0.72, -1.42);
@@ -217,33 +227,13 @@ function initGameLoop() {
         exteriorBodyGroup.add(fFender, rFender, sideSkirt, mirrorGroup);
     });
 
-    // 6. Остеклённая кабина и крыша
-    const sedanCabinShape = new THREE.Shape();
-    sedanCabinShape.moveTo(-1.72, 0.94); sedanCabinShape.quadraticCurveTo(-1.26, 1.44, -0.58, 1.48);
-    sedanCabinShape.lineTo(0.26, 1.48); sedanCabinShape.quadraticCurveTo(0.84, 1.24, 1.24, 0.94); sedanCabinShape.closePath();
-
-    const sedanCabinGeo = new THREE.ExtrudeGeometry(sedanCabinShape, { depth: 1.44, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.08, bevelThickness: 0.08 });
-    sedanCabinGeo.translate(0, 0, -0.72); sedanCabinGeo.rotateY(-Math.PI / 2);
-    const cabinGlass = new THREE.Mesh(sedanCabinGeo, glassMat);
-
+    const cabinGlass = new THREE.Mesh(CAR_GEOS.sedanCabin, glassMat);
     const roofPanel = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.05, 1.15), bodyMat); roofPanel.position.set(0, 1.54, -0.22);
+    const suvChassisMesh = new THREE.Mesh(CAR_GEOS.suvLower, bodyMat); suvChassisMesh.visible = false;
 
-    const suvLowerShape = new THREE.Shape();
-    suvLowerShape.moveTo(-2.22, 0.36); suvLowerShape.lineTo(-2.26, 1.15);
-    suvLowerShape.lineTo(1.10, 1.15); suvLowerShape.lineTo(2.26, 1.05); suvLowerShape.lineTo(2.30, 0.36); suvLowerShape.closePath();
-    const suvLowerGeo = new THREE.ExtrudeGeometry(suvLowerShape, { depth: 1.84, bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: 0.08, bevelThickness: 0.08 });
-    suvLowerGeo.translate(0, 0, -0.92); suvLowerGeo.rotateY(-Math.PI / 2);
-
-    const suvCabinShape = new THREE.Shape();
-    suvCabinShape.moveTo(-2.14, 1.12); suvCabinShape.lineTo(-2.08, 1.88);
-    suvCabinShape.lineTo(0.62, 1.88); suvCabinShape.lineTo(1.12, 1.12); suvCabinShape.closePath();
-    const suvCabinGeo = new THREE.ExtrudeGeometry(suvCabinShape, { depth: 1.66, bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: 0.05, bevelThickness: 0.05 });
-    suvCabinGeo.translate(0, 0, -0.83); suvCabinGeo.rotateY(-Math.PI / 2);
-
-    const suvChassisMesh = new THREE.Mesh(suvLowerGeo, bodyMat); suvChassisMesh.visible = false;
     exteriorBodyGroup.add(coreBody, hoodMesh, hoodPowerDome, frontBumperMesh, frontLip, lowerIntake, trunkMesh, rearBumperMesh, rearDiffuser, cabinGlass, roofPanel, suvChassisMesh);
 
-    // 7. Фары с LED-линзами и эффектом свечения
+    // Фары с LED-линзами и эффектом свечения
     const headLightMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     const drlMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
     const brakeLightMat = new THREE.MeshBasicMaterial({ color: 0x991b1b });
@@ -282,7 +272,6 @@ function initGameLoop() {
     const rtRear = rtFront.clone(); rtRear.position.set(-0.92, 0.78, -2.44);
     exteriorBodyGroup.add(ltFront, ltRear, rtFront, rtRear);
 
-    // 8. Решётка радиатора, спойлер, шашки и 3D-салон
     const brandKitGroup = new THREE.Group();
     exteriorBodyGroup.add(brandKitGroup);
 
@@ -329,7 +318,7 @@ function initGameLoop() {
         coreBody.visible = !isSuv; hoodMesh.visible = !isSuv; hoodPowerDome.visible = !isSuv;
         frontBumperMesh.visible = !isSuv; trunkMesh.visible = !isSuv; rearBumperMesh.visible = !isSuv;
         suvChassisMesh.visible = isSuv;
-        cabinGlass.geometry = isSuv ? suvCabinGeo : sedanCabinGeo;
+        cabinGlass.geometry = isSuv ? CAR_GEOS.suvCabin : CAR_GEOS.sedanCabin;
         chassisPivot.scale.set(isSuv ? 1.05 : 1.0, isCoupe ? 0.90 : (isSuv ? 1.04 : 1.0), isCoupe ? 1.03 : 0.98);
         roofPanel.position.set(0, isSuv ? 1.92 : 1.54, isSuv ? -0.72 : -0.22);
         roofPanel.scale.set(isSuv ? 1.15 : 1.0, 1, isSuv ? 2.2 : 1.0);
@@ -429,8 +418,8 @@ function initGameLoop() {
     let camMode = 0;
     chassisPivot.add(cockpitGroup);
     applyBrandBodyKit(initCar);
-// --- END GAME PART 1 ---
-    // --- МНОГОСПИЦЕВЫЕ ЛИТЫЕ ДИСКИ С ВЕНТИЛИРУЕМЫМИ ТОРМОЗНЫМИ РОТОРАМИ И КРАСНЫМИ СУППОРТАМИ ---
+
+    // ДИСКИ, ТОРМОЗНЫЕ РОТОРЫ И КРАСНЫЕ СУППОРТЫ
     const wheels = [];
     const tireGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.30, 22).rotateZ(Math.PI / 2);
     const tireMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85 });
@@ -543,9 +532,9 @@ function initGameLoop() {
         const tGroup = new THREE.Group();
         const tMat = new THREE.MeshStandardMaterial({ color: colorHex, metalness: 0.7, roughness: 0.18 });
         if (isSuvModel) {
-            tGroup.add(new THREE.Mesh(suvLowerGeo, tMat), new THREE.Mesh(suvCabinGeo, glassMat));
+            tGroup.add(new THREE.Mesh(CAR_GEOS.suvLower, tMat), new THREE.Mesh(CAR_GEOS.suvCabin, glassMat));
         } else {
-            tGroup.add(new THREE.Mesh(coreGeo, tMat), new THREE.Mesh(hoodGeo, tMat), new THREE.Mesh(trunkGeo, tMat), new THREE.Mesh(frontBumperGeo, tMat), new THREE.Mesh(rearBumperGeo, tMat), new THREE.Mesh(sedanCabinGeo, glassMat));
+            tGroup.add(new THREE.Mesh(CAR_GEOS.core, tMat), new THREE.Mesh(CAR_GEOS.hood, tMat), new THREE.Mesh(CAR_GEOS.trunk, tMat), new THREE.Mesh(CAR_GEOS.fBumper, tMat), new THREE.Mesh(CAR_GEOS.rBumper, tMat), new THREE.Mesh(CAR_GEOS.sedanCabin, glassMat));
         }
         const tBrakeMat = new THREE.MeshBasicMaterial({ color: 0x7f1d1d });
         const tTail = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.14, 0.08), tBrakeMat); tTail.position.set(0, 0.78, -2.44);
@@ -616,7 +605,7 @@ function initGameLoop() {
         saveGameProgress();
     };
     window.setTrafficDensity(trafficCount);
-
+// --- HALF 1 END ---
     // --- 5. A* НАВИГАТОР ПО ДОРОГАМ ---
     const markerGeo = new THREE.RingGeometry(2.3, 3.6, 24).rotateX(-Math.PI / 2);
     const markerMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide });
@@ -997,7 +986,7 @@ function initGameLoop() {
             `).join('')}
         `;
     }
-// --- END GAME PART 2 ---
+// --- END PART 2A ---
     // --- 8. BATTLE PASS, НЕДВИЖИМОСТЬ, ГАРАЖ И ТЮНИНГ ---
     window.buyBattlePassPremium = function() {
         if (bpPremium) return;
@@ -1264,7 +1253,7 @@ function initGameLoop() {
         completedTrips++;
         saveGameProgress();
     }
-// --- END GAME PART 3A ---
+
     window.buyOrToggleTuning = function(type) {
         const tune = getCarTuning(activeCarId);
         if (type === 'engine') {
