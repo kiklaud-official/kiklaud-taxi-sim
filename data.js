@@ -19,12 +19,11 @@ let autoTaxEnabled = true;
 let dailyGoalDone = false;
 let collectedGiftIds = [];
 
-// Одежда персонажа, стили телефона и улучшения бизнесов
 let activeOutfitId = 'casual';
 let unlockedOutfits = ['casual'];
 let activePhoneStyle = 'default';
 let unlockedPhoneStyles = ['default'];
-let businessUpgrades = {}; // { estateId: level (0..3) }
+let businessUpgrades = {};
 let freeTuningCoupons = 0;
 
 let kcShopOwned = [];
@@ -41,8 +40,8 @@ let driverName = 'Гражданин #01';
 let driverRating = 5.0;
 let completedTrips = 0;
 let driverReviews = [
-    { author: 'Анна', stars: 5, text: 'Доехали аккуратно мимо Kiklaud Arena, всё супер!', tag: 'Аккуратность' },
-    { author: 'Дмитрий', stars: 5, text: 'Отлично знает все небоскрёбы и ЖК Южный.', tag: 'Знание города' },
+    { author: 'Анна', stars: 5, text: 'Доехали аккуратно по Московскому проспекту до Аэропорта!', tag: 'Аккуратность' },
+    { author: 'Дмитрий', stars: 5, text: 'Отлично знает квартал Canary Wharf и набережную Темзы.', tag: 'Знание города' },
     { author: 'Елена', stars: 5, text: 'Вежливый водитель, спасибо за поездку!', tag: 'Вежливость' }
 ];
 
@@ -73,41 +72,36 @@ const OUTFITS_DB = [
 ];
 
 const PHONE_STYLES_DB = [
-    { id: 'default', name: 'Классический Графит',   cssClass: '',             price: 0 },
-    { id: 'cyber',   name: 'Кибер-Неон Blue',       cssClass: 'style-cyber',  price: 35000 },
-    { id: 'carbon',  name: 'Спорт Карбон Red',      cssClass: 'style-carbon', price: 55000 },
-    { id: 'gold',    name: 'Золотой VIP Titanium',  cssClass: 'style-gold',   price: 0 }
+    { id: 'default', name: 'Классический Графит',  cssClass: '',             price: 0 },
+    { id: 'cyber',   name: 'Кибер-Неон Blue',      cssClass: 'style-cyber',  price: 35000 },
+    { id: 'carbon',  name: 'Спорт Карбон Red',     cssClass: 'style-carbon', price: 55000 },
+    { id: 'gold',    name: 'Золотой VIP Titanium', cssClass: 'style-gold',   price: 0 }
 ];
 
 const JOBS_DB = [
-    { id: 'taxi',      name: 'Водитель такси «Киклауд Про»', payInfo: 'От 300 ₽ до 4 500 ₽ за заказ', desc: 'Перевозка пассажиров по огромному открытому миру.' },
-    { id: 'logistics', name: 'Логист / Доставка ВкусВилл',   payInfo: '2 800 ₽ – 6 500 ₽ за рейс',    desc: 'Перевозка партий продуктов на фургонах Sprinter и легковых авто.' },
-    { id: 'cash',      name: 'Инкассатор «СберБанка»',        payInfo: '4 200 ₽ – 8 000 ₽ за маршрут', desc: 'Перевозка кассет между отделениями СберБанка.' },
-    { id: 'medic',     name: 'Водитель Скорой помощи',       payInfo: '3 500 ₽ – 7 200 ₽ за вызов',   desc: 'Экстренная доставка пациентов в Городскую Больницу.' },
-    { id: 'builder',   name: 'Строитель на стройплощадке',   payInfo: '1 800 ₽ за смену пешком',      desc: 'Работа пешком на стройках небоскрёбов.' }
+    { id: 'taxi',      name: 'Водитель такси «Киклауд Про»', payInfo: 'От 300 ₽ до 6 500 ₽ за заказ', desc: 'Перевозка пассажиров по 5 городам, в Аэропорт и Canary Wharf.' },
+    { id: 'logistics', name: 'Логист / Доставка ВкусВилл',   payInfo: '2 800 ₽ – 7 500 ₽ за рейс',    desc: 'Перевозка партий грузов на фургонах Sprinter.' },
+    { id: 'cash',      name: 'Инкассатор «СберБанка»',        payInfo: '4 200 ₽ – 8 500 ₽ за маршрут', desc: 'Перевозка кассет между отделениями СберБанка.' },
+    { id: 'medic',     name: 'Водитель Скорой помощи',       payInfo: '3 500 ₽ – 7 800 ₽ за вызов',   desc: 'Экстренная доставка пациентов в Современный Госпиталь.' },
+    { id: 'builder',   name: 'Строитель на стройплощадке',   payInfo: '1 800 ₽ за смену пешком',      desc: 'Работа пешком на строительных объектах.' }
 ];
 
+// АВТОПАРК ИЗ ВАШИХ РЕФЕРЕНСОВ
 const CARS_DB = [
-    { id: 'vaz2107',    name: 'ВАЗ-2107 Классика (1998)',     tariff: 'Эконом-',  price: 0,        rentPerMin: 0,    maxSpd: 29, accel: 13, fuelRate: 1.55, color: 0xb45309, bodyType: 'sedan',      grill: 'lada',     owned: true },
-    { id: 'granta',     name: 'Lada Granta FL',               tariff: 'Эконом',   price: 980000,   rentPerMin: 350,  maxSpd: 40, accel: 24, fuelRate: 1.00, color: 0xfacc15, bodyType: 'sedan',      grill: 'lada',     owned: false },
-    { id: 'rio',        name: 'Kia Rio X-Line',               tariff: 'Эконом',   price: 1650000,  rentPerMin: 520,  maxSpd: 43, accel: 26, fuelRate: 0.95, color: 0xf8fafc, bodyType: 'sedan',      grill: 'kia',      owned: false },
-    { id: 'octavia',    name: 'Skoda Octavia A8',             tariff: 'Комфорт',  price: 2850000,  rentPerMin: 890,  maxSpd: 50, accel: 31, fuelRate: 0.90, color: 0xf8fafc, bodyType: 'liftback',   grill: 'skoda',    owned: false },
-    { id: 'sprinter',   name: 'Mercedes-Benz Sprinter VIP',   tariff: 'Комфорт+', price: 4200000,  rentPerMin: 1200, maxSpd: 44, accel: 25, fuelRate: 1.25, color: 0xf8fafc, bodyType: 'van',        grill: 'mercedes', owned: false },
-    { id: 'camry',      name: 'Toyota Camry XV70 3.5',        tariff: 'Комфорт+', price: 4400000,  rentPerMin: 1350, maxSpd: 56, accel: 35, fuelRate: 1.15, color: 0x0f172a, bodyType: 'sedan',      grill: 'toyota',   owned: false },
-    { id: 'bmwm4',      name: 'BMW M4 F82 Competition',       tariff: 'Бизнес',   price: 9800000,  rentPerMin: 2450, maxSpd: 65, accel: 44, fuelRate: 1.32, color: 0x0284c7, bodyType: 'sport',      grill: 'bmw',      owned: false },
-    { id: 'cybertruck', name: 'Tesla Cybertruck AWD',         tariff: 'Бизнес',   price: 12500000, rentPerMin: 2950, maxSpd: 62, accel: 48, fuelRate: 0.50, color: 0x94a3b8, bodyType: 'cybertruck', grill: 'tesla',    owned: false },
-    { id: 'eclass',     name: 'Mercedes-AMG E63 S',           tariff: 'Бизнес',   price: 13200000, rentPerMin: 3100, maxSpd: 65, accel: 43, fuelRate: 1.35, color: 0x090d16, bodyType: 'sport',      grill: 'mercedes', owned: false },
-    { id: 'audir8',     name: 'Audi R8 V10 Spyder',           tariff: 'Премиум',  price: 19500000, rentPerMin: 4400, maxSpd: 72, accel: 51, fuelRate: 1.45, color: 0xdc2626, bodyType: 'cabrio',     grill: 'audi',     owned: false },
-    { id: 'g63',        name: 'Mercedes-Benz G63 AMG',        tariff: 'Премиум',  price: 27500000, rentPerMin: 5800, maxSpd: 65, accel: 45, fuelRate: 1.50, color: 0x111827, bodyType: 'suv',        grill: 'mercedes', owned: false },
-    { id: 'jesko',      name: 'Koenigsegg Jesko [KC]',        tariff: 'Премиум',  price: 0,        rentPerMin: 0,    maxSpd: 78, accel: 56, fuelRate: 1.10, color: 0xfacc15, bodyType: 'coupe',      grill: 'porsche',  owned: false, kcOnly: true }
+    { id: 'bmwm4',      name: 'BMW M4 F82 Competition',     tariff: 'Бизнес',   price: 0,        rentPerMin: 0,    maxSpd: 65, accel: 44, fuelRate: 1.15, color: 0x0284c7, bodyType: 'sport',      grill: 'bmw',      owned: true },
+    { id: 'sprinter',   name: 'Mercedes-Benz Sprinter VIP', tariff: 'Комфорт+', price: 4200000,  rentPerMin: 1200, maxSpd: 46, accel: 26, fuelRate: 1.10, color: 0xf8fafc, bodyType: 'van',        grill: 'mercedes', owned: false },
+    { id: 'cybertruck', name: 'Tesla Cybertruck AWD',       tariff: 'Бизнес',   price: 12500000, rentPerMin: 2950, maxSpd: 64, accel: 48, fuelRate: 0.50, color: 0x94a3b8, bodyType: 'cybertruck', grill: 'tesla',    owned: false },
+    { id: 'audir8',     name: 'Audi R8 V10 Spyder',         tariff: 'Премиум',  price: 19500000, rentPerMin: 4400, maxSpd: 73, accel: 52, fuelRate: 1.35, color: 0xdc2626, bodyType: 'cabrio',     grill: 'audi',     owned: false },
+    { id: 'g63',        name: 'Mercedes-Benz G63 AMG',      tariff: 'Премиум',  price: 27500000, rentPerMin: 5800, maxSpd: 66, accel: 46, fuelRate: 1.40, color: 0x111827, bodyType: 'suv',        grill: 'mercedes', owned: false },
+    { id: 'jesko',      name: 'Koenigsegg Jesko [KC]',      tariff: 'Премиум',  price: 0,        rentPerMin: 0,    maxSpd: 78, accel: 56, fuelRate: 1.00, color: 0xfacc15, bodyType: 'coupe',      grill: 'porsche',  owned: false, kcOnly: true }
 ];
-let activeCarId = 'vaz2107';
+let activeCarId = 'bmwm4';
 
 const USED_CARS_MARKET_DB = [
-    { id: 'used_granta',   carId: 'granta',   title: 'Lada Granta FL (2021 · Пробег 78 000 км)',       price: 640000,  seller: 'Игорь_77',   note: 'После такси, обслужена, на ходу' },
-    { id: 'used_rio',      carId: 'rio',      title: 'Kia Rio X-Line (2020 · Пробег 94 000 км)',       price: 1120000, seller: 'Макс_Drive', note: 'Один владелец, чистый салон' },
-    { id: 'used_sprinter', carId: 'sprinter', title: 'Mercedes-Benz Sprinter (2019 · Пробег 142 000)', price: 2750000, seller: 'Логист_МСК', note: 'Идеален для доставки и трансферов' },
-    { id: 'used_bmwm4',    carId: 'bmwm4',    title: 'BMW M4 F82 (2018 · Пробег 54 000 км)',          price: 6900000, seller: 'Артём_M4',   note: 'Карбон-пакет, без ДТП' }
+    { id: 'used_sprinter', carId: 'sprinter',   title: 'Mercedes-Benz Sprinter (2020 · Пробег 92 000 км)',  price: 2850000,  seller: 'Логист_МСК', note: 'VIP-салон, идеален для трансфера в Аэропорт' },
+    { id: 'used_cyber',    carId: 'cybertruck', title: 'Tesla Cybertruck AWD (2024 · Пробег 18 000 км)',    price: 9400000,  seller: 'Илон_777',   note: 'Бронированный кузов, запас хода 100%' },
+    { id: 'used_audir8',   carId: 'audir8',     title: 'Audi R8 V10 Spyder (2021 · Пробег 24 000 км)',      price: 14800000, seller: 'Артём_R8',   note: 'Открытый верх, идеальное состояние' },
+    { id: 'used_g63',      carId: 'g63',        title: 'Mercedes-Benz G63 AMG (2022 · Пробег 31 000 км)',   price: 21500000, seller: 'Гелик_01',   note: 'Полный пакет AMG, без ДТП' }
 ];
 
 const KC_SHOP_DB = [
@@ -119,82 +113,59 @@ const KC_SHOP_DB = [
 
 const BP_QUESTS_DB = [
     { id: 'q_trips_3',   title: 'Рабочая смена',        desc: 'Выполните 3 заказа или рабочих рейса',      key: 'trips',            target: 3,     xp: 180, coins: 35 },
-    { id: 'q_dist_10',   title: 'Междугородний пробег', desc: 'Проедьте 10 км по дорогам и шоссе',         key: 'distanceKm',       target: 10,    xp: 220, coins: 45 },
+    { id: 'q_dist_10',   title: 'Междугородний пробег', desc: 'Проедьте 10 км по проспектам и шоссе',      key: 'distanceKm',       target: 10,    xp: 220, coins: 45 },
     { id: 'q_int_2',     title: 'Пешая прогулка',       desc: 'Выйдите из авто и зайдите в 2 здания',      key: 'interiorsVisited', target: 2,     xp: 150, coins: 30 },
     { id: 'q_stunt_2',   title: 'Каскадёр Kiklaud',     desc: 'Совершите 2 прыжка с трюковых трамплинов',  key: 'stuntsDone',       target: 2,     xp: 200, coins: 40 },
     { id: 'q_earn_15k',  title: 'Первый капитал',       desc: 'Заработайте 15 000 ₽ на любой работе',      key: 'earnedMoney',      target: 15000, xp: 260, coins: 60 }
 ];
 
 const ESTATE_DB = [
-    { id: 'house_south',  type: 'Квартира', name: 'ЖК Южный · 1-комн. кв. (Южный б-р)',      price: 3800000,  income: 1200,  gx: -2,  gz: 8,   desc: 'Уютная квартира в ЖК Южный рядом со стадионом' },
-    { id: 'biz_coffee',   type: 'Бизнес',   name: 'Кофейня «Kiklaud Coffee & Donuts»',       price: 5200000,  income: 2200,  gx: 2,   gz: 3,   desc: 'Стильная кофейня с панорамными окнами в центре' },
-    { id: 'biz_vv',       type: 'Бизнес',   name: 'Супермаркет «ВкусВилл» (ул. Королёва)',    price: 6800000,  income: 2900,  gx: -4,  gz: -2,  desc: 'Популярный супермаркет с постоянным потоком покупателей' },
-    { id: 'house_villa',  type: 'Дом',      name: 'Коттедж №7 · Oakwood Villas',            price: 9200000,  income: 3800,  gx: -11, gz: 8,   desc: 'Частный дом с зелёным газоном и забором' },
-    { id: 'house_sky1',   type: 'Квартира', name: 'Кондоминиум «Skyline Tower» · 24 этаж',   price: 12500000, income: 5400,  gx: 4,   gz: -2,  desc: 'Элитные апартаменты в высотном небоскрёбе-кондоминиуме' },
-    { id: 'biz_wash',     type: 'Бизнес',   name: 'Автомойка и Детейлинг «Crystal Wash»',   price: 15500000, income: 7500,  gx: 5,   gz: 5,   desc: 'Круглосуточная автомойка на Заводской улице' },
-    { id: 'biz_cafe',     type: 'Бизнес',   name: 'Ресторан «Красногорск Меню» (Ильинское ш.)', price: 22000000, income: 11500, gx: 3,   gz: -4,  desc: 'Семейный ресторан с летней верандой' },
-    { id: 'house_novo',   type: 'Дом',      name: 'Вилла №3 · Pine Creek (Novograd)',       price: 26500000, income: 13800, gx: 15,  gz: -6,  desc: 'Загородный коттедж с участком во втором городе' },
-    { id: 'biz_arena',    type: 'Бизнес',   name: 'Фан-шоп и Кафе «Kiklaud Arena»',         price: 34000000, income: 18500, gx: 6,   gz: 8,   desc: 'Прибыльный спорт-бар и магазин атрибутики у стадиона' },
-    { id: 'house_sev',    type: 'Квартира', name: 'Пентхаус · Severny Grad Condominium',    price: 42000000, income: 23000, gx: -12, gz: -26, desc: 'Двухуровневый пентхаус на вершине небоскрёба' },
-    { id: 'biz_taxipark', type: 'Бизнес',   name: 'Таксопарк · Novograd Fleet',             price: 55000000, income: 32000, gx: 13,  gz: 4,   desc: 'Крупнейший автопарк и диспетчерская во втором городе' }
+    { id: 'house_south',  type: 'Квартира', name: 'ЖК Гагарина · 1-комн. кв. (пр-т Гагарина)',   price: 3800000,  income: 1200,  gx: -2,  gz: 8,   desc: 'Уютная квартира рядом со стадионом Kiklaud Arena' },
+    { id: 'biz_coffee',   type: 'Бизнес',   name: 'Кофейня «Kiklaud Coffee & Donuts»',          price: 5200000,  income: 2200,  gx: 2,   gz: 3,   desc: 'Стильная кофейня на Московском проспекте' },
+    { id: 'biz_gallery',  type: 'Бизнес',   name: 'Галерея Искусств «Kiklaud Art Gallery»',     price: 7800000,  income: 3400,  gx: -4,  gz: -2,  desc: 'Выставочный зал современного искусства' },
+    { id: 'house_villa',  type: 'Дом',      name: 'Особняк №7 · Набережная Темзы',              price: 10500000, income: 4500,  gx: -11, gz: 8,   desc: 'Частный особняк с зелёным газоном в тихом районе' },
+    { id: 'house_canary', type: 'Квартира', name: 'Апартаменты «Canary Wharf Tower» · 32 эт.',   price: 14500000, income: 6400,  gx: 4,   gz: -2,  desc: 'Панорамные апартаменты в деловом квартале Canary Wharf' },
+    { id: 'biz_dc',       type: 'Бизнес',   name: 'Дата-центр «Kiklaud Cloud Server»',          price: 19500000, income: 9200,  gx: 5,   gz: 5,   desc: 'Высокотехнологичный серверный кластер на бульваре Космонавтов' },
+    { id: 'biz_cafe',     type: 'Бизнес',   name: 'Ресторан «Красногорск» (Ленинградское ш.)',  price: 24000000, income: 12500, gx: 3,   gz: -4,  desc: 'Популярный ресторан на Ленинградском шоссе' },
+    { id: 'house_novo',   type: 'Дом',      name: 'Вилла №3 · г. Новоград',                     price: 29500000, income: 15200, gx: 15,  gz: -6,  desc: 'Загородная резиденция во втором городе за рекой' },
+    { id: 'biz_airport',  type: 'Бизнес',   name: 'VIP-Терминал «Kiklaud International Airport»', price: 45000000, income: 25000, gx: -16, gz: -16, desc: 'Бизнес-зал и дьюти-фри в Международном Аэропорту' },
+    { id: 'biz_taxipark', type: 'Бизнес',   name: 'Таксопарк · Novograd Fleet',                 price: 55000000, income: 32000, gx: 13,  gz: 4,   desc: 'Крупнейший автопарк в городе Новоград' }
 ];
 
-// ГЕНЕРАЦИЯ BATTLE PASS НА 50 НАГРАД (ОДЕЖДА, СТИЛИ ТЕЛЕФОНА, ТЮНИНГИ, УЛУЧШЕНИЯ БИЗНЕСА, АВТО, KC)
 const BATTLEPASS_DB = [];
 (function build50BattlePassLevels() {
     const specialFree = {
-        3:  { type: 'outfit', val: 'taxi_pro', label: '👕 Форма Киклауд Про' },
-        5:  { type: 'tune',   val: 'tint',     label: '🔧 Тонировка стёкол 95%' },
-        10: { type: 'car',    val: 'granta',   label: '🚘 Lada Granta FL' },
-        15: { type: 'phone',  val: 'cyber',    label: '📱 Стиль: Кибер-Неон' },
-        20: { type: 'biz_up', val: 1,          label: '📈 Купон улучшения бизнеса' },
-        25: { type: 'outfit', val: 'sport',    label: '👕 Спортивный костюм' },
-        30: { type: 'car',    val: 'rio',      label: '🚘 Kia Rio X-Line' },
-        35: { type: 'tune',   val: 'spoiler',  label: '🔧 Карбоновый спойлер' },
-        40: { type: 'outfit', val: 'champion', label: '⚽ Форма чемпиона Арены' },
-        45: { type: 'biz_up', val: 1,          label: '📈 Купон улучшения бизнеса' },
-        50: { type: 'car',    val: 'sprinter', label: '🚐 Mercedes-Benz Sprinter' }
+        3:  { type: 'outfit', val: 'taxi_pro',   label: '👕 Форма Киклауд Про' },
+        5:  { type: 'tune',   val: 'tint',       label: '🔧 Тонировка стёкол 95%' },
+        10: { type: 'car',    val: 'sprinter',   label: '🚐 Mercedes-Benz Sprinter' },
+        15: { type: 'phone',  val: 'cyber',      label: '📱 Стиль: Кибер-Неон' },
+        20: { type: 'biz_up', val: 1,            label: '📈 Купон улучшения бизнеса' },
+        25: { type: 'outfit', val: 'sport',      label: '👕 Спортивный костюм' },
+        30: { type: 'tune',   val: 'spoiler',    label: '🔧 Карбоновый спойлер' },
+        35: { type: 'outfit', val: 'champion',   label: '⚽ Форма чемпиона Арены' },
+        40: { type: 'biz_up', val: 1,            label: '📈 Купон улучшения бизнеса' },
+        50: { type: 'car',    val: 'cybertruck', label: '🚘 Tesla Cybertruck AWD' }
     };
     const specialPrem = {
-        2:  { type: 'tune',   val: 'neon',     label: '✨ Неон подсветка днища' },
-        5:  { type: 'phone',  val: 'carbon',   label: '📱 Стиль: Спорт Карбон' },
-        10: { type: 'car',    val: 'octavia',  label: '🚘 Skoda Octavia A8' },
-        15: { type: 'outfit', val: 'suit',     label: '👔 Деловой костюм Бизнес' },
-        20: { type: 'tune',   val: 'susp',     label: '🔧 Спорт-подвеска' },
-        25: { type: 'phone',  val: 'gold',     label: '📱 Стиль: Золотой VIP' },
-        30: { type: 'car',    val: 'camry',    label: '🚘 Toyota Camry XV70' },
-        35: { type: 'outfit', val: 'cyber',    label: '🧥 Неон Кибер-Куртка' },
-        40: { type: 'tune',   val: 'engine',   label: '⚡ Чип-тюнинг Stage +1' },
-        45: { type: 'car',    val: 'bmwm4',    label: '🏎️ BMW M4 F82 Competition' },
-        50: { type: 'car',    val: 'audir8',   label: '🏎️ Audi R8 V10 Spyder' }
+        2:  { type: 'tune',   val: 'neon',       label: '✨ Неон подсветка днища' },
+        5:  { type: 'phone',  val: 'carbon',     label: '📱 Стиль: Спорт Карбон' },
+        10: { type: 'outfit', val: 'suit',       label: '👔 Деловой костюм Бизнес' },
+        15: { type: 'tune',   val: 'susp',       label: '🔧 Спорт-подвеска' },
+        20: { type: 'phone',  val: 'gold',       label: '📱 Стиль: Золотой VIP' },
+        25: { type: 'outfit', val: 'cyber',      label: '🧥 Неон Кибер-Куртка' },
+        30: { type: 'car',    val: 'audir8',     label: '🏎️ Audi R8 V10 Spyder' },
+        40: { type: 'tune',   val: 'engine',     label: '⚡ Чип-тюнинг Stage +1' },
+        50: { type: 'car',    val: 'g63',        label: '🚙 Mercedes-Benz G63 AMG' }
     };
 
     for (let lvl = 1; lvl <= 50; lvl++) {
-        let fObj = specialFree[lvl];
-        if (!fObj) {
-            if (lvl % 2 === 1) {
-                const cash = lvl * 6500;
-                fObj = { type: 'money', val: cash, label: `${cash.toLocaleString('ru-RU')} ₽` };
-            } else {
-                const cVal = 25 + lvl * 3;
-                fObj = { type: 'coins', val: cVal, label: `${cVal} KC` };
-            }
-        }
-        let pObj = specialPrem[lvl];
-        if (!pObj) {
-            if (lvl % 2 === 0) {
-                const cash = lvl * 18000;
-                pObj = { type: 'money', val: cash, label: `${cash.toLocaleString('ru-RU')} ₽` };
-            } else {
-                const cVal = 60 + lvl * 6;
-                pObj = { type: 'coins', val: cVal, label: `${cVal} KC` };
-            }
-        }
-        BATTLEPASS_DB.push({
-            lvl,
-            freeType: fObj.type, freeVal: fObj.val, freeLabel: fObj.label,
-            premType: pObj.type, premVal: pObj.val, premLabel: pObj.label
-        });
+        let fObj = specialFree[lvl] || (lvl % 2 === 1
+            ? { type: 'money', val: lvl * 7500, label: `${(lvl * 7500).toLocaleString('ru-RU')} ₽` }
+            : { type: 'coins', val: 25 + lvl * 3, label: `${25 + lvl * 3} KC` });
+        let pObj = specialPrem[lvl] || (lvl % 2 === 0
+            ? { type: 'money', val: lvl * 19000, label: `${(lvl * 19000).toLocaleString('ru-RU')} ₽` }
+            : { type: 'coins', val: 60 + lvl * 6, label: `${60 + lvl * 6} KC` });
+        BATTLEPASS_DB.push({ lvl, freeType: fObj.type, freeVal: fObj.val, freeLabel: fObj.label, premType: pObj.type, premVal: pObj.val, premLabel: pObj.label });
     }
 })();
 
@@ -208,34 +179,27 @@ function getPlayerLevelInfo() {
 
 let carTuningMap = {};
 function getCarTuning(carId) {
-    if (!carTuningMap[carId]) {
-        carTuningMap[carId] = { engineStage: 0, sportSusp: false, spoiler: false, tint: false, neon: false };
-    }
+    if (!carTuningMap[carId]) carTuningMap[carId] = { engineStage: 0, sportSusp: false, spoiler: false, tint: false, neon: false };
     return carTuningMap[carId];
 }
 
-const SAVE_KEY = 'kiklaud_rp_v30';
+const SAVE_KEY = 'kiklaud_rp_v31';
 
 function saveGameProgress() {
     try {
         const ownedIds = CARS_DB.filter(c => c.owned).map(c => c.id);
         const carColors = {};
         CARS_DB.forEach(c => { carColors[c.id] = c.color; });
-        const data = {
+        localStorage.setItem(SAVE_KEY, JSON.stringify({
             driverName, money, todayEarnings, todayTips, coins, playerXP, bpPremium,
-            bpClaimedFree: bpClaimedFree.map(Number),
-            bpClaimedPrem: bpClaimedPrem.map(Number),
-            currentJobId, questProgress, claimedQuests,
-            cursorStyle, autoAcceptOrders, autoTaxEnabled, dailyGoalDone, collectedGiftIds,
+            bpClaimedFree: bpClaimedFree.map(Number), bpClaimedPrem: bpClaimedPrem.map(Number),
+            currentJobId, questProgress, claimedQuests, cursorStyle, autoAcceptOrders, autoTaxEnabled, dailyGoalDone, collectedGiftIds,
             activeOutfitId, unlockedOutfits, activePhoneStyle, unlockedPhoneStyles, businessUpgrades,
             kcShopOwned, rentedCarId, leasedOutEstateIds, leasedOutCarIds, boughtUsedCarIds, marketSiteUrl,
-            ownedEstateIds, pendingPassiveIncome,
-            bankDebt, fuel: Math.round(fuel * 10) / 10,
+            ownedEstateIds, pendingPassiveIncome, bankDebt, fuel: Math.round(fuel * 10) / 10,
             driverRating, completedTrips, driverReviews: driverReviews.slice(0, 20),
-            activeCarId, ownedIds, carColors, carTuningMap,
-            trafficCount, showFps, currentGfxPreset, currentSteerType
-        };
-        localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+            activeCarId, ownedIds, carColors, carTuningMap, trafficCount, showFps, currentGfxPreset, currentSteerType
+        }));
     } catch (e) {}
 }
 
@@ -280,7 +244,7 @@ function loadGameProgress() {
         if (typeof data.completedTrips === 'number') completedTrips = data.completedTrips;
         if (Array.isArray(data.driverReviews) && data.driverReviews.length > 0) driverReviews = data.driverReviews.slice(0, 20);
         if (data.carTuningMap && typeof data.carTuningMap === 'object') carTuningMap = data.carTuningMap;
-        if (Array.isArray(data.ownedIds)) CARS_DB.forEach(c => { c.owned = data.ownedIds.includes(c.id) || c.id === 'vaz2107'; });
+        if (Array.isArray(data.ownedIds)) CARS_DB.forEach(c => { c.owned = data.ownedIds.includes(c.id) || c.id === 'bmwm4'; });
         if (data.carColors) CARS_DB.forEach(c => { if (typeof data.carColors[c.id] === 'number') c.color = data.carColors[c.id]; });
         if (typeof data.activeCarId === 'string' && CARS_DB.some(c => c.id === data.activeCarId && (c.owned || c.id === rentedCarId))) activeCarId = data.activeCarId;
         if (typeof data.trafficCount === 'number') trafficCount = data.trafficCount;
@@ -291,26 +255,30 @@ function loadGameProgress() {
 }
 loadGameProgress();
 
+window.syncAllWalletUI = function() {
+    const elHud = document.getElementById('hud-money'); if (elHud) elHud.textContent = money.toLocaleString('ru-RU') + ' ₽';
+    const elTMon = document.getElementById('title-money'); if (elTMon) elTMon.textContent = money.toLocaleString('ru-RU') + ' ₽';
+    const elTCoin = document.getElementById('title-coins'); if (elTCoin) elTCoin.textContent = coins + ' KC';
+    const elTName = document.getElementById('title-driver-name'); if (elTName) elTName.textContent = driverName;
+    const elTRat = document.getElementById('title-rating'); if (elTRat) elTRat.textContent = '★ ' + driverRating.toFixed(2);
+    const elTAss = document.getElementById('title-assets'); if (elTAss) elTAss.textContent = 'Имущество: ' + ownedEstateIds.length;
+};
+
 window.updateDriverName = function(val) {
-    const clean = (val || '').trim();
-    driverName = clean ? clean : 'Гражданин #01';
+    driverName = (val || '').trim() || 'Гражданин #01';
     if (window.updateShowcaseUI) window.updateShowcaseUI();
     saveGameProgress();
 };
 
 window.toggleFpsCounter = function(enabled) {
     showFps = !!enabled;
-    const box = document.getElementById('fps-stat-box');
-    const sel = document.getElementById('fps-toggle-select');
+    const box = document.getElementById('fps-stat-box'), sel = document.getElementById('fps-toggle-select');
     if (box) box.style.display = showFps ? 'flex' : 'none';
     if (sel) sel.value = showFps ? '1' : '0';
     saveGameProgress();
 };
 
-window.resetAccountSave = function() {
-    localStorage.removeItem(SAVE_KEY);
-    location.reload();
-};
+window.resetAccountSave = function() { localStorage.removeItem(SAVE_KEY); location.reload(); };
 
 let audioCtx = null, engineOsc = null, engineGain = null, soundEnabled = true;
 
@@ -346,9 +314,7 @@ window.returnToTitle = function() {
     if (window.updateShowcaseUI) window.updateShowcaseUI();
 };
 
-window.openSettingsFromTitle = function(tab) {
-    if (window.openGameModal) window.openGameModal(tab);
-};
+window.openSettingsFromTitle = function(tab) { if (window.openGameModal) window.openGameModal(tab); };
 
 window.playHorn = function() {
     initAudio();
@@ -385,6 +351,7 @@ function playCashSound() {
 
 function showToast(text, isGood = false) {
     const el = document.getElementById('toast-alert');
+    if (!el) return;
     el.textContent = text;
     el.style.background = isGood ? 'rgba(22, 163, 74, 0.92)' : 'rgba(220, 38, 38, 0.92)';
     el.style.display = 'block';
