@@ -1812,7 +1812,6 @@ function initGameLoop() {
             garage: 'АВТОСАЛОН «KIKLAUD MOTORS»',
             tuning: 'СТО ТЮНИНГ-АТЕЛЬЕ'
         };
-        if (titles[tab]) document.getElementById('modal-main-title').textContent = titles[tab];
         const titles = {
             carsharing: 'КАРШЕРИНГ «KIKLAUD DRIVE»',
             estate: 'АГЕНТСТВО «KIKLAUD ESTATE»',
