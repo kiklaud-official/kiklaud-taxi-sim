@@ -1,678 +1,533 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="theme-color" content="#050811">
-    <title>Kiklaud Taxi Evo RP</title>
-    <link rel="manifest" href="manifest.json">
-    <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-        html, body {
-            width: 100%; height: 100%; overflow: hidden;
-            background: #050811; color: #f8fafc;
-            font-family: "Segoe UI", Roboto, -apple-system, sans-serif;
-            touch-action: none;
-        }
-        #game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Kiklaud RP — Taxi Simulator</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #070b14; font-family: 'Segoe UI', Roboto, Arial, sans-serif; color: #f8fafc; touch-action: none; }
+#game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
 
-        /* RP-ГЛАВНОЕ МЕНЮ (МАДЖЕСТИК / GTA 5 RP СТИЛЬ) */
-        #title-overlay {
-            position: fixed; inset: 0; z-index: 40;
-            background: radial-gradient(circle at 60% 45%, rgba(6, 10, 20, 0.12) 0%, rgba(5, 8, 17, 0.88) 100%);
-            display: flex; flex-direction: column; justify-content: space-between;
-            padding: max(18px, env(safe-area-inset-top)) max(22px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left));
-            pointer-events: none;
-        }
-        #title-overlay.hidden { display: none; }
+#title-overlay {
+    position: fixed; inset: 0; z-index: 50;
+    background: radial-gradient(circle at 50% 42%, rgba(7,11,20,0.06) 0%, rgba(7,11,20,0.86) 100%);
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: max(18px, env(safe-area-inset-top)) max(22px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left));
+    transition: opacity 0.35s ease;
+}
+#title-overlay.hidden { opacity: 0; pointer-events: none; }
 
-        .top-title-bar { display: flex; justify-content: space-between; align-items: flex-start; pointer-events: auto; gap: 12px; }
-        .game-tag { font-size: 10px; font-weight: 900; letter-spacing: 3.5px; color: #facc15; text-transform: uppercase; }
-        .game-logo { font-size: 36px; font-weight: 900; line-height: 0.92; text-transform: uppercase; letter-spacing: -0.5px; text-shadow: 0 6px 24px rgba(0,0,0,0.9); }
-        .game-logo span { background: linear-gradient(90deg, #38bdf8, #818cf8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.title-top-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.brand-badge { font-size: 11px; font-weight: 900; letter-spacing: 2px; color: #facc15; text-transform: uppercase; margin-bottom: 2px; text-shadow: 0 2px 8px rgba(0,0,0,0.8); }
+.brand-logo { font-size: clamp(26px, 5vw, 44px); font-weight: 900; letter-spacing: 1px; line-height: 1.05; text-shadow: 0 4px 20px rgba(0,0,0,0.85); }
+.brand-logo span { color: #38bdf8; }
 
-        .rp-card-panel {
-            background: rgba(10, 15, 28, 0.82); backdrop-filter: blur(14px);
-            border: 1px solid rgba(255,255,255,0.16);
-            border-radius: 16px; padding: 11px 16px;
-            box-shadow: 0 12px 32px rgba(0,0,0,0.75);
-        }
-        .rp-stats-row { display: flex; gap: 14px; align-items: center; margin-top: 6px; font-size: 12px; font-weight: 900; }
-        .xp-bar-wrap { width: 100%; height: 5px; background: #1e293b; border-radius: 3px; overflow: hidden; margin-top: 6px; }
-        .xp-bar-fill { height: 100%; width: 20%; background: linear-gradient(90deg, #facc15, #f97316); }
+.player-profile-card {
+    background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 14px; padding: 10px 14px; min-width: 205px; backdrop-filter: blur(8px);
+}
+.pp-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+.pp-name { font-weight: 900; font-size: 13px; color: #f8fafc; }
+.pp-rating { font-size: 11px; font-weight: 900; color: #facc15; background: rgba(250,204,21,0.15); padding: 2px 6px; border-radius: 6px; }
+.pp-currencies { display: flex; gap: 10px; font-size: 12px; font-weight: 900; margin-bottom: 6px; }
+.pp-xp-bar { width: 100%; height: 5px; background: rgba(255,255,255,0.12); border-radius: 99px; overflow: hidden; }
+.pp-xp-fill { height: 100%; width: 10%; background: linear-gradient(90deg, #38bdf8, #a855f7); transition: width 0.3s; }
 
-        .car-showcase-bar {
-            align-self: center; pointer-events: auto;
-            background: rgba(12, 18, 32, 0.8); backdrop-filter: blur(12px);
-            border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 16px;
-            padding: 10px 18px; display: flex; align-items: center; gap: 18px;
-            box-shadow: 0 14px 36px rgba(0,0,0,0.8);
-        }
-        .showcase-arrow {
-            width: 40px; height: 40px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2);
-            background: rgba(30, 41, 59, 0.85); color: #fff; font-weight: 900; font-size: 16px; cursor: pointer;
-        }
-        .showcase-arrow:active { background: #facc15; color: #090d16; }
-        .showcase-info { text-align: center; min-width: 195px; }
-        .showcase-name { font-size: 16px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.5px; }
-        .showcase-sub { font-size: 11px; color: #38bdf8; font-weight: 800; margin-top: 2px; }
+.showcase-bar {
+    align-self: center; display: flex; align-items: center; gap: 14px;
+    background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255,255,255,0.16);
+    padding: 8px 16px; border-radius: 16px; backdrop-filter: blur(8px); margin-top: auto; margin-bottom: 12px;
+}
+.sc-arrow {
+    width: 34px; height: 34px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(255,255,255,0.08); color: #fff; font-weight: 900; cursor: pointer;
+}
+.sc-info { text-align: center; min-width: 175px; }
+.sc-name { font-weight: 900; font-size: 14px; color: #f8fafc; }
+.sc-meta { font-size: 11px; color: #38bdf8; font-weight: 700; margin-top: 2px; }
 
-        .bottom-title-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; pointer-events: auto; flex-wrap: wrap; }
-        .mode-pills { display: flex; gap: 8px; flex-wrap: wrap; }
-        .game-action-btn {
-            background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.22);
-            color: #fff; padding: 13px 16px; border-radius: 12px;
-            font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.8px;
-            cursor: pointer; box-shadow: 0 8px 24px rgba(0,0,0,0.65);
-        }
-        .game-action-btn.bp {
-            background: linear-gradient(135deg, #6366f1, #a855f7);
-            border: none; color: #fff;
-        }
-        .game-action-btn.play {
-            background: linear-gradient(135deg, #facc15, #f97316);
-            border: none; color: #090d16; font-size: 15px; padding: 14px 28px;
-            box-shadow: 0 10px 30px rgba(245, 158, 11, 0.45);
-        }
-        .game-action-btn:active { transform: scale(0.96); }
+.title-bottom-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.title-nav-group { display: flex; gap: 8px; flex-wrap: wrap; }
+.nav-pill-btn {
+    padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.18);
+    background: rgba(15, 23, 42, 0.88); color: #f8fafc; font-weight: 800; font-size: 12px; cursor: pointer;
+}
+.nav-pill-btn.bp { background: linear-gradient(135deg, #6366f1, #a855f7); border-color: #c084fc; }
+.play-rp-btn {
+    padding: 13px 26px; border-radius: 14px; border: none;
+    background: linear-gradient(135deg, #facc15, #f59e0b); color: #090d16;
+    font-weight: 900; font-size: 15px; letter-spacing: 0.6px; cursor: pointer;
+    box-shadow: 0 6px 24px rgba(250, 204, 21, 0.4);
+}
 
-        .hud-layer { display: none; }
-        .hud-layer.active { display: block; }
+#hud-layer { position: fixed; inset: 0; z-index: 10; pointer-events: none; display: none; }
+#hud-layer.active { display: block; }
+.hud-interactive { pointer-events: auto; }
 
-        .hud-top {
-            position: fixed; top: max(12px, env(safe-area-inset-top)); left: 14px; right: 14px;
-            z-index: 10; display: flex; justify-content: space-between; align-items: flex-start;
-            pointer-events: none;
-        }
-        .hud-group { display: flex; gap: 10px; align-items: center; pointer-events: auto; }
+.hud-top-bar {
+    position: absolute; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right));
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+}
+.hud-left-cluster { display: flex; gap: 10px; align-items: flex-start; }
 
-        .navi-wrap { position: relative; width: 132px; height: 132px; cursor: pointer; }
-        .navi-wrap:active { transform: scale(0.97); }
-        #minimap {
-            width: 132px; height: 132px; border-radius: 20px;
-            border: 2.5px solid rgba(255, 255, 255, 0.35);
-            background: #131c17;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.88);
-        }
-        .navi-mode-tag {
-            position: absolute; top: 6px; left: 8px;
-            background: rgba(9, 13, 22, 0.84); color: #facc15;
-            font-size: 8px; font-weight: 900; padding: 2px 6px; border-radius: 5px;
-            letter-spacing: 0.5px; pointer-events: none;
-        }
-        .navi-turn-pill {
-            position: absolute; bottom: -11px; left: 50%; transform: translateX(-50%);
-            background: #0f172a; border: 1.5px solid #facc15; border-radius: 9px;
-            padding: 3px 9px; font-size: 10px; font-weight: 900; color: #facc15;
-            white-space: nowrap; display: none; box-shadow: 0 4px 14px rgba(0,0,0,0.9);
-        }
+#minimap-wrap {
+    width: 132px; height: 132px; border-radius: 18px; overflow: hidden;
+    border: 2px solid rgba(255,255,255,0.22); background: #0f172a; position: relative;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.6); cursor: pointer;
+}
+#minimap { width: 132px; height: 132px; display: block; }
+.minimap-tag {
+    position: absolute; top: 6px; left: 8px; font-size: 9px; font-weight: 900;
+    color: #facc15; background: rgba(9,13,22,0.82); padding: 2px 6px; border-radius: 6px;
+}
 
-        .hud-strip {
-            background: rgba(10, 15, 28, 0.78); backdrop-filter: blur(12px);
-            border: 1px solid rgba(255, 255, 255, 0.16);
-            border-radius: 14px; padding: 7px 13px;
-            display: flex; gap: 12px; align-items: center;
-            box-shadow: 0 8px 24px rgba(0,0,0,0.6);
-        }
-        .h-stat { display: flex; flex-direction: column; }
-        .h-lbl { font-size: 9px; color: #94a3b8; font-weight: 800; letter-spacing: 0.8px; }
-        .h-val { font-size: 13px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.hud-stats-card {
+    background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 14px; padding: 8px 12px; display: flex; gap: 12px; align-items: center;
+    backdrop-filter: blur(8px);
+}
+.stat-col { display: flex; flex-direction: column; }
+.stat-lbl { font-size: 9px; font-weight: 800; color: #94a3b8; letter-spacing: 0.5px; }
+.stat-val { font-size: 13px; font-weight: 900; color: #f8fafc; }
 
-        .svg-btn {
-            width: 42px; height: 42px; border-radius: 12px;
-            background: rgba(10, 15, 28, 0.8); backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            color: #f1f5f9; display: flex; align-items: center; justify-content: center;
-            cursor: pointer; position: relative;
-            box-shadow: 0 6px 18px rgba(0,0,0,0.55);
-        }
-        .svg-btn:active { transform: scale(0.94); border-color: #38bdf8; }
-        .svg-btn.pro-btn {
-            background: linear-gradient(135deg, #facc15, #f97316);
-            border: none; color: #090d16; font-weight: 900;
-        }
-        .svg-btn svg { width: 20px; height: 20px; fill: currentColor; }
-        .badge-count {
-            position: absolute; top: -5px; right: -5px;
-            background: #ef4444; color: #fff; font-size: 10px; font-weight: 900;
-            min-width: 18px; height: 18px; border-radius: 9px;
-            display: flex; align-items: center; justify-content: center; padding: 0 4px;
-            border: 1.5px solid #090d16;
-        }
+.hud-right-tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.tool-btn {
+    width: 40px; height: 40px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.18);
+    background: rgba(15, 23, 42, 0.86); color: #f8fafc; font-size: 15px; font-weight: 900;
+    display: flex; align-items: center; justify-content: center; cursor: pointer; position: relative;
+}
+.tool-btn.phone-btn { background: linear-gradient(135deg, #facc15, #f59e0b); color: #090d16; border: none; }
+.tool-badge {
+    position: absolute; top: -4px; right: -4px; background: #ef4444; color: #fff;
+    font-size: 10px; font-weight: 900; min-width: 17px; height: 17px; border-radius: 99px;
+    display: flex; align-items: center; justify-content: center; padding: 0 4px;
+}
 
-        .signal-bar {
-            position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%;
-            transform: translateX(-50%); z-index: 10;
-            display: flex; flex-direction: column; align-items: center; gap: 6px;
-        }
-        .blinkers-row { display: flex; gap: 8px; pointer-events: auto; }
-        .blinker-btn {
-            width: 38px; height: 28px; border-radius: 8px;
-            background: rgba(10, 15, 28, 0.78); border: 1px solid rgba(255,255,255,0.18);
-            color: #94a3b8; font-weight: 900; font-size: 13px; cursor: pointer;
-            display: flex; align-items: center; justify-content: center;
-        }
-        .blinker-btn.active { color: #22c55e; border-color: #22c55e; background: rgba(34, 197, 94, 0.22); }
-        .blinker-btn.hazard.active { color: #ef4444; border-color: #ef4444; background: rgba(239, 68, 68, 0.22); }
+.blinker-strip {
+    position: absolute; top: max(14px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+    display: flex; gap: 6px; background: rgba(15,23,42,0.82); padding: 5px 8px;
+    border-radius: 12px; border: 1px solid rgba(255,255,255,0.14);
+}
+.blink-btn {
+    width: 32px; height: 28px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.14);
+    background: rgba(255,255,255,0.06); color: #94a3b8; font-weight: 900; font-size: 12px; cursor: pointer;
+}
+.blink-btn.active { background: #f59e0b; color: #090d16; border-color: #fde047; }
 
-        .nav-banner {
-            background: rgba(10, 15, 28, 0.88); border: 1px solid rgba(250, 204, 21, 0.55);
-            border-radius: 10px; padding: 5px 14px; font-size: 11px; font-weight: 800; color: #fef08a;
-            white-space: nowrap; pointer-events: none; letter-spacing: 0.4px;
-        }
-        .nav-banner.hidden { display: none; }
+#mission-text {
+    position: absolute; top: 64px; left: 50%; transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.92); border: 1px solid #facc15; color: #facc15;
+    padding: 6px 14px; border-radius: 99px; font-size: 11px; font-weight: 900;
+    letter-spacing: 0.4px; white-space: nowrap; box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+}
+#mission-text.hidden { display: none; }
 
-        #toast-alert {
-            position: fixed; top: 86px; left: 50%; transform: translateX(-50%);
-            z-index: 25; padding: 7px 16px; border-radius: 10px;
-            background: rgba(220, 38, 38, 0.94); color: #fff;
-            font-size: 12px; font-weight: 800; display: none; pointer-events: none;
-            box-shadow: 0 8px 24px rgba(0,0,0,0.7);
-        }
+#navi-turn-pill {
+    position: absolute; top: 100px; left: 50%; transform: translateX(-50%);
+    background: #0284c7; color: #fff; padding: 5px 14px; border-radius: 10px;
+    font-size: 12px; font-weight: 900; display: none; box-shadow: 0 4px 14px rgba(2,132,199,0.5);
+}
 
-        #fullmap-modal {
-            display: none; position: fixed; inset: 0; z-index: 55;
-            background: rgba(5, 9, 18, 0.95); backdrop-filter: blur(12px);
-            flex-direction: column; padding: 14px;
-        }
-        #fullmap-modal.open { display: flex; }
-        .fullmap-top {
-            display: flex; justify-content: space-between; align-items: center;
-            margin-bottom: 10px; gap: 10px; flex-wrap: wrap;
-        }
-        .fullmap-canvas-wrap {
-            flex: 1; position: relative; border-radius: 18px; overflow: hidden;
-            border: 2px solid rgba(255,255,255,0.2); background: #141d19;
-            display: flex; align-items: center; justify-content: center;
-        }
-        #fullmap-canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
-        .fullmap-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-        .fmap-btn {
-            padding: 9px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2);
-            background: #1e293b; color: #fff; font-size: 11px; font-weight: 900;
-            text-transform: uppercase; cursor: pointer;
-        }
-        .fmap-btn.gas { background: #f97316; color: #090d16; border: none; }
-        .fmap-btn.sto { background: #38bdf8; color: #090d16; border: none; }
-        .fmap-btn.clear { background: #ef4444; color: #fff; border: none; }
-/* --- КОНЕЦ БЛОКА 1/2 INDEX.HTML --- */
-        #driver-phone {
-            position: fixed; right: 18px; bottom: -580px;
-            width: 310px; max-width: calc(100vw - 36px); height: 530px; max-height: 82vh;
-            z-index: 35; background: linear-gradient(160deg, #0f172a 0%, #1e1b4b 55%, #090d16 100%);
-            border: 4px solid #27272a; border-radius: 34px;
-            box-shadow: 0 28px 70px rgba(0, 0, 0, 0.95), inset 0 0 0 1.5px rgba(255,255,255,0.16);
-            overflow: hidden; display: flex; flex-direction: column;
-            transition: bottom 0.36s cubic-bezier(0.22, 1, 0.36, 1);
-        }
-        #driver-phone.open { bottom: 18px; }
-        .phone-status-top {
-            display: flex; justify-content: space-between; align-items: center;
-            padding: 8px 18px 4px; font-size: 10px; font-weight: 900; color: #e2e8f0;
-        }
-        .phone-island {
-            width: 84px; height: 18px; background: #020617; border-radius: 10px;
-            display: flex; align-items: center; justify-content: flex-end; padding-right: 7px;
-        }
-        .phone-cam-dot { width: 6px; height: 6px; border-radius: 50%; background: #1e3a8a; }
+#toast-alert {
+    position: absolute; top: 138px; left: 50%; transform: translateX(-50%);
+    background: rgba(22, 163, 74, 0.94); color: #fff; padding: 8px 16px;
+    border-radius: 12px; font-size: 12px; font-weight: 900; display: none; z-index: 40;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.55); white-space: nowrap;
+}
 
-        #phone-home-screen {
-            flex: 1; padding: 14px 14px; display: flex; flex-direction: column; justify-content: space-between;
-        }
-        .phone-widget-card {
-            background: rgba(15, 23, 42, 0.68); backdrop-filter: blur(12px);
-            border: 1px solid rgba(255,255,255,0.14); border-radius: 18px; padding: 11px 13px;
-        }
-        .app-icons-grid {
-            display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 8px; margin-top: 12px;
-        }
-        .app-icon-tile { display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; }
-        .app-icon-tile:active .app-icon-box { transform: scale(0.9); }
-        .app-icon-box {
-            width: 54px; height: 54px; border-radius: 15px;
-            display: flex; align-items: center; justify-content: center;
-            box-shadow: 0 8px 18px rgba(0,0,0,0.5); position: relative;
-            transition: transform 0.12s ease;
-        }
-        .app-icon-box svg { width: 26px; height: 26px; fill: #fff; }
-        .app-icon-label { font-size: 10px; font-weight: 800; color: #f8fafc; text-align: center; text-shadow: 0 1px 4px rgba(0,0,0,0.9); }
+#tow-truck-btn {
+    position: absolute; bottom: 115px; left: 50%; transform: translateX(-50%);
+    background: #ef4444; color: #fff; border: 2px solid #fecaca; padding: 10px 18px;
+    border-radius: 14px; font-weight: 900; font-size: 13px; display: none; cursor: pointer;
+}
 
-        .phone-bottom-bar {
-            height: 32px; display: flex; align-items: center; justify-content: center; gap: 28px;
-            background: rgba(2, 6, 23, 0.75); border-top: 1px solid rgba(255,255,255,0.08);
-            flex-shrink: 0;
-        }
-        .phone-nav-btn { background: none; border: none; color: #94a3b8; font-size: 13px; font-weight: 900; cursor: pointer; padding: 4px 12px; }
-        .phone-nav-btn:active { color: #fff; }
+.hud-bottom-controls {
+    position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); left: max(14px, env(safe-area-inset-left)); right: max(14px, env(safe-area-inset-right));
+    display: flex; justify-content: space-between; align-items: flex-end;
+}
+#buttons-steer { display: flex; gap: 10px; }
+.ctrl-pad {
+    width: 66px; height: 66px; border-radius: 18px; border: 2px solid rgba(255,255,255,0.22);
+    background: rgba(15, 23, 42, 0.78); color: #fff; font-size: 22px; font-weight: 900;
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.ctrl-pad.pressed { background: rgba(56, 189, 248, 0.45); border-color: #38bdf8; transform: scale(0.95); }
 
-        .pro-header {
-            background: linear-gradient(135deg, #facc15, #f59e0b); color: #090d16;
-            padding: 9px 14px; display: flex; justify-content: space-between; align-items: center;
-        }
-        .bank-header {
-            background: linear-gradient(135deg, #10b981, #059669); color: #052e16;
-            padding: 9px 14px; display: flex; justify-content: space-between; align-items: center;
-        }
-        .radio-header {
-            background: linear-gradient(135deg, #ec4899, #8b5cf6); color: #fff;
-            padding: 9px 14px; display: flex; justify-content: space-between; align-items: center;
-        }
-        .pro-title { font-weight: 900; font-size: 15px; letter-spacing: -0.3px; display: flex; align-items: center; gap: 6px; }
-        .pro-badge { background: #090d16; color: #facc15; font-size: 10px; padding: 2px 6px; border-radius: 5px; font-weight: 900; }
-        .pro-status-bar {
-            background: #111827; padding: 7px 12px; display: flex; justify-content: space-between; align-items: center;
-            border-bottom: 1px solid rgba(255,255,255,0.08); font-size: 11px;
-        }
-        .pro-tabs { display: flex; background: #0b111e; border-bottom: 1px solid rgba(255,255,255,0.1); }
-        .pro-tab {
-            flex: 1; padding: 8px 4px; background: none; border: none; color: #94a3b8;
-            font-size: 11px; font-weight: 800; cursor: pointer; border-bottom: 2px solid transparent;
-        }
-        .pro-tab.active { color: #facc15; border-bottom-color: #facc15; }
-        .phone-list { padding: 10px; overflow-y: auto; flex: 1; background: #0b111e; }
-        .job-item { background: rgba(30, 41, 59, 0.72); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 10px; margin-bottom: 8px; }
-        .job-btn {
-            width: 100%; margin-top: 8px; padding: 9px; border: none; border-radius: 9px;
-            background: #facc15; color: #090d16; font-weight: 900; font-size: 12px;
-            text-transform: uppercase; cursor: pointer;
-        }
-        .bank-btn {
-            width: 100%; margin-top: 7px; padding: 9px; border: none; border-radius: 9px;
-            background: #10b981; color: #052e16; font-weight: 900; font-size: 12px;
-            text-transform: uppercase; cursor: pointer;
-        }
-        .review-card {
-            background: rgba(30, 41, 59, 0.55); border: 1px solid rgba(255,255,255,0.08);
-            border-radius: 10px; padding: 9px; margin-bottom: 8px; font-size: 12px;
-        }
+#wheel-ctrl {
+    width: 116px; height: 116px; border-radius: 50%; border: 8px solid #1e293b;
+    box-shadow: inset 0 0 0 3px #475569, 0 6px 20px rgba(0,0,0,0.6);
+    background: radial-gradient(circle, #0f172a 24%, transparent 26%);
+    display: none; position: relative; cursor: grab;
+}
+#wheel-ctrl::after {
+    content: ''; position: absolute; top: 50%; left: 0; right: 0; height: 10px;
+    background: #1e293b; transform: translateY(-50%);
+}
 
-        .controls-bottom {
-            position: fixed; bottom: max(12px, env(safe-area-inset-bottom)); left: 16px; right: 16px;
-            z-index: 10; display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none;
-        }
-        .steer-pad { display: flex; gap: 10px; pointer-events: auto; }
-        .cpm-arrow {
-            width: 72px; height: 64px; border-radius: 14px;
-            background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(8px);
-            border: 1.5px solid rgba(255, 255, 255, 0.25);
-            color: rgba(255, 255, 255, 0.92);
-            display: flex; align-items: center; justify-content: center; cursor: pointer;
-        }
-        .cpm-arrow svg { width: 28px; height: 28px; fill: currentColor; }
-        .cpm-arrow:active, .cpm-arrow.pressed { background: rgba(56, 189, 248, 0.35); border-color: #38bdf8; transform: scale(0.95); }
+.speedo-box {
+    background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 18px; padding: 8px 18px; text-align: center; min-width: 126px;
+}
+.rpm-track { width: 100%; height: 5px; background: rgba(255,255,255,0.12); border-radius: 99px; overflow: hidden; margin-bottom: 4px; }
+#rpm-fill { height: 100%; width: 12%; background: linear-gradient(90deg, #22c55e, #facc15, #ef4444); transition: width 0.08s; }
+#speed-val { font-size: 28px; font-weight: 900; line-height: 1; color: #f8fafc; }
+.speedo-sub { font-size: 11px; font-weight: 800; color: #94a3b8; margin-top: 2px; }
+#gear-val { color: #facc15; font-weight: 900; }
 
-        #wheel-ctrl {
-            display: none; width: 132px; height: 132px; border-radius: 50%;
-            border: 10px solid rgba(226, 232, 240, 0.38);
-            background: radial-gradient(circle, rgba(15,23,42,0.5) 26%, rgba(148,163,184,0.15) 100%);
-            position: relative; pointer-events: auto;
-        }
-        #wheel-ctrl::after { content: ""; position: absolute; top: 50%; left: 6px; right: 6px; height: 9px; background: rgba(226,232,240,0.45); transform: translateY(-50%); }
-
-        .pedals-pad { display: flex; gap: 12px; pointer-events: auto; align-items: flex-end; }
-        .pedal-brake-cpm {
-            width: 76px; height: 64px; border-radius: 12px;
-            background: repeating-linear-gradient(0deg, rgba(30,41,59,0.85), rgba(30,41,59,0.85) 6px, rgba(15,23,42,0.95) 6px, rgba(15,23,42,0.95) 10px);
-            border: 2px solid rgba(239, 68, 68, 0.7);
-            box-shadow: inset 0 0 12px rgba(0,0,0,0.8);
-            cursor: pointer;
-        }
-        .pedal-gas-cpm {
-            width: 58px; height: 104px; border-radius: 12px;
-            background: repeating-linear-gradient(0deg, rgba(30,41,59,0.85), rgba(30,41,59,0.85) 7px, rgba(15,23,42,0.95) 7px, rgba(15,23,42,0.95) 12px);
-            border: 2px solid rgba(74, 222, 128, 0.7);
-            box-shadow: inset 0 0 12px rgba(0,0,0,0.8);
-            cursor: pointer;
-        }
-        .pedal-brake-cpm:active, .pedal-brake-cpm.pressed,
-        .pedal-gas-cpm:active, .pedal-gas-cpm.pressed { transform: scale(0.94) translateY(3px); filter: brightness(1.3); }
-
-        .tacho-cluster {
-            pointer-events: none; background: rgba(8, 12, 20, 0.86); backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 16px;
-            padding: 7px 18px; min-width: 142px; text-align: center;
-        }
-        .rpm-bar-bg { width: 100%; height: 5px; background: #1e293b; border-radius: 3px; overflow: hidden; margin-bottom: 5px; }
-        .rpm-bar-fill { height: 100%; width: 12%; background: linear-gradient(90deg, #22c55e, #eab308, #ef4444); transition: width 0.06s linear; }
-        .tacho-spd { font-size: 28px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
-        .tacho-gear { font-size: 11px; color: #94a3b8; font-weight: 800; letter-spacing: 1px; }
-
-        .modal-bg {
-            display: none; position: fixed; inset: 0; z-index: 60;
-            background: rgba(4, 7, 15, 0.88); backdrop-filter: blur(10px);
-            align-items: center; justify-content: center; padding: 16px;
-        }
-        .modal-bg.open { display: flex; }
-        .modal-box {
-            background: #0b111e; border: 1px solid rgba(255,255,255,0.18);
-            border-radius: 18px; padding: 20px; max-width: 540px; width: 100%; max-height: 88vh; overflow-y: auto;
-        }
-        .tab-row { display: flex; gap: 5px; margin-bottom: 14px; flex-wrap: wrap; }
-        .t-btn {
-            flex: 1; min-width: 72px; padding: 8px 4px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.14);
-            background: rgba(255,255,255,0.05); color: #fff; font-weight: 800; font-size: 10px;
-            text-transform: uppercase; cursor: pointer;
-        }
-        .t-btn.active { background: #f59e0b; color: #090d16; border-color: #f59e0b; }
-        .opt-card {
-            padding: 11px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.12);
-            background: rgba(255,255,255,0.04); margin-bottom: 8px; cursor: pointer;
-            display: flex; justify-content: space-between; align-items: center; gap: 10px;
-        }
-        .opt-card.selected { border-color: #f59e0b; background: rgba(245, 158, 11, 0.15); }
-        .color-row { display: flex; gap: 10px; margin-top: 8px; }
-        .swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; }
-        .setting-line { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.08); font-size: 13px; }
-        .cpm-select, .cpm-input { background: #1e293b; color: #fff; border: 1px solid #475569; padding: 6px 10px; border-radius: 6px; font-weight: 700; }
-        .cpm-input { width: 150px; user-select: text; -webkit-user-select: text; }
-    </style>
+.pedals-group { display: flex; gap: 10px; align-items: flex-end; }
+.pedal-brake {
+    width: 62px; height: 66px; border-radius: 14px; border: 2px solid #ef4444;
+    background: repeating-linear-gradient(0deg, rgba(239,68,68,0.28), rgba(239,68,68,0.28) 6px, rgba(15,23,42,0.85) 6px, rgba(15,23,42,0.85) 12px);
+    cursor: pointer;
+}
+.pedal-gas {
+    width: 64px; height: 96px; border-radius: 14px; border: 2px solid #22c55e;
+    background: repeating-linear-gradient(0deg, rgba(34,197,94,0.28), rgba(34,197,94,0.28) 6px, rgba(15,23,42,0.85) 6px, rgba(15,23,42,0.85) 12px);
+    cursor: pointer;
+}
+.pedal-brake.pressed, .pedal-gas.pressed { transform: scale(0.94); filter: brightness(1.3); }
+</style>
 </head>
 <body>
 <canvas id="game-canvas"></canvas>
 
 <div id="title-overlay">
-    <div class="top-title-bar">
+    <div class="title-top-row">
         <div>
-            <div class="game-tag">Kiklaud RolePlay · Season 1</div>
-            <div class="game-logo">KIKLAUD<br><span>TAXI EVO RP</span></div>
+            <div class="brand-badge">KIKLAUD ROLEPLAY · SEASON 1</div>
+            <div class="brand-logo">KIKLAUD <span>RP</span></div>
         </div>
-        <div class="rp-card-panel" style="min-width:240px;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-                <span class="profile-name" id="title-driver-name">Водитель #01 · LVL 1</span>
-                <span style="font-size:11px; font-weight:900; color:#facc15;" id="title-rating">★ 5.00</span>
+        <div class="player-profile-card">
+            <div class="pp-top">
+                <span class="pp-name" id="title-driver-name">Водитель #01 · LVL 1</span>
+                <span class="pp-rating" id="title-rating">★ 5.00</span>
             </div>
-            <div class="rp-stats-row">
+            <div class="pp-currencies">
                 <span style="color:#4ade80;" id="title-money">2 500 ₽</span>
-                <span style="color:#38bdf8;" id="title-coins">100 KC</span>
-                <span style="color:#c084fc;" id="title-assets">Имущество: 0</span>
+                <span style="color:#c084fc;" id="title-coins">100 KC</span>
+                <span style="color:#94a3b8;" id="title-assets">Имущество: 0</span>
             </div>
-            <div class="xp-bar-wrap"><div class="xp-bar-fill" id="title-xp-fill"></div></div>
+            <div class="pp-xp-bar"><div class="pp-xp-fill" id="title-xp-fill"></div></div>
         </div>
     </div>
 
-    <div class="car-showcase-bar">
-        <button class="showcase-arrow" onclick="cycleShowcaseCar(-1)">◀</button>
-        <div class="showcase-info">
-            <div class="showcase-name" id="showcase-car-name">Renault Logan</div>
-            <div class="showcase-sub" id="showcase-car-meta">ЭКОНОМ · 116 КМ/Ч · В ГАРАЖЕ</div>
+    <div class="showcase-bar">
+        <button class="sc-arrow" onclick="cycleShowcaseCar(-1)">◀</button>
+        <div class="sc-info">
+            <div class="sc-name" id="showcase-car-name">Lada Granta FL</div>
+            <div class="sc-meta" id="showcase-car-meta">ЭКОНОМ · 140 КМ/Ч · В ГАРАЖЕ</div>
         </div>
-        <button class="showcase-arrow" onclick="cycleShowcaseCar(1)">▶</button>
+        <button class="sc-arrow" onclick="cycleShowcaseCar(1)">▶</button>
     </div>
 
-    <div class="bottom-title-row">
-        <div class="mode-pills">
-            <button class="game-action-btn bp" onclick="openSettingsFromTitle('battlepass')">★ БОЕВОЙ ПРОПУСК</button>
-            <button class="game-action-btn" onclick="openSettingsFromTitle('estate')">ИМУЩЕСТВО И БИЗНЕС</button>
-            <button class="game-action-btn" onclick="openSettingsFromTitle('garage')">АВТОСАЛОН</button>
-            <button class="game-action-btn" onclick="openSettingsFromTitle('settings')">НАСТРОЙКИ</button>
+    <div class="title-bottom-row">
+        <div class="title-nav-group">
+            <button class="nav-pill-btn bp" onclick="openSettingsFromTitle('battlepass')">★ БОЕВОЙ ПРОПУСК</button>
+            <button class="nav-pill-btn" onclick="openSettingsFromTitle('estate')">ИМУЩЕСТВО И БИЗНЕС</button>
+            <button class="nav-pill-btn" onclick="openSettingsFromTitle('garage')">АВТОСАЛОН</button>
+            <button class="nav-pill-btn" onclick="openSettingsFromTitle('settings')">НАСТРОЙКИ</button>
         </div>
-        <button class="game-action-btn play" onclick="enterGame('career')">ИГРАТЬ RP ▶</button>
+        <button class="play-rp-btn" onclick="enterGame('career')">ИГРАТЬ RP ▶</button>
     </div>
 </div>
 
-<div class="hud-layer" id="hud-layer">
-    <div class="hud-top">
-        <div class="hud-group">
-            <div class="navi-wrap" onclick="openFullMap()" title="Открыть карту (клавиша M)">
+<div id="hud-layer">
+    <div class="hud-top-bar">
+        <div class="hud-left-cluster">
+            <div id="minimap-wrap" class="hud-interactive" onclick="openFullMap()">
                 <canvas id="minimap" width="132" height="132"></canvas>
-                <div class="navi-mode-tag">КАРТА [M]</div>
-                <div class="navi-turn-pill" id="navi-turn-pill">↑ ПРЯМО · 120 М</div>
+                <div class="minimap-tag">КАРТА [M]</div>
             </div>
-            <div class="hud-strip">
-                <div class="h-stat">
-                    <span class="h-lbl">БАЛАНС</span>
-                    <span class="h-val" style="color:#4ade80;" id="hud-money">2 500 ₽</span>
-                </div>
-                <div class="h-stat">
-                    <span class="h-lbl">COINS</span>
-                    <span class="h-val" style="color:#38bdf8;" id="hud-coins">100 KC</span>
-                </div>
-                <div class="h-stat">
-                    <span class="h-lbl">ТОПЛИВО</span>
-                    <span class="h-val" style="color:#fbbf24;" id="hud-fuel">100%</span>
-                </div>
-                <div class="h-stat">
-                    <span class="h-lbl">УРОВЕНЬ</span>
-                    <span class="h-val" style="color:#c084fc;" id="hud-lvl">LVL 1</span>
-                </div>
-                <div class="h-stat" id="fps-stat-box" style="display:none;">
-                    <span class="h-lbl">FPS</span>
-                    <span class="h-val" style="color:#38bdf8;" id="hud-fps">60</span>
-                </div>
+            <div class="hud-stats-card">
+                <div class="stat-col"><span class="stat-lbl">БАЛАНС</span><span class="stat-val" style="color:#4ade80;" id="hud-money">2 500 ₽</span></div>
+                <div class="stat-col"><span class="stat-lbl">COINS</span><span class="stat-val" style="color:#c084fc;" id="hud-coins">100 KC</span></div>
+                <div class="stat-col"><span class="stat-lbl">ТОПЛИВО</span><span class="stat-val" style="color:#facc15;" id="hud-fuel">100%</span></div>
+                <div class="stat-col"><span class="stat-lbl">УРОВЕНЬ</span><span class="stat-val" style="color:#38bdf8;" id="hud-lvl">LVL 1</span></div>
+                <div class="stat-col" id="fps-stat-box" style="display:none;"><span class="stat-lbl">FPS</span><span class="stat-val" style="color:#38bdf8;" id="hud-fps">60</span></div>
             </div>
         </div>
 
-        <div class="signal-bar">
-            <div class="blinkers-row">
-                <button class="blinker-btn" id="blink-l" onclick="toggleBlinker('left')">◀</button>
-                <button class="blinker-btn hazard" id="blink-h" onclick="toggleBlinker('hazard')">▲</button>
-                <button class="blinker-btn" id="blink-r" onclick="toggleBlinker('right')">▶</button>
-            </div>
-            <div class="nav-banner hidden" id="mission-text"></div>
+        <div class="blinker-strip hud-interactive">
+            <button class="blink-btn" id="blink-l" onclick="toggleBlinker('left')">◀</button>
+            <button class="blink-btn" id="blink-h" onclick="toggleBlinker('hazard')">▲</button>
+            <button class="blink-btn" id="blink-r" onclick="toggleBlinker('right')">▶</button>
         </div>
 
-        <div class="hud-group">
-            <button class="svg-btn pro-btn" onclick="togglePhone()" title="Смартфон">
-                <svg viewBox="0 0 24 24"><path d="M17 1H7c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-2-2-2zm0 18H7V5h10v14z"/></svg>
-                <span class="badge-count" id="orders-badge">4</span>
-            </button>
-            <button class="svg-btn" onclick="playHorn()" title="Клаксон">
-                <svg viewBox="0 0 24 24"><path d="M18 11v2h4v-2h-4zm-2 6.61c.96.71 2.21 1.65 3.2 2.39.4-.53.8-1.07 1.2-1.6-.99-.74-2.24-1.68-3.2-2.4-.4.54-.8 1.08-1.2 1.61zM20.4 5.6c-.4-.53-.8-1.07-1.2-1.6-.96.72-2.21 1.65-3.2 2.39.4.53.8 1.07 1.2 1.6.99-.73 2.24-1.67 3.2-2.39zM4 9c-1.1 0-2 .9-2 2v2c0 1.1.9 2 2 2h1l5 3V6L5 9H4zm11.5 3c0-1.33-.58-2.53-1.5-3.35v6.69c.92-.81 1.5-2.01 1.5-3.34z"/></svg>
-            </button>
-            <button class="svg-btn" onclick="toggleSound()" id="sound-btn" title="Звук">
-                <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg>
-            </button>
-            <button class="svg-btn" onclick="cycleCamera()" title="Камера">
-                <svg viewBox="0 0 24 24"><path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg>
-            </button>
-            <button class="svg-btn" onclick="cycleTimeOfDay()" title="Время суток">
-                <svg viewBox="0 0 24 24"><path d="M6.76 4.84l-1.8-1.79-1.41 1.41 1.79 1.79 1.42-1.41zM4 10.5H1v2h3v-2zm9-9.95h-2V3.5h2V.55zm7.45 3.91l-1.41-1.41-1.79 1.79 1.41 1.41 1.79-1.79zm-3.21 13.7l1.79 1.8 1.41-1.41-1.8-1.79-1.4 1.4zM20 10.5v2h3v-2h-3zm-8-5c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6zm-1 16.95h2V19.5h-2v2.95zm-7.45-3.91l1.41 1.41 1.79-1.8-1.41-1.41-1.79 1.8z"/></svg>
-            </button>
-            <button class="svg-btn" onclick="openGameModal('modes')" title="Меню">
-                <svg viewBox="0 0 24 24"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg>
-            </button>
+        <div class="hud-right-tools hud-interactive">
+            <button class="tool-btn phone-btn" onclick="togglePhone()" title="Смартфон [P]">📱<span class="tool-badge" id="orders-badge">0</span></button>
+            <button class="tool-btn" onclick="playHorn()" title="Клаксон [H]">📢</button>
+            <button class="tool-btn" id="sound-btn" onclick="toggleSound()" title="Звук">🔊</button>
+            <button class="tool-btn" onclick="cycleCamera()" title="Камера">🎥</button>
+            <button class="tool-btn" onclick="cycleTimeOfDay()" title="Время суток">☀️</button>
+            <button class="tool-btn" onclick="openGameModal('modes')" title="Меню">☰</button>
         </div>
     </div>
 
-    <div id="toast-alert">ШТРАФ ПДД: -250 ₽</div>
+    <div id="mission-text" class="hidden"></div>
+    <div id="navi-turn-pill">↑ ПРЯМО · 100 М</div>
+    <div id="toast-alert"></div>
+    <button id="tow-truck-btn" class="hud-interactive" onclick="callTowTruck()">🚛 ВЫЗВАТЬ ЭВАКУАТОР НА АЗС</button>
 
-    <button id="tow-truck-btn" onclick="callTowTruck()" style="display:none; position:fixed; top:115px; left:50%; transform:translateX(-50%); z-index:26; background:linear-gradient(135deg,#f97316,#dc2626); color:#fff; border:2px solid #fff; border-radius:10px; padding:10px 18px; font-weight:900; font-size:12px; cursor:pointer; box-shadow:0 10px 25px rgba(0,0,0,0.85);">
-        БАК ПУСТ · ВЫЗВАТЬ ЭВАКУАТОР ДО АЗС (150 ₽)
-    </button>
+    <div class="hud-bottom-controls">
+        <div id="buttons-steer" class="hud-interactive">
+            <div class="ctrl-pad" id="btn-left">◀</div>
+            <div class="ctrl-pad" id="btn-right">▶</div>
+        </div>
+        <div id="wheel-ctrl" class="hud-interactive"></div>
 
-    <div id="fullmap-modal">
-        <div class="fullmap-top">
-            <div>
-                <div style="font-size:16px; font-weight:900; color:#facc15;">НАВИГАТОР КИКЛАУД-СИТИ (25×25)</div>
-                <div style="font-size:11px; color:#94a3b8;">Нажмите на любую точку, АЗС (оранжевые) или СТО Тюнинг (голубые) на карте</div>
-            </div>
-            <div class="fullmap-actions">
-                <button class="fmap-btn gas" onclick="routeToNearestGas()">⛽ Ближайшая АЗС</button>
-                <button class="fmap-btn sto" onclick="routeToNearestTuning()">🔧 Ближайшее СТО</button>
-                <button class="fmap-btn clear" onclick="clearCustomWaypoint()">Убрать метку</button>
-                <button class="fmap-btn" onclick="closeFullMap()">Закрыть ✕</button>
+        <div class="speedo-box">
+            <div class="rpm-track"><div id="rpm-fill"></div></div>
+            <div id="speed-val">0</div>
+            <div class="speedo-sub">KM/H · <span id="gear-val">P</span></div>
+        </div>
+
+        <div class="pedals-group hud-interactive">
+            <div class="pedal-brake" id="btn-brake"></div>
+            <div class="pedal-gas" id="btn-gas"></div>
+        </div>
+    </div>
+</div>
+
+<!-- СМАРТФОН ВОДИТЕЛЯ -->
+<style>
+#driver-phone {
+    position: fixed; right: 24px; bottom: -560px; width: 300px; height: 490px;
+    background: #090d16; border: 3px solid #334155; border-radius: 34px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.85); z-index: 60;
+    transition: bottom 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    display: flex; flex-direction: column; overflow: hidden;
+}
+#driver-phone.open { bottom: 20px; }
+.phone-notch { height: 24px; background: #05070c; display: flex; justify-content: space-between; align-items: center; padding: 0 16px; font-size: 10px; font-weight: 800; color: #94a3b8; }
+#phone-home-screen {
+    flex: 1; padding: 14px; display: flex; flex-direction: column; justify-content: space-between;
+    background: linear-gradient(160deg, #0f172a 0%, #1e1b4b 55%, #090d16 100%);
+}
+.phone-widget {
+    background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 18px; padding: 12px;
+}
+.phone-apps-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: auto 0; }
+.p-app-item { display: flex; flex-direction: column; align-items: center; gap: 5px; cursor: pointer; }
+.p-app-icon {
+    width: 54px; height: 54px; border-radius: 15px; display: flex; align-items: center; justify-content: center;
+    font-size: 24px; box-shadow: 0 6px 14px rgba(0,0,0,0.4);
+}
+.p-app-lbl { font-size: 10px; font-weight: 800; color: #e2e8f0; text-align: center; }
+
+.phone-app-view { flex: 1; display: none; flex-direction: column; background: #0b1120; overflow: hidden; }
+.app-topbar {
+    padding: 10px 12px; background: #1e293b; display: flex; justify-content: space-between; align-items: center;
+    font-weight: 900; font-size: 13px;
+}
+.pro-tabs { display: flex; background: #0f172a; border-bottom: 1px solid rgba(255,255,255,0.1); }
+.pro-tab { flex: 1; padding: 8px 4px; background: none; border: none; color: #94a3b8; font-weight: 800; font-size: 11px; cursor: pointer; }
+.pro-tab.active { color: #facc15; border-bottom: 2px solid #facc15; }
+.phone-scroll-body { flex: 1; overflow-y: auto; padding: 10px; }
+.job-item { background: rgba(30, 41, 59, 0.72); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 10px; margin-bottom: 8px; }
+.job-btn { width: 100%; margin-top: 8px; padding: 9px; border-radius: 9px; border: none; background: #facc15; color: #090d16; font-weight: 900; font-size: 12px; cursor: pointer; }
+.bank-btn { width: 100%; margin-top: 6px; padding: 8px; border-radius: 8px; border: none; background: #10b981; color: #052e16; font-weight: 900; font-size: 11px; cursor: pointer; }
+.review-card { background: rgba(15,23,42,0.85); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 9px; margin-bottom: 8px; }
+.phone-home-bar { height: 22px; background: #05070c; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.phone-home-pill { width: 96px; height: 4px; background: rgba(255,255,255,0.4); border-radius: 99px; }
+
+/* БОЛЬШАЯ КАРТА С ЛЕГЕНДОЙ СЛЕВА */
+#fullmap-modal {
+    position: fixed; inset: 0; z-index: 80; background: rgba(5, 8, 15, 0.94);
+    display: none; flex-direction: column; padding: 14px;
+}
+#fullmap-modal.open { display: flex; }
+.fullmap-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.fmap-btn { padding: 7px 11px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.18); background: #1e293b; color: #fff; font-weight: 800; font-size: 11px; cursor: pointer; }
+.fmap-btn.gas { background: #ea580c; border-color: #fdba74; }
+.fmap-btn.sto { background: #0284c7; border-color: #7dd3fc; }
+.fullmap-workspace { flex: 1; display: flex; gap: 12px; min-height: 0; }
+.map-legend-sidebar {
+    width: 225px; background: rgba(15, 23, 42, 0.94); border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto;
+}
+.legend-title { font-size: 11px; font-weight: 900; color: #facc15; letter-spacing: 0.6px; border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 6px; }
+.legend-row { display: flex; align-items: center; gap: 9px; font-size: 11px; font-weight: 700; color: #e2e8f0; cursor: pointer; padding: 4px 6px; border-radius: 8px; }
+.legend-row:hover { background: rgba(255,255,255,0.07); }
+.leg-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; border: 2px solid #fff; }
+.fullmap-canvas-box { flex: 1; border-radius: 16px; overflow: hidden; border: 2px solid rgba(255,255,255,0.18); position: relative; }
+#fullmap-canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
+
+/* МОДАЛЬНОЕ ОКНО МЕНЮ */
+.modal-bg {
+    position: fixed; inset: 0; z-index: 75; background: rgba(5, 8, 15, 0.85);
+    display: none; align-items: center; justify-content: center; padding: 16px;
+}
+.modal-bg.open { display: flex; }
+.modal-box {
+    width: 100%; max-width: 560px; max-height: 86vh; background: #0f172a;
+    border: 1px solid rgba(255,255,255,0.18); border-radius: 20px; padding: 18px;
+    display: flex; flex-direction: column; overflow: hidden;
+}
+.svg-btn { width: 32px; height: 32px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.08); color: #fff; font-weight: 900; cursor: pointer; }
+.tab-row { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+.t-btn { flex: 1; min-width: 85px; padding: 8px 6px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.14); background: #1e293b; color: #cbd5e1; font-weight: 800; font-size: 11px; cursor: pointer; }
+.t-btn.active { background: #facc15; color: #090d16; border-color: #fde047; }
+.m-sec { flex: 1; overflow-y: auto; padding-right: 4px; }
+.opt-card {
+    background: rgba(30, 41, 59, 0.72); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 12px; padding: 12px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer;
+}
+.opt-card.selected { border-color: #facc15; background: rgba(250, 204, 21, 0.14); }
+.color-row { display: flex; gap: 10px; margin-top: 8px; }
+.swatch { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; }
+.setting-line { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.1); font-size: 13px; font-weight: 700; }
+.cpm-input, .cpm-select { background: #1e293b; color: #fff; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; padding: 6px 10px; font-weight: 700; }
+.game-action-btn { padding: 11px; border-radius: 11px; border: none; background: #ef4444; color: #fff; font-weight: 900; font-size: 12px; cursor: pointer; }
+</style>
+
+<div id="driver-phone">
+    <div class="phone-notch"><span>KIKLAUD 5G</span><span onclick="togglePhone()" style="cursor:pointer; color:#facc15;">СВЕРНУТЬ ✕</span></div>
+    <div id="phone-home-screen">
+        <div class="phone-widget">
+            <div style="font-size:10px; color:#94a3b8; font-weight:800;">ГРАЖДАНИН KIKLAUD RP</div>
+            <div style="font-size:15px; font-weight:900; margin:2px 0;" id="phone-home-driver">Водитель #01 · LVL 1</div>
+            <div style="display:flex; justify-content:space-between; font-size:13px; font-weight:900; margin-top:6px;">
+                <span style="color:#4ade80;" id="phone-home-money">2 500 ₽</span>
+                <span style="color:#c084fc;" id="phone-home-coins">100 KC</span>
             </div>
         </div>
-        <div class="fullmap-canvas-wrap">
+        <div class="phone-apps-grid">
+            <div class="p-app-item" onclick="openPhoneApp('pro')">
+                <div class="p-app-icon" style="background:linear-gradient(135deg,#facc15,#f59e0b); color:#090d16;">🚖</div>
+                <div class="p-app-lbl">Киклауд Про</div>
+            </div>
+            <div class="p-app-item" onclick="openPhoneApp('radio')">
+                <div class="p-app-icon" style="background:linear-gradient(135deg,#ec4899,#8b5cf6);">🎵</div>
+                <div class="p-app-lbl">Музыка / Радио</div>
+            </div>
+            <div class="p-app-item" onclick="openPhoneApp('bank')">
+                <div class="p-app-icon" style="background:linear-gradient(135deg,#10b981,#047857);">🏛️</div>
+                <div class="p-app-lbl">Киклауд Банк</div>
+            </div>
+            <div class="p-app-item" onclick="togglePhone(); openGameModal('battlepass');">
+                <div class="p-app-icon" style="background:linear-gradient(135deg,#6366f1,#a855f7);">★</div>
+                <div class="p-app-lbl">Battle Pass</div>
+            </div>
+            <div class="p-app-item" onclick="togglePhone(); routeToNearestEstateCenter();">
+                <div class="p-app-icon" style="background:linear-gradient(135deg,#f97316,#ea580c);">🏠</div>
+                <div class="p-app-lbl">Недвижимость</div>
+            </div>
+            <div class="p-app-item" onclick="togglePhone(); openFullMap();">
+                <div class="p-app-icon" style="background:linear-gradient(135deg,#0284c7,#0369a1);">🗺️</div>
+                <div class="p-app-lbl">Навигатор</div>
+            </div>
+        </div>
+        <div style="text-align:center; font-size:10px; color:#64748b; font-weight:800;">Нажмите полоску снизу для возврата на главный экран</div>
+    </div>
+
+    <div id="app-view-pro" class="phone-app-view">
+        <div class="app-topbar"><span style="color:#facc15;">КИКЛАУД ПРО</span><span id="pro-rating-header" style="color:#facc15;">★ 5.00</span></div>
+        <div style="background:#0f172a; padding:4px 12px; font-size:10px; color:#94a3b8;" id="pro-debt-hint">Долг банку: 0 ₽</div>
+        <div class="pro-tabs">
+            <button class="pro-tab active" id="ptab-orders" onclick="switchProTab('orders')">На линии</button>
+            <button class="pro-tab" id="ptab-reviews" onclick="switchProTab('reviews')">Отзывы (<span id="reviews-count">3</span>)</button>
+            <button class="pro-tab" id="ptab-profile" onclick="switchProTab('profile')">Профиль</button>
+        </div>
+        <div class="phone-scroll-body">
+            <div id="pro-sec-orders"></div>
+            <div id="pro-sec-reviews" style="display:none;"></div>
+            <div id="pro-sec-profile" style="display:none;"></div>
+        </div>
+    </div>
+
+    <div id="app-view-bank" class="phone-app-view">
+        <div class="app-topbar"><span style="color:#4ade80;">КИКЛАУД БАНК</span><span style="font-size:10px; color:#94a3b8;">24/7</span></div>
+        <div class="phone-scroll-body" id="bank-sec-body"></div>
+    </div>
+
+    <div id="app-view-radio" class="phone-app-view">
+        <div class="app-topbar"><span style="color:#f472b6;">МУЗЫКА И РАДИО</span><span id="radio-status-lbl" style="font-size:10px; color:#94a3b8;">ВЫКЛ</span></div>
+        <div class="phone-scroll-body" id="radio-sec-body"></div>
+    </div>
+
+    <div class="phone-home-bar" onclick="goPhoneHome()"><div class="phone-home-pill"></div></div>
+</div>
+
+<!-- БОЛЬШАЯ КАРТА С ЛЕГЕНДОЙ СЛЕВА -->
+<div id="fullmap-modal">
+    <div class="fullmap-header">
+        <div>
+            <strong style="color:#facc15; font-size:14px;">НАВИГАТОР KIKLAUD RP · 10 РАЙОНОВ</strong>
+            <div style="font-size:11px; color:#94a3b8;">Нажмите на объект в списке слева или на любую дорогу на карте</div>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="fmap-btn gas" onclick="routeToNearestGas()">⛽ Ближайшая АЗС</button>
+            <button class="fmap-btn sto" onclick="routeToNearestTuning()">🔧 Ближайшее СТО</button>
+            <button class="fmap-btn" onclick="clearCustomWaypoint()">Убрать метку</button>
+            <button class="fmap-btn" style="background:#ef4444; border:none;" onclick="closeFullMap()">ЗАКРЫТЬ ✕</button>
+        </div>
+    </div>
+    <div class="fullmap-workspace">
+        <div class="map-legend-sidebar">
+            <div class="legend-title">ОБОЗНАЧЕНИЯ НА КАРТЕ</div>
+            <div class="legend-row" onclick="routeToSalonBuilding()"><span class="leg-dot" style="background:#a855f7;"></span><span>Автосалон Kiklaud Motors</span></div>
+            <div class="legend-row" onclick="routeToNearestEstateCenter()"><span class="leg-dot" style="background:#22c55e;"></span><span>Агентство недвижимости</span></div>
+            <div class="legend-row" onclick="routeToNearestTuning()"><span class="leg-dot" style="background:#0284c7;"></span><span>Боксы СТО (Тюнинг авто)</span></div>
+            <div class="legend-row" onclick="routeToNearestGas()"><span class="leg-dot" style="background:#f97316;"></span><span>Автозаправки (АЗС)</span></div>
+            <div class="legend-row"><span class="leg-dot" style="background:#facc15;"></span><span>Покупаемые бизнесы</span></div>
+            <div class="legend-row"><span class="leg-dot" style="background:#38bdf8;"></span><span>Ваш автомобиль</span></div>
+            <div class="legend-title" style="margin-top:6px;">РАЙОНЫ ГОРОДА</div>
+            <div style="font-size:10px; color:#94a3b8; line-height:1.55;">
+                • <strong style="color:#fff;">Kiklaud City</strong> — Центр<br>
+                • <strong style="color:#fff;">Neon Hills</strong> — Северные холмы<br>
+                • <strong style="color:#fff;">Cyber Docks</strong> — Речной порт<br>
+                • <strong style="color:#fff;">Emerald Park</strong> — Парковый район<br>
+                • <strong style="color:#fff;">Sunset Heights</strong> — Южный берег<br>
+                • <strong style="color:#fff;">Old Brickyard</strong> — Старый квартал<br>
+                • <strong style="color:#fff;">Chrome Valley</strong> — Западная долина<br>
+                • <strong style="color:#fff;">Vortex Industrial</strong> — Промзона<br>
+                • <strong style="color:#fff;">Crystal Bay</strong> — Набережная<br>
+                • <strong style="color:#fff;">Skyline Ridge</strong> — Высотный хребет
+            </div>
+        </div>
+        <div class="fullmap-canvas-box">
             <canvas id="fullmap-canvas"></canvas>
         </div>
     </div>
-
-    <div id="driver-phone">
-        <div class="phone-status-top">
-            <span>KIKLAUD 5G</span>
-            <div class="phone-island"><div class="phone-cam-dot"></div></div>
-            <span>100%</span>
-        </div>
-
-        <div id="phone-home-screen">
-            <div>
-                <div class="phone-widget-card">
-                    <div style="font-size:10px; color:#94a3b8; font-weight:800;">ГРАЖДАНИН КИКЛАУД RP</div>
-                    <div style="font-size:15px; font-weight:900; margin:2px 0;" id="phone-home-driver">Водитель #01 · LVL 1</div>
-                    <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:800; margin-top:4px;">
-                        <span style="color:#4ade80;" id="phone-home-money">2 500 ₽</span>
-                        <span style="color:#38bdf8;" id="phone-home-coins">100 KC</span>
-                    </div>
-                </div>
-
-                <div class="app-icons-grid">
-                    <div class="app-icon-tile" onclick="openPhoneApp('pro')">
-                        <div class="app-icon-box" style="background:linear-gradient(135deg,#facc15,#f59e0b);">
-                            <svg style="fill:#090d16;" viewBox="0 0 24 24"><path d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>
-                            <span class="badge-count" id="phone-icon-badge">4</span>
-                        </div>
-                        <span class="app-icon-label">Киклауд Про</span>
-                    </div>
-
-                    <div class="app-icon-tile" onclick="openPhoneApp('radio')">
-                        <div class="app-icon-box" style="background:linear-gradient(135deg,#ec4899,#8b5cf6);">
-                            <svg viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
-                        </div>
-                        <span class="app-icon-label">Музыка / Радио</span>
-                    </div>
-
-                    <div class="app-icon-tile" onclick="openPhoneApp('bank')">
-                        <div class="app-icon-box" style="background:linear-gradient(135deg,#10b981,#047857);">
-                            <svg viewBox="0 0 24 24"><path d="M4 10v7h3v-7H4zm6 0v7h3v-7h-3zM2 22h19v-3H2v3zm14-12v7h3v-7h-3zm-4.5-9L2 6v2h19V6l-9.5-5z"/></svg>
-                        </div>
-                        <span class="app-icon-label">Киклауд Банк</span>
-                    </div>
-
-                    <div class="app-icon-tile" onclick="togglePhone(); openGameModal('battlepass');">
-                        <div class="app-icon-box" style="background:linear-gradient(135deg,#6366f1,#a855f7);">
-                            <svg viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
-                        </div>
-                        <span class="app-icon-label">Battle Pass</span>
-                    </div>
-
-                    <div class="app-icon-tile" onclick="togglePhone(); openGameModal('estate');">
-                        <div class="app-icon-box" style="background:linear-gradient(135deg,#f97316,#c2410c);">
-                            <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
-                        </div>
-                        <span class="app-icon-label">Бизнес и Дома</span>
-                    </div>
-
-                    <div class="app-icon-tile" onclick="togglePhone(); openFullMap();">
-                        <div class="app-icon-box" style="background:linear-gradient(135deg,#38bdf8,#0284c7);">
-                            <svg viewBox="0 0 24 24"><path d="M20.5 3l-.16.03L15 5.1 9 3 3.36 4.9c-.21.07-.36.25-.36.48V20.5c0 .28.22.5.5.5l.16-.03L9 18.9l6 2.1 5.64-1.9c.21-.07.36-.25.36-.48V3.5c0-.28-.22-.5-.5-.5zM15 19l-6-2.11V5l6 2.11V19z"/></svg>
-                        </div>
-                        <span class="app-icon-label">Карта / СТО</span>
-                    </div>
-                </div>
-            </div>
-
-            <div style="text-align:center; font-size:10px; color:#94a3b8; font-weight:700;">
-                Kiklaud OS · RP Edition
-            </div>
-        </div>
-
-        <div id="app-view-pro" style="display:none; flex-direction:column; flex:1; overflow:hidden;">
-            <div class="pro-header">
-                <div class="pro-title">Киклауд <span class="pro-badge">ПРО</span></div>
-                <span style="font-size:11px; font-weight:900;" id="pro-rating-header">★ 5.00</span>
-            </div>
-            <div class="pro-status-bar">
-                <span style="color:#4ade80; font-weight:800;">● НА ЛИНИИ</span>
-                <span style="color:#94a3b8; font-weight:700;" id="pro-debt-hint">Долг банку: 0 ₽</span>
-            </div>
-            <div class="pro-tabs">
-                <button class="pro-tab active" id="ptab-orders" onclick="switchProTab('orders')">ЗАКАЗЫ</button>
-                <button class="pro-tab" id="ptab-reviews" onclick="switchProTab('reviews')">ОТЗЫВЫ (<span id="reviews-count">3</span>)</button>
-                <button class="pro-tab" id="ptab-profile" onclick="switchProTab('profile')">ПРОФИЛЬ</button>
-            </div>
-            <div class="phone-list" id="pro-sec-orders"></div>
-            <div class="phone-list" id="pro-sec-reviews" style="display:none;"></div>
-            <div class="phone-list" id="pro-sec-profile" style="display:none;"></div>
-        </div>
-
-        <div id="app-view-bank" style="display:none; flex-direction:column; flex:1; overflow:hidden;">
-            <div class="bank-header">
-                <div class="pro-title">Киклауд <span class="pro-badge" style="color:#10b981;">БАНК</span></div>
-                <span style="font-size:11px; font-weight:900;">КРЕДИТ / РАССРОЧКА</span>
-            </div>
-            <div class="phone-list" id="bank-sec-body"></div>
-        </div>
-
-        <div id="app-view-radio" style="display:none; flex-direction:column; flex:1; overflow:hidden;">
-            <div class="radio-header">
-                <div class="pro-title">Киклауд <span class="pro-badge" style="color:#ec4899;">МУЗЫКА</span></div>
-                <span style="font-size:10px; font-weight:900;" id="radio-status-lbl">ВЫКЛ</span>
-            </div>
-            <div class="phone-list" id="radio-sec-body"></div>
-        </div>
-
-        <div class="phone-bottom-bar">
-            <button class="phone-nav-btn" onclick="goPhoneHome()">◀ ДОМОЙ</button>
-            <button class="phone-nav-btn" onclick="togglePhone()">УБРАТЬ ✕</button>
-        </div>
-    </div>
-
-    <div class="controls-bottom">
-        <div class="steer-pad" id="buttons-steer">
-            <button class="cpm-arrow" id="btn-left">
-                <svg viewBox="0 0 24 24"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
-            </button>
-            <button class="cpm-arrow" id="btn-right">
-                <svg viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
-            </button>
-        </div>
-        <div id="wheel-ctrl"></div>
-
-        <div class="tacho-cluster">
-            <div class="rpm-bar-bg"><div class="rpm-bar-fill" id="rpm-fill"></div></div>
-            <div class="tacho-spd" id="speed-val">0</div>
-            <div class="tacho-gear">KM/H · <span id="gear-val" style="color:#f59e0b;">P</span></div>
-        </div>
-
-        <div class="pedals-pad">
-            <button class="pedal-brake-cpm" id="btn-brake" aria-label="Тормоз"></button>
-            <button class="pedal-gas-cpm" id="btn-gas" aria-label="Газ"></button>
-        </div>
-    </div>
 </div>
 
-<div class="modal-bg" id="main-modal" onclick="if(event.target===this) closeGameModal()">
+<!-- ГЛАВНОЕ МЕНЮ (БЕЗ ВКЛАДКИ ТЮНИНГ — ТЮНИНГ ТОЛЬКО НА СТО) -->
+<div class="modal-bg" id="main-modal" onclick="if(event.target===this)closeGameModal()">
     <div class="modal-box">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-            <h3 style="text-transform:uppercase; letter-spacing:1px;">Kiklaud Taxi Evo RP</h3>
-            <button class="svg-btn" style="width:32px; height:32px;" onclick="closeGameModal()">✕</button>
+            <h3 style="text-transform:uppercase; letter-spacing:1px;">Kiklaud RP</h3>
+            <button class="svg-btn" onclick="closeGameModal()">✕</button>
         </div>
         <div class="tab-row">
             <button class="t-btn active" id="mtab-modes" onclick="switchModalTab('modes')">Режим</button>
             <button class="t-btn" id="mtab-battlepass" onclick="switchModalTab('battlepass')">Battle Pass</button>
             <button class="t-btn" id="mtab-estate" onclick="switchModalTab('estate')">Бизнес/Дома</button>
             <button class="t-btn" id="mtab-garage" onclick="switchModalTab('garage')">Автосалон</button>
-            <button class="t-btn" id="mtab-tuning" onclick="switchModalTab('tuning')">Тюнинг</button>
             <button class="t-btn" id="mtab-settings" onclick="switchModalTab('settings')">Настройки</button>
         </div>
 
         <div id="msec-modes" class="m-sec">
             <div class="opt-card selected" id="mode-career" onclick="setGameMode('career')">
-                <div><strong>КАРЬЕРА В КИКЛАУД ПРО</strong><div style="font-size:11px; color:#94a3b8;">Заказы, Battle Pass, пассивный доход от бизнесов</div></div>
-                <span>✓</span>
+                <div><strong>КАРЬЕРА В КИКЛАУД ПРО</strong><div style="font-size:11px; color:#94a3b8;">Заказы на линии, Battle Pass, недвижимость и бизнесы</div></div>
             </div>
             <div class="opt-card" id="mode-freeroam" onclick="setGameMode('freeroam')">
-                <div><strong>СВОБОДНАЯ ЕЗДА</strong><div style="font-size:11px; color:#94a3b8;">Огромный мегаполис 25×25, эстакады и СТО</div></div>
-                <span>→</span>
+                <div><strong>СВОБОДНАЯ ЕЗДА</strong><div style="font-size:11px; color:#94a3b8;">Огромный мегаполис с 10 районами и развязками</div></div>
             </div>
             <div class="opt-card" id="mode-timeattack" onclick="setGameMode('timeattack')">
-                <div><strong>ЧЕКПОИНТЫ НА ВРЕМЯ</strong><div style="font-size:11px; color:#94a3b8;">Скоростные заезды (+XP и награды)</div></div>
-                <span>→</span>
+                <div><strong>ЧЕКПОИНТЫ НА ВРЕМЯ</strong><div style="font-size:11px; color:#94a3b8;">Скоростные заезды по точкам города</div></div>
             </div>
-            <button class="game-action-btn" style="width:100%; margin-top:8px;" onclick="returnToTitle()">В ГЛАВНОЕ МЕНЮ RP</button>
+            <button class="game-action-btn" style="width:100%; margin-top:8px;" onclick="returnToTitle()">⌂ В ГЛАВНОЕ МЕНЮ</button>
         </div>
 
         <div id="msec-battlepass" class="m-sec" style="display:none;"></div>
         <div id="msec-estate" class="m-sec" style="display:none;"></div>
 
         <div id="msec-garage" class="m-sec" style="display:none;">
+            <div style="font-size:11px; color:#38bdf8; margin-bottom:8px;">Автосалон «Kiklaud Motors» (также доступен в центре Kiklaud City):</div>
             <div id="cars-list"></div>
-            <div style="font-size:12px; color:#94a3b8; margin-top:10px;">Цвет кузова:</div>
+            <div style="font-size:11px; color:#94a3b8; margin-top:10px;">Цвет кузова:</div>
             <div class="color-row">
                 <div class="swatch" style="background:#facc15;" onclick="paintCar(0xfacc15)"></div>
                 <div class="swatch" style="background:#f8fafc;" onclick="paintCar(0xf8fafc)"></div>
@@ -684,30 +539,28 @@
         </div>
 
         <div id="msec-tuning" class="m-sec" style="display:none;">
-            <div style="font-size:11px; color:#94a3b8; margin-bottom:8px;">Улучшения применяются к текущему автомобилю (также можно заехать на точки СТО на карте):</div>
+            <div style="font-size:11px; color:#38bdf8; margin-bottom:8px;">🔧 СТО Тюнинг · Улучшения устанавливаются только в боксах СТО на карте:</div>
             <div id="tuning-list"></div>
         </div>
 
         <div id="msec-settings" class="m-sec" style="display:none;">
             <div class="setting-line" style="padding-top:0;">
-                <span>Ник персонажа (RP)</span>
+                <span>Имя персонажа (RP)</span>
                 <input type="text" class="cpm-input" id="driver-name-input" maxlength="16" placeholder="Ваш ник" onchange="updateDriverName(this.value)">
             </div>
-
-            <div style="font-size:12px; color:#94a3b8; margin:10px 0 8px;">Качество графики:</div>
+            <div style="font-size:11px; color:#94a3b8; margin:10px 0 6px;">Качество графики:</div>
             <div class="opt-card" data-preset="ultra" onclick="applyGraphicsPreset('ultra')">
-                <div><strong>УЛЬТРА</strong><div style="font-size:11px; color:#94a3b8;">Максимальное разрешение, тени, уличные фонари</div></div>
+                <div><strong>УЛЬТРА</strong><div style="font-size:11px; color:#94a3b8;">Максимальное разрешение, тени и дальность</div></div>
             </div>
             <div class="opt-card selected" data-preset="high" onclick="applyGraphicsPreset('high')">
-                <div><strong>ОТЛИЧНО</strong><div style="font-size:11px; color:#94a3b8;">Мягкие тени, реалистичный свет, стабильные 60 FPS</div></div>
+                <div><strong>СТАРШЕ</strong><div style="font-size:11px; color:#94a3b8;">Мягкие тени, реалистичный свет</div></div>
             </div>
             <div class="opt-card" data-preset="medium" onclick="applyGraphicsPreset('medium')">
-                <div><strong>ХОРОШО</strong><div style="font-size:11px; color:#94a3b8;">Оптимизированное освещение без динамических теней</div></div>
+                <div><strong>СРЕДНЕЕ</strong><div style="font-size:11px; color:#94a3b8;">Оптимизированное освещение без теней</div></div>
             </div>
             <div class="opt-card" data-preset="low" onclick="applyGraphicsPreset('low')">
-                <div><strong>НИЗКО</strong><div style="font-size:11px; color:#94a3b8;">Максимальная производительность</div></div>
+                <div><strong>НИЗКОЕ</strong><div style="font-size:11px; color:#94a3b8;">Максимальная производительность</div></div>
             </div>
-
             <div class="setting-line">
                 <span>Управление рулём</span>
                 <select class="cpm-select" id="steer-type-select" onchange="changeSteerType(this.value)">
@@ -716,12 +569,12 @@
                 </select>
             </div>
             <div class="setting-line">
-                <span>Плотность трафика и НПС</span>
+                <span>Плотность трафика и NPC</span>
                 <select class="cpm-select" id="traffic-density-select" onchange="setTrafficDensity(this.value)">
                     <option value="0">Выключен</option>
-                    <option value="35">Низкий (35 НПС)</option>
-                    <option value="80">Средний (80 НПС)</option>
-                    <option value="115" selected>Высокий (115 НПС)</option>
+                    <option value="25">Низкий (25 NPC)</option>
+                    <option value="65" selected>Средний (65 NPC)</option>
+                    <option value="115">Высокий (115 NPC)</option>
                 </select>
             </div>
             <div class="setting-line">
@@ -751,10 +604,7 @@ window.addEventListener('error', function(e) {
     box.textContent += 'ОШИБКА: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')\n';
 });
 </script>
-<script src="world.js?v=12"></script>
-<script src="game.js?v=12"></script>
+<script src="world.js?v=14"></script>
+<script src="game.js?v=14"></script>
 </body>
 </html>
-
-
-        
