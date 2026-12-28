@@ -1,5 +1,7 @@
 let isPlaying = false;
 let money = 15000;
+let todayEarnings = 0;
+let todayTips = 0;
 let coins = 100;
 let playerXP = 0;
 let bpPremium = false;
@@ -11,6 +13,13 @@ let bpActiveSubTab = 'main'; // 'main' | 'rewards' | 'quests' | 'shop'
 let currentJobId = 'taxi'; // 'taxi' | 'logistics' | 'cash' | 'medic' | 'builder'
 let questProgress = { trips: 0, distanceKm: 0, interiorsVisited: 0, earnedMoney: 0 };
 let claimedQuests = [];
+
+// Настройки Киклауд Про (по референсам: стиль курсора, автоприём, цель, автоналог)
+let cursorStyle = 'arrow'; // 'arrow' | 'car' | 'sport'
+let autoAcceptOrders = false;
+let autoTaxEnabled = true;
+let dailyGoalDone = false;
+let collectedGiftIds = [];
 
 // Эксклюзивы за монеты KC + сдача имущества/авто в аренду + веб-интеграция
 let kcShopOwned = [];
@@ -27,8 +36,8 @@ let driverName = 'Гражданин #01';
 let driverRating = 5.0;
 let completedTrips = 0;
 let driverReviews = [
-    { author: 'Анна', stars: 5, text: 'Доехали аккуратно, хоть машина и старенькая.', tag: 'Аккуратность' },
-    { author: 'Дмитрий', stars: 5, text: 'Отлично знает все три города и объездные шоссе.', tag: 'Знание города' },
+    { author: 'Анна', stars: 5, text: 'Доехали аккуратно по Ильинскому шоссе, всё супер!', tag: 'Аккуратность' },
+    { author: 'Дмитрий', stars: 5, text: 'Отлично знает все улицы и ЖК Южный.', tag: 'Знание города' },
     { author: 'Елена', stars: 5, text: 'Вежливый водитель, спасибо за поездку!', tag: 'Вежливость' }
 ];
 
@@ -51,8 +60,8 @@ let currentSteerType = 'buttons';
 
 const JOBS_DB = [
     { id: 'taxi',      name: 'Водитель такси «Киклауд Про»', payInfo: 'От 300 ₽ до 4 500 ₽ за заказ', desc: 'Перевозка пассажиров по 3 городам и пригороду на личном или арендованном авто.' },
-    { id: 'logistics', name: 'Логист / Доставка грузов',    payInfo: '2 800 ₽ – 6 500 ₽ за рейс',    desc: 'Междугородние перевозки посылок и грузов между складами Kiklaud, Novograd и Severny.' },
-    { id: 'cash',      name: 'Инкассатор «Киклауд Банка»',   payInfo: '4 200 ₽ – 8 000 ₽ за маршрут', desc: 'Перевозка инкассаторских сумок между отделениями банка и банкоматами.' },
+    { id: 'logistics', name: 'Логист / Доставка грузов',    payInfo: '2 800 ₽ – 6 500 ₽ за рейс',    desc: 'Междугородние перевозки посылок и грузов между складами и магазинами ВкусВилл.' },
+    { id: 'cash',      name: 'Инкассатор «СберБанка»',        payInfo: '4 200 ₽ – 8 000 ₽ за маршрут', desc: 'Перевозка инкассаторских сумок между отделениями СберБанка и банкоматами.' },
     { id: 'medic',     name: 'Водитель Скорой помощи',       payInfo: '3 500 ₽ – 7 200 ₽ за вызов',   desc: 'Экстренная доставка пациентов в Центральную Больницу и поликлиники.' },
     { id: 'builder',   name: 'Строитель на стройплощадке',   payInfo: '1 800 ₽ за смену пешком',      desc: 'Работа пешком на строительных объектах: переноска материалов без автомобиля.' }
 ];
@@ -73,12 +82,11 @@ const CARS_DB = [
 ];
 let activeCarId = 'vaz2107';
 
-// Б/У АВТОМОБИЛИ С ПРОБЕГОМ НА KIKLAUD MARKET (ДЕШЕВЛЕ АВТОСАЛОНА)
 const USED_CARS_MARKET_DB = [
-    { id: 'used_granta', carId: 'granta',  title: 'Lada Granta FL (2021 · Пробег 78 000 км)',  price: 640000,  seller: 'Игорь_77',   note: 'После такси, обслужена, на ходу' },
-    { id: 'used_rio',    carId: 'rio',     title: 'Kia Rio X-Line (2020 · Пробег 94 000 км)',  price: 1120000, seller: 'Макс_Drive', note: 'Один владелец, чистый салон' },
-    { id: 'used_octavia',carId: 'octavia', title: 'Skoda Octavia A8 (2021 · Пробег 62 000 км)',price: 2150000, seller: 'Алексей_RP', note: 'Отлично подходит под Комфорт' },
-    { id: 'used_camry',  carId: 'camry',   title: 'Toyota Camry XV70 (2019 · Пробег 115 000 км)',price: 3190000,seller: 'Артём_VIP',  note: 'Кожаный салон, без ДТП' }
+    { id: 'used_granta',  carId: 'granta',  title: 'Lada Granta FL (2021 · Пробег 78 000 км)',   price: 640000,  seller: 'Игорь_77',   note: 'После такси, обслужена, на ходу' },
+    { id: 'used_rio',     carId: 'rio',     title: 'Kia Rio X-Line (2020 · Пробег 94 000 км)',   price: 1120000, seller: 'Макс_Drive', note: 'Один владелец, чистый салон' },
+    { id: 'used_octavia', carId: 'octavia', title: 'Skoda Octavia A8 (2021 · Пробег 62 000 км)', price: 2150000, seller: 'Алексей_RP', note: 'Отлично подходит под Комфорт' },
+    { id: 'used_camry',   carId: 'camry',   title: 'Toyota Camry XV70 (2019 · Пробег 115 000 км)',price: 3190000, seller: 'Артём_VIP',  note: 'Кожаный салон, без ДТП' }
 ];
 
 const KC_SHOP_DB = [
@@ -89,20 +97,20 @@ const KC_SHOP_DB = [
 ];
 
 const BP_QUESTS_DB = [
-    { id: 'q_trips_3',   title: 'Рабочая смена',       desc: 'Выполните 3 заказа или рабочих рейса',      key: 'trips',            target: 3,     xp: 180, coins: 35 },
-    { id: 'q_dist_10',   title: 'Междугородний пробег',desc: 'Проедьте 10 км по дорогам и шоссе',         key: 'distanceKm',       target: 10,    xp: 220, coins: 45 },
-    { id: 'q_int_2',     title: 'Пешая прогулка',      desc: 'Выйдите из авто и зайдите в 2 здания',      key: 'interiorsVisited', target: 2,     xp: 150, coins: 30 },
-    { id: 'q_earn_15k',  title: 'Первый капитал',      desc: 'Заработайте 15 000 ₽ на любой работе',      key: 'earnedMoney',      target: 15000, xp: 260, coins: 60 }
+    { id: 'q_trips_3',   title: 'Рабочая смена',        desc: 'Выполните 3 заказа или рабочих рейса',      key: 'trips',            target: 3,     xp: 180, coins: 35 },
+    { id: 'q_dist_10',   title: 'Междугородний пробег', desc: 'Проедьте 10 км по дорогам и шоссе',         key: 'distanceKm',       target: 10,    xp: 220, coins: 45 },
+    { id: 'q_int_2',     title: 'Пешая прогулка',       desc: 'Выйдите из авто и зайдите в 2 здания',      key: 'interiorsVisited', target: 2,     xp: 150, coins: 30 },
+    { id: 'q_earn_15k',  title: 'Первый капитал',       desc: 'Заработайте 15 000 ₽ на любой работе',      key: 'earnedMoney',      target: 15000, xp: 260, coins: 60 }
 ];
 
 const ESTATE_DB = [
-    { id: 'house_south',  type: 'Квартира', name: '1-комн. кв. · Sunset Heights',       price: 3800000,  income: 1200,  gx: -2,  gz: 8,   desc: 'Уютная квартира в 5-этажной сталинке у южной набережной' },
-    { id: 'biz_coffee',   type: 'Бизнес',   name: 'Кофейня «Neon Bean» (1 этаж)',       price: 6500000,  income: 2600,  gx: -4,  gz: -2,  desc: 'Популярная кофейня на 1 этаже в Chrome Valley' },
+    { id: 'house_south',  type: 'Квартира', name: 'ЖК Южный · 1-комн. кв. (Южный б-р)',  price: 3800000,  income: 1200,  gx: -2,  gz: 8,   desc: 'Уютная квартира в ЖК Южный рядом с ВкусВилл и СберБанком' },
+    { id: 'biz_coffee',   type: 'Бизнес',   name: 'Супермаркет «ВкусВилл» (1 этаж)',     price: 6500000,  income: 2600,  gx: -4,  gz: -2,  desc: 'Магазин здорового питания на ул. Королёва' },
     { id: 'house_villa',  type: 'Дом',      name: 'Коттедж №7 · Oakwood Villas',        price: 9200000,  income: 3800,  gx: -11, gz: 8,   desc: 'Частный дом с зелёным газоном и забором в тихом секторе' },
     { id: 'house_park',   type: 'Квартира', name: '3-комн. кв. · Emerald Park',         price: 12500000, income: 5200,  gx: -3,  gz: -9,  desc: 'Просторная квартира с видом на хвойный парк' },
-    { id: 'biz_wash',     type: 'Бизнес',   name: 'Детейлинг «Crystal Wash»',           price: 16000000, income: 7500,  gx: 5,   gz: 5,   desc: 'Автомойка и детейлинг-центр в Vortex Industrial' },
+    { id: 'biz_wash',     type: 'Бизнес',   name: 'Автомойка «Crystal Wash»',           price: 16000000, income: 7500,  gx: 5,   gz: 5,   desc: 'Круглосуточная автомойка на Заводской улице' },
     { id: 'house_novo',   type: 'Дом',      name: 'Вилла №3 · Pine Creek (Novograd)',   price: 21000000, income: 10500, gx: 15,  gz: -6,  desc: 'Загородный коттедж с участком в городе Novograd' },
-    { id: 'biz_market',   type: 'Бизнес',   name: 'Супермаркет «Kiklaud 24/7»',         price: 28000000, income: 14500, gx: 3,   gz: -4,  desc: 'Круглосуточный супермаркет в Skyline Ridge' },
+    { id: 'biz_market',   type: 'Бизнес',   name: 'Пиццерия и Кафе «Красногорск Меню»', price: 28000000, income: 14500, gx: 3,   gz: -4,  desc: 'Популярный ресторан у Ильинского шоссе' },
     { id: 'house_sev',    type: 'Квартира', name: 'Апартаменты · Severny Grad',         price: 34000000, income: 18500, gx: -12, gz: -26, desc: 'Панорамная квартира в северном городе Severny Grad' },
     { id: 'biz_taxipark', type: 'Бизнес',   name: 'Таксопарк · Novograd Fleet',         price: 48000000, income: 28000, gx: 13,  gz: 4,   desc: 'Крупный таксопарк во втором городе за рекой' }
 ];
@@ -141,7 +149,7 @@ function getCarTuning(carId) {
     return carTuningMap[carId];
 }
 
-const SAVE_KEY = 'kiklaud_rp_v20';
+const SAVE_KEY = 'kiklaud_rp_v25';
 
 function saveGameProgress() {
     try {
@@ -149,10 +157,11 @@ function saveGameProgress() {
         const carColors = {};
         CARS_DB.forEach(c => { carColors[c.id] = c.color; });
         const data = {
-            driverName, money, coins, playerXP, bpPremium,
+            driverName, money, todayEarnings, todayTips, coins, playerXP, bpPremium,
             bpClaimedFree: bpClaimedFree.map(Number),
             bpClaimedPrem: bpClaimedPrem.map(Number),
             currentJobId, questProgress, claimedQuests,
+            cursorStyle, autoAcceptOrders, autoTaxEnabled, dailyGoalDone, collectedGiftIds,
             kcShopOwned, rentedCarId, leasedOutEstateIds, leasedOutCarIds, boughtUsedCarIds, marketSiteUrl,
             ownedEstateIds, pendingPassiveIncome,
             bankDebt, fuel: Math.round(fuel * 10) / 10,
@@ -171,6 +180,8 @@ function loadGameProgress() {
         const data = JSON.parse(raw);
         if (typeof data.driverName === 'string' && data.driverName.trim()) driverName = data.driverName.trim();
         if (typeof data.money === 'number') money = data.money;
+        if (typeof data.todayEarnings === 'number') todayEarnings = data.todayEarnings;
+        if (typeof data.todayTips === 'number') todayTips = data.todayTips;
         if (typeof data.coins === 'number') coins = data.coins;
         if (typeof data.playerXP === 'number') playerXP = data.playerXP;
         if (typeof data.bpPremium === 'boolean') bpPremium = data.bpPremium;
@@ -179,6 +190,11 @@ function loadGameProgress() {
         if (typeof data.currentJobId === 'string') currentJobId = data.currentJobId;
         if (data.questProgress && typeof data.questProgress === 'object') questProgress = Object.assign(questProgress, data.questProgress);
         if (Array.isArray(data.claimedQuests)) claimedQuests = data.claimedQuests;
+        if (typeof data.cursorStyle === 'string') cursorStyle = data.cursorStyle;
+        if (typeof data.autoAcceptOrders === 'boolean') autoAcceptOrders = data.autoAcceptOrders;
+        if (typeof data.autoTaxEnabled === 'boolean') autoTaxEnabled = data.autoTaxEnabled;
+        if (typeof data.dailyGoalDone === 'boolean') dailyGoalDone = data.dailyGoalDone;
+        if (Array.isArray(data.collectedGiftIds)) collectedGiftIds = data.collectedGiftIds;
         if (Array.isArray(data.kcShopOwned)) kcShopOwned = data.kcShopOwned;
         if (typeof data.rentedCarId === 'string') rentedCarId = data.rentedCarId;
         if (Array.isArray(data.leasedOutEstateIds)) leasedOutEstateIds = data.leasedOutEstateIds;
@@ -331,7 +347,7 @@ function showToast(text, isGood = false) {
 // --- END WORLD PART 1 ---
 function buildCityEnvironment(scene, renderer) {
     const BLOCK_SIZE = 68;
-    const GRID_RADIUS = 55; // Расширенный мир 111 x 111 кварталов (~7.6 x 7.6 км)
+    const GRID_RADIUS = 50; // 101 x 101 квартал (~6.9 x 6.9 км), застройка до самых границ!
     const CELLS = GRID_RADIUS * 2 + 1;
     const CITY_SPAN = BLOCK_SIZE * CELLS;
     const HALF_CITY = CITY_SPAN / 2;
@@ -398,7 +414,6 @@ function buildCityEnvironment(scene, renderer) {
     ground.receiveShadow = true;
     scene.add(ground);
 
-    // ТЕКСТУРЫ ДЛЯ ФАСАДОВ И ИНТЕРЬЕРОВ ЗДАНИЙ
     function createInteriorFloorTex(c1, c2) {
         const fc = document.createElement('canvas'); fc.width = 256; fc.height = 256;
         const fctx = fc.getContext('2d');
@@ -440,10 +455,9 @@ function buildCityEnvironment(scene, renderer) {
     tileTex.wrapS = THREE.RepeatWrapping; tileTex.wrapT = THREE.RepeatWrapping;
     tileTex.repeat.set(16, 16);
     const sidewalkPavingMat = new THREE.MeshStandardMaterial({ map: tileTex, roughness: 0.72, metalness: 0.12 });
-    const graniteCurbMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.55, metalness: 0.25 });
     const portalSteelMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.22 });
 
-    // 2 МЕЖДУГОРОДНИХ СКОРОСТНЫХ ШОССЕ (ГОРИЗОНТАЛЬНОЕ И ВЕРТИКАЛЬНОЕ)
+    // 2 МЕЖДУГОРОДНИХ СКОРОСТНЫХ ШОССЕ (ИЛЬИНСКОЕ ШОССЕ И УЛ. КОРОЛЁВА)
     const HIGHWAY_GZ = 0;
     const HIGHWAY_Z = HIGHWAY_GZ * BLOCK_SIZE + BLOCK_SIZE / 2;
     const NORTH_HWY_GX = -10;
@@ -475,7 +489,7 @@ function buildCityEnvironment(scene, renderer) {
     const RIVER_GX = 11;
     const RIVER_X = RIVER_GX * BLOCK_SIZE;
     const RIVER_WIDTH = 44;
-    const BRIDGE_GZ_LIST = [-36, -24, -12, 0, 12, 24, 36];
+    const BRIDGE_GZ_LIST = [-42, -32, -22, -12, 0, 12, 22, 32, 42];
 
     const riverMesh = new THREE.Mesh(
         new THREE.PlaneGeometry(RIVER_WIDTH, CITY_SPAN),
@@ -497,7 +511,7 @@ function buildCityEnvironment(scene, renderer) {
         scene.add(deck, centerLine, archL, archR);
     });
 
-    // ПРИРОДНЫЕ ХОЛМЫ БЕЗ ЗАСТРОЙКИ (РАЗНООБРАЗИЕ ЛАНДШАФТА)
+    // ПРИРОДНЫЕ ХОЛМЫ БЕЗ ЗАСТРОЙКИ
     const hillSpots = [
         { x: -1650, z: -650,  r: 340, h: 46 },
         { x: -1950, z: 1150,  r: 410, h: 58 },
@@ -536,7 +550,6 @@ function buildCityEnvironment(scene, renderer) {
     const salonDarkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.7, roughness: 0.25 });
     const salonGlassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.85, roughness: 0.08, transparent: true, opacity: 0.52 });
 
-    // СПИСОК ЗДАНИЙ С ИНТЕРЬЕРАМИ, В КОТОРЫЕ МОЖНО ВОЙТИ ПЕШКОМ
     const interiorDoors = [];
 
     function registerLandmarkBuilding(cfg) {
@@ -571,7 +584,6 @@ function buildCityEnvironment(scene, renderer) {
         return doorObj;
     }
 
-    // 1. БАЗА ТАКСОПАРКА (СТАРТ)
     const taxiBaseCenter = {
         x: -2 * BLOCK_SIZE, z: 2 * BLOCK_SIZE,
         spawnX: -2 * BLOCK_SIZE + 8, spawnZ: 2 * BLOCK_SIZE + 16,
@@ -585,40 +597,34 @@ function buildCityEnvironment(scene, renderer) {
         gx: -2, gz: 2, w: 28, h: 8, d: 14, accentHex: 0xeab308, bgHex: '#18181b', borderHex: '#facc15'
     });
 
-    // 2. МЭРИЯ И БИРЖА ТРУДА
     const cityHallDoor = registerLandmarkBuilding({
         id: 'bldg_cityhall', type: 'cityhall', title: 'МЭРИЯ KIKLAUD RP', subTitle: 'БИРЖА ТРУДА · ТРУДОУСТРОЙСТВО',
         gx: 0, gz: -2, w: 36, h: 24, d: 28, accentHex: 0xa855f7, bgHex: '#2e1065', borderHex: '#c084fc',
         wallMat: new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45 })
     });
 
-    // 3. КАРШЕРИНГ «KIKLAUD DRIVE»
     const carsharingDoor = registerLandmarkBuilding({
         id: 'bldg_carsharing', type: 'carsharing', title: 'KIKLAUD DRIVE', subTitle: 'КАРШЕРИНГ И АРЕНДА АВТО',
         gx: -3, gz: 2, w: 28, h: 8.5, d: 16, accentHex: 0xf43f5e, bgHex: '#4c0519', borderHex: '#fb7185'
     });
 
-    // 4. АВТОСАЛОН «KIKLAUD MOTORS»
     const salonDoor = registerLandmarkBuilding({
         id: 'bldg_salon', type: 'salon', title: 'KIKLAUD MOTORS', subTitle: 'ОФИЦИАЛЬНЫЙ АВТОСАЛОН',
         gx: -1, gz: -1, w: 34, h: 12, d: 26, accentHex: 0xec4899, bgHex: '#1e1b4b', borderHex: '#f472b6', wallMat: salonGlassMat
     });
 
-    // 5. АГЕНТСТВО НЕДВИЖИМОСТИ «KIKLAUD ESTATE»
     const estateDoor = registerLandmarkBuilding({
-        id: 'bldg_estate', type: 'estate', title: 'KIKLAUD ESTATE', subTitle: 'АГЕНТСТВО НЕДВИЖИМОСТИ',
+        id: 'bldg_estate', type: 'estate', title: 'СБЕРБАНК & ESTATE', subTitle: 'БАНК И НЕДВИЖИМОСТЬ',
         gx: 1, gz: -1, w: 32, h: 36, d: 26, accentHex: 0x22c55e, bgHex: '#052e16', borderHex: '#4ade80',
         wallMat: new THREE.MeshStandardMaterial({ color: 0x064e3b, metalness: 0.78, roughness: 0.18 })
     });
 
-    // 6. ЦЕНТРАЛЬНАЯ БОЛЬНИЦА
     const hospitalDoor = registerLandmarkBuilding({
         id: 'bldg_hospital', type: 'hospital', title: 'ГОРОДСКАЯ БОЛЬНИЦА', subTitle: 'СКОРАЯ ПОМОЩЬ · МЕДЦЕНТР',
         gx: -5, gz: -4, w: 36, h: 18, d: 26, accentHex: 0xef4444, bgHex: '#450a0a', borderHex: '#f87171',
         wallMat: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 })
     });
 
-    // 7. ШКОЛА №1 И СЕВЕРНЫЙ КОЛЛЕДЖ
     const schoolDoor = registerLandmarkBuilding({
         id: 'bldg_school', type: 'school', title: 'ШКОЛА №1 KIKLAUD', subTitle: 'ОБРАЗОВАТЕЛЬНЫЙ ЦЕНТР',
         gx: -6, gz: 3, w: 34, h: 12, d: 24, accentHex: 0x38bdf8, bgHex: '#082f49', borderHex: '#7dd3fc',
@@ -630,13 +636,11 @@ function buildCityEnvironment(scene, renderer) {
         wallMat: new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.5 })
     });
 
-    // 8. ЛОГИСТИЧЕСКИЙ ТЕРМИНАЛ И СТРОЙПЛОЩАДКА
     const logisticsDoor = registerLandmarkBuilding({
-        id: 'bldg_logistics', type: 'logistics', title: 'KIKLAUD LOGISTICS', subTitle: 'СКЛАД ГРУЗОВ И СТРОЙКА',
+        id: 'bldg_logistics', type: 'logistics', title: 'ВКУСВИЛЛ LOGISTICS', subTitle: 'СКЛАД ГРУЗОВ И СТРОЙКА',
         gx: 5, gz: 5, w: 36, h: 11, d: 26, accentHex: 0xf59e0b, bgHex: '#451a03', borderHex: '#fbbf24'
     });
 
-    // ВХОДЫ В КАЖДУЮ ПРОДАВАЕМУЮ КВАРТИРУ / ДОМ / БИЗНЕС (ЧТОБЫ МОЖНО БЫЛО ВОЙТИ В ИНТЕРЬЕР)
     ESTATE_DB.forEach(est => {
         const ex = est.gx * BLOCK_SIZE;
         const ez = est.gz * BLOCK_SIZE + 23.5;
@@ -651,19 +655,40 @@ function buildCityEnvironment(scene, renderer) {
         });
     });
 
-    // АЗС И СТО ПО ВСЕМ ТРЁМ ГОРОДАМ
+    // БОНУСНЫЕ МЕШКИ С ПОДАРКАМИ НА КАРТЕ (КАК НА 4-М СКРИНШОТЕ)
+    const giftSpots = [
+        { id: 'gift_1', x: -2 * BLOCK_SIZE + 34, z: 6 * BLOCK_SIZE + 34, rewardMoney: 15000, rewardCoins: 25, label: 'Подарок у ЖК Южный' },
+        { id: 'gift_2', x: 3 * BLOCK_SIZE + 34,  z: -3 * BLOCK_SIZE + 34, rewardMoney: 20000, rewardCoins: 30, label: 'Подарок на Ильинском ш.' },
+        { id: 'gift_3', x: 15 * BLOCK_SIZE + 34, z: 2 * BLOCK_SIZE + 34, rewardMoney: 25000, rewardCoins: 40, label: 'Подарок в Novograd Bay' },
+        { id: 'gift_4', x: -11 * BLOCK_SIZE + 34, z: -24 * BLOCK_SIZE + 34, rewardMoney: 30000, rewardCoins: 50, label: 'Подарок в Severny Grad' }
+    ];
+    const giftMeshes = [];
+    const giftBagMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 });
+    const giftRibbonMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    giftSpots.forEach(gs => {
+        const gGroup = new THREE.Group();
+        const bag = new THREE.Mesh(new THREE.SphereGeometry(1.15, 12, 10), giftBagMat); bag.position.y = 1.15;
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.75, 0.5, 10), giftBagMat); neck.position.y = 2.15;
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.1, 6, 14).rotateX(Math.PI / 2), giftRibbonMat); band.position.y = 2.0;
+        gGroup.add(bag, neck, band);
+        gGroup.position.set(gs.x, 0.1, gs.z);
+        gGroup.visible = !collectedGiftIds.includes(gs.id);
+        scene.add(gGroup);
+        giftMeshes.push({ spot: gs, mesh: gGroup });
+    });
+
     const gasStations = [
         { x: -BLOCK_SIZE, z: BLOCK_SIZE, name: 'АЗС Kiklaud City' },
         { x: -8 * BLOCK_SIZE, z: -8 * BLOCK_SIZE, name: 'АЗС Emerald Park' },
-        { x: 4 * BLOCK_SIZE, z: -5 * BLOCK_SIZE, name: 'АЗС Neon Hills' },
-        { x: -4 * BLOCK_SIZE, z: 10 * BLOCK_SIZE, name: 'АЗС Sunset Heights' },
+        { x: 4 * BLOCK_SIZE, z: -5 * BLOCK_SIZE, name: 'АЗС Ильинское ш.' },
+        { x: -4 * BLOCK_SIZE, z: 10 * BLOCK_SIZE, name: 'АЗС ЖК Южный' },
         { x: 16 * BLOCK_SIZE, z: 1 * BLOCK_SIZE, name: 'АЗС Novograd Bay' },
         { x: -10 * BLOCK_SIZE, z: -18 * BLOCK_SIZE, name: 'АЗС Трасса Север' },
         { x: -11 * BLOCK_SIZE, z: -26 * BLOCK_SIZE, name: 'АЗС Severny Grad' }
     ];
 
     const tuningStations = [
-        { x: 2 * BLOCK_SIZE, z: -2 * BLOCK_SIZE, name: 'СТО Kiklaud City' },
+        { x: 2 * BLOCK_SIZE, z: -2 * BLOCK_SIZE, name: 'Автомойка и СТО (ул. Королёва)' },
         { x: -9 * BLOCK_SIZE, z: -2 * BLOCK_SIZE, name: 'СТО Chrome Valley' },
         { x: 17 * BLOCK_SIZE, z: 5 * BLOCK_SIZE, name: 'СТО Novograd Tuning' },
         { x: -9 * BLOCK_SIZE, z: -25 * BLOCK_SIZE, name: 'СТО Severny Tuning' }
@@ -671,7 +696,7 @@ function buildCityEnvironment(scene, renderer) {
 
     const roofOrangeMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.35, metalness: 0.4 });
     const gasSignTex = createSignBoardTex('#431407', '#fb923c', 'KIKLAUD FUEL', 'АИ-95 · АИ-100 · ДТ');
-    const stoSignTex = createSignBoardTex('#082f49', '#38bdf8', 'TUNING GARAGE', 'ЧИП-ТЮНИНГ · ПОДВЕСКА · СТАЙЛИНГ');
+    const stoSignTex = createSignBoardTex('#082f49', '#38bdf8', 'АВТОМОЙКА И СТО', 'ЧИП-ТЮНИНГ · ПОДВЕСКА · ДЕТЕЙЛИНГ');
 
     gasStations.forEach(gs => {
         const canopy = new THREE.Mesh(new THREE.BoxGeometry(22, 1.1, 15), roofOrangeMat); canopy.position.set(gs.x, 5.6, gs.z - 2);
@@ -698,7 +723,7 @@ function buildCityEnvironment(scene, renderer) {
         scene.add(backWall, leftWall, rightWall, roof, signBoard, zoneRing);
     });
 
-    // 3D-КОМНАТА ИНТЕРЬЕРА (НА ВЫСОТЕ Y = 400, КУДА ПЕРЕНОСИТСЯ ИГРОК ПРИ ВХОДЕ В ЗДАНИЕ)
+    // 3D-КОМНАТА ИНТЕРЬЕРА
     const INTERIOR_Y = 400;
     const interiorRoomGroup = new THREE.Group();
     interiorRoomGroup.position.set(0, INTERIOR_Y, 0);
@@ -714,7 +739,6 @@ function buildCityEnvironment(scene, renderer) {
     const wLeft = new THREE.Mesh(new THREE.BoxGeometry(0.5, 6.2, 22), intWallMat); wLeft.position.set(-13, 3.1, 0);
     const wRight = new THREE.Mesh(new THREE.BoxGeometry(0.5, 6.2, 22), intWallMat); wRight.position.set(13, 3.1, 0);
 
-    // Мебель в интерьере (стойка администратора, диван, стол, экран терминала)
     const desk = new THREE.Mesh(new THREE.BoxGeometry(7.5, 1.15, 1.8), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 })); desk.position.set(0, 0.58, -6.5);
     const sofa = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.95, 1.8), new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.7 })); sofa.position.set(-7.5, 0.48, 2);
     const table = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.65, 1.6), new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.6 })); table.position.set(-7.5, 0.33, 4.5);
@@ -724,7 +748,7 @@ function buildCityEnvironment(scene, renderer) {
     const intLight = new THREE.PointLight(0xffffff, 1.4, 35); intLight.position.set(0, 5.2, 0);
     interiorRoomGroup.add(intFloor, intCeil, wBack, wFront, wLeft, wRight, desk, sofa, table, terminalRing, exitDoorMesh, intLight);
 // --- END WORLD PART 2 ---
-    // 9. ФАСАДЫ ЗДАНИЙ И ГЕНЕРАЦИЯ 3 ГОРОДОВ (С ПРОПУСКОМ ПРИРОДНЫХ ХОЛМОВ)
+    // 9. ФАСАДЫ ЗДАНИЙ И ПОЛНАЯ ЗАСТРОЙКА ДО ГРАНИЦ ВСЕЙ КАРТЫ
     function makeFacadeWithGlow(baseColor, glassDark, glassLit, frameColor) {
         const fc = document.createElement('canvas'); fc.width = 256; fc.height = 512;
         const fctx = fc.getContext('2d');
@@ -797,30 +821,34 @@ function buildCityEnvironment(scene, renderer) {
 
     function isNearAnyHill(wx, wz) {
         for (let i = 0; i < hillSpots.length; i++) {
-            if (Math.hypot(wx - hillSpots[i].x, wz - hillSpots[i].z) < hillSpots[i].r + 55) return true;
+            if (Math.hypot(wx - hillSpots[i].x, wz - hillSpots[i].z) < hillSpots[i].r + 50) return true;
         }
         return false;
     }
 
     function getCityZone(gx, gz) {
-        // Город 1: Kiklaud City (-13..9, -11..12)
-        if (gx >= -13 && gx <= 9 && gz >= -11 && gz <= 12) {
+        // Город 1: Kiklaud City (-15..9, -14..15)
+        if (gx >= -15 && gx <= 9 && gz >= -14 && gz <= 15) {
             if (Math.abs(gx) <= 3 && Math.abs(gz) <= 3) return 'Kiklaud City';
             if (gx <= -7 && gz >= 5) return 'Oakwood Villas';
             if (gx >= 3 && gz < 0) return 'Skyline Ridge';
             if (gx >= 2 && gz >= 2) return 'Vortex Industrial';
-            if (gz >= 7) return 'Sunset Heights';
+            if (gz >= 6) return 'ЖК Южный';
             return 'Chrome Valley';
         }
-        // Город 2: Novograd Bay (13..24, -10..10)
-        if (gx >= 13 && gx <= 24 && gz >= -10 && gz <= 10) {
-            if (gx <= 18 && Math.abs(gz) <= 4) return 'Novograd Bay';
-            if (gz <= -5) return 'Pine Creek';
+        // Город 2: Novograd Bay (13..34, -15..16)
+        if (gx >= 13 && gx <= 34 && gz >= -15 && gz <= 16) {
+            if (gx <= 22 && Math.abs(gz) <= 5) return 'Novograd Bay';
+            if (gz <= -6) return 'Pine Creek';
             return 'Cyber Docks';
         }
-        // Город 3: Severny Grad (-16..-6, -32..-20)
-        if (gx >= -16 && gx <= -6 && gz >= -32 && gz <= -20) {
+        // Город 3: Severny Grad (-24..-4, -38..-18)
+        if (gx >= -24 && gx <= -4 && gz >= -38 && gz <= -18) {
             return 'Severny Grad';
+        }
+        // Город 4: Yuzhny Port (-14..10, 22..38)
+        if (gx >= -14 && gx <= 10 && gz >= 22 && gz <= 38) {
+            return 'Yuzhny Port';
         }
         // Загородная природа и леса
         return 'Emerald Hills';
@@ -834,7 +862,8 @@ function buildCityEnvironment(scene, renderer) {
         buildingFootprints.push({ x, z, w, d, isPark: false });
     }
 
-    const BUILD_RADIUS = 38;
+    // ЗАСТРОЙКА ДО САМЫХ ГРАНИЦ GRID_RADIUS (НИКАКИХ ПУСТЫХ РАВНИН НА ГОРИЗОНТЕ!)
+    const BUILD_RADIUS = GRID_RADIUS - 1;
     for (let gx = -BUILD_RADIUS; gx <= BUILD_RADIUS; gx++) {
         for (let gz = -BUILD_RADIUS; gz <= BUILD_RADIUS; gz++) {
             const cx = gx * BLOCK_SIZE, cz = gz * BLOCK_SIZE;
@@ -872,20 +901,27 @@ function buildCityEnvironment(scene, renderer) {
 
             const hash = Math.abs(gx * 17 + gz * 23);
 
-            // Загородные холмы и леса: никаких домов, только ёлки и деревья вдоль трасс
+            // Загородные холмы и леса: зелёные лужайки, густые хвойные леса и редкие загородные коттеджи
             if (isNature) {
-                if (hash % 3 === 0) {
-                    pineTrunkList.push({ x: cx + ((hash % 15) - 7), z: cz + ((hash % 19) - 9) });
-                    pineTier1List.push({ x: cx + ((hash % 15) - 7), z: cz + ((hash % 19) - 9) });
-                    pineTier2List.push({ x: cx + ((hash % 15) - 7), z: cz + ((hash % 19) - 9) });
+                lawnList.push({ x: cx, z: cz });
+                if (hash % 2 === 0) {
+                    pineTrunkList.push({ x: cx - 10 + (hash % 9), z: cz - 10 + (hash % 11) });
+                    pineTier1List.push({ x: cx - 10 + (hash % 9), z: cz - 10 + (hash % 11) });
+                    pineTier2List.push({ x: cx - 10 + (hash % 9), z: cz - 10 + (hash % 11) });
+                    pineTrunkList.push({ x: cx + 11, z: cz + 9 });
+                    pineTier1List.push({ x: cx + 11, z: cz + 9 });
+                    pineTier2List.push({ x: cx + 11, z: cz + 9 });
                 } else if (hash % 5 === 1) {
-                    treeTrunkList.push({ x: cx + 6, z: cz - 6 });
-                    treeCrownList.push({ x: cx + 6, z: cz - 6 });
+                    queueBuilding(cx, cz, 12, 11, 7.5, 4, true);
+                    treeTrunkList.push({ x: cx + 12, z: cz - 10 });
+                    treeCrownList.push({ x: cx + 12, z: cz - 10 });
+                } else {
+                    treeTrunkList.push({ x: cx - 8, z: cz + 8 }, { x: cx + 9, z: cz - 9 });
+                    treeCrownList.push({ x: cx - 8, z: cz + 8 }, { x: cx + 9, z: cz - 9 });
                 }
                 continue;
             }
 
-            // Пропускаем кварталы, где стоят уникальные здания
             if (interiorDoors.some(d => Math.hypot(d.buildingX - cx, d.buildingZ - cz) < 28)) {
                 sidewalkList.push({ x: cx, z: cz });
                 continue;
@@ -995,7 +1031,7 @@ function buildCityEnvironment(scene, renderer) {
 
     return {
         BLOCK_SIZE, GRID_RADIUS, HALF_CITY, RIVER_GX, RIVER_X, RIVER_WIDTH, BRIDGE_GZ_LIST,
-        HIGHWAY_Z, NORTH_HWY_X, INTERIOR_Y, interiorRoomGroup, interiorDoors,
+        HIGHWAY_Z, NORTH_HWY_X, INTERIOR_Y, interiorRoomGroup, interiorDoors, giftMeshes,
         taxiBaseCenter, cityHallDoor, carsharingDoor, salonDoor, estateDoor, hospitalDoor, schoolDoor, collegeDoor, logisticsDoor,
         gasStations, tuningStations, colliders, roadNodes, trafficLights, buildingFootprints
     };
