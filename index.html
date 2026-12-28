@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Kiklaud RP 3.0 — Mega Open World</title>
+<title>Kiklaud RP — Open World</title>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 html, body { width: 100%; height: 100%; overflow: hidden; background: #050811; font-family: 'Segoe UI', Roboto, Arial, sans-serif; color: #f8fafc; touch-action: none; }
@@ -37,7 +37,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #050811; f
     padding: 9px 18px; border-radius: 18px; margin-top: auto; margin-bottom: 14px;
 }
 .sc-arrow { width: 36px; height: 36px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.08); color: #fff; font-weight: 900; cursor: pointer; }
-.sc-info { text-align: center; min-width: 215px; }
+.sc-info { text-align: center; min-width: 220px; }
 .sc-name { font-weight: 900; font-size: 14px; }
 .sc-meta { font-size: 11px; color: #38bdf8; font-weight: 700; margin-top: 2px; }
 
@@ -54,9 +54,10 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #050811; f
 .hud-top-bar { position: absolute; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .hud-left-cluster { display: flex; gap: 10px; align-items: flex-start; }
 
-#minimap-wrap { width: 142px; height: 142px; border-radius: 22px; overflow: hidden; border: 2px solid rgba(56,189,248,0.42); background: #141c27; position: relative; cursor: pointer; }
-#minimap { width: 142px; height: 142px; display: block; }
+#minimap-wrap { width: 152px; height: 152px; border-radius: 22px; overflow: hidden; border: 2px solid rgba(56,189,248,0.48); background: #141c27; position: relative; cursor: pointer; box-shadow: 0 8px 24px rgba(0,0,0,0.6); }
+#minimap { width: 152px; height: 152px; display: block; }
 .minimap-tag { position: absolute; top: 6px; left: 8px; font-size: 9px; font-weight: 900; color: #facc15; background: rgba(9,13,22,0.88); padding: 2px 6px; border-radius: 6px; }
+#minimap-dist { position: absolute; bottom: 6px; left: 8px; right: 8px; text-align: center; font-size: 10px; font-weight: 900; color: #38bdf8; background: rgba(9,13,22,0.88); padding: 2px 6px; border-radius: 6px; display: none; }
 
 .hud-stats-card { background: rgba(12, 19, 34, 0.88); border: 1px solid rgba(255,255,255,0.16); border-radius: 15px; padding: 8px 14px; display: flex; gap: 14px; align-items: center; }
 .stat-col { display: flex; flex-direction: column; }
@@ -74,8 +75,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #050811; f
 
 #mission-text { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); background: rgba(12, 19, 34, 0.94); border: 1px solid #facc15; color: #facc15; padding: 6px 14px; border-radius: 99px; font-size: 11px; font-weight: 900; white-space: nowrap; }
 #mission-text.hidden { display: none; }
-#navi-turn-pill { position: absolute; top: 100px; left: 50%; transform: translateX(-50%); background: #0284c7; color: #fff; padding: 5px 14px; border-radius: 10px; font-size: 12px; font-weight: 900; display: none; }
-#toast-alert { position: absolute; top: 138px; left: 50%; transform: translateX(-50%); background: rgba(22, 163, 74, 0.94); color: #fff; padding: 8px 16px; border-radius: 12px; font-size: 12px; font-weight: 900; display: none; z-index: 40; white-space: nowrap; }
+#toast-alert { position: absolute; top: 104px; left: 50%; transform: translateX(-50%); background: rgba(22, 163, 74, 0.94); color: #fff; padding: 8px 16px; border-radius: 12px; font-size: 12px; font-weight: 900; display: none; z-index: 40; white-space: nowrap; }
 
 .context-action-bar { position: absolute; bottom: 118px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; z-index: 25; }
 .ctx-btn { padding: 10px 16px; border-radius: 13px; border: 1px solid rgba(255,255,255,0.28); background: rgba(15, 23, 42, 0.92); color: #fff; font-weight: 900; font-size: 12px; cursor: pointer; white-space: nowrap; }
@@ -104,7 +104,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #050811; f
 .pedal-gas { width: 64px; height: 96px; border-radius: 14px; border: 2px solid #22c55e; background: repeating-linear-gradient(0deg, rgba(34,197,94,0.28), rgba(34,197,94,0.28) 6px, rgba(15,23,42,0.85) 6px, rgba(15,23,42,0.85) 12px); cursor: pointer; }
 .pedal-brake.pressed, .pedal-gas.pressed { transform: scale(0.94); filter: brightness(1.3); }
 
-/* СМАРТФОН СО СМЕННЫМИ СТИЛЯМИ */
+/* СМАРТФОН */
 #driver-phone { position: fixed; right: 20px; bottom: -590px; width: 318px; height: 540px; background: #0a0a0c; border: 4px solid #27272a; border-radius: 36px; box-shadow: 0 24px 60px rgba(0,0,0,0.88); z-index: 60; transition: bottom 0.35s ease; display: flex; flex-direction: column; overflow: hidden; }
 #driver-phone.open { bottom: 16px; }
 #driver-phone.style-gold { border-color: #facc15; box-shadow: 0 0 30px rgba(250,204,21,0.35); }
@@ -147,8 +147,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #050811; f
 .fmap-btn.gas { background: #ea580c; border-color: #fdba74; }
 .fmap-btn.sto { background: #0284c7; border-color: #7dd3fc; }
 .fullmap-workspace { flex: 1; display: flex; gap: 10px; min-height: 0; }
-.map-legend-sidebar { width: 245px; background: #141b26; border: 1px solid rgba(255,255,255,0.14); border-radius: 18px; padding: 12px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
-.legend-title { font-size: 11px; font-weight: 900; color: #facc15; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 5px; }
+.map-legend-sidebar { width: 255px; background: #141b26; border: 1px solid rgba(255,255,255,0.14); border-radius: 18px; padding: 12px; display: flex; flex-direction: column; gap: 5px; overflow-y: auto; }
+.legend-title { font-size: 11px; font-weight: 900; color: #facc15; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 4px; margin-top: 2px; }
 .legend-row { display: flex; align-items: center; gap: 9px; font-size: 11px; font-weight: 700; color: #e2e8f0; cursor: pointer; padding: 5px 6px; border-radius: 9px; }
 .legend-row:hover { background: rgba(255,255,255,0.08); }
 .leg-dot { width: 11px; height: 11px; border-radius: 50%; flex-shrink: 0; border: 2px solid #fff; }
@@ -179,7 +179,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #050811; f
 <div id="title-overlay">
     <div class="title-top-row">
         <div>
-            <div class="brand-badge">KIKLAUD ROLEPLAY 3.0 · 30×30 KM MEGA WORLD</div>
+            <div class="brand-badge">KIKLAUD ROLEPLAY · MEGA OPEN WORLD</div>
             <div class="brand-logo">KIKLAUD <span>RP</span></div>
         </div>
         <div class="player-profile-card">
@@ -198,8 +198,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #050811; f
     <div class="showcase-bar">
         <button class="sc-arrow" onclick="cycleShowcaseCar(-1)">◀</button>
         <div class="sc-info">
-            <div class="sc-name" id="showcase-car-name">ВАЗ-2107 Классика (1998)</div>
-            <div class="sc-meta" id="showcase-car-meta">ЭКОНОМ · 105 КМ/Ч · В ГАРАЖЕ</div>
+            <div class="sc-name" id="showcase-car-name">BMW M4 F82 Competition</div>
+            <div class="sc-meta" id="showcase-car-meta">БИЗНЕС · 234 КМ/Ч · В ГАРАЖЕ</div>
         </div>
         <button class="sc-arrow" onclick="cycleShowcaseCar(1)">▶</button>
     </div>
@@ -217,8 +217,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #050811; f
     <div class="hud-top-bar">
         <div class="hud-left-cluster">
             <div id="minimap-wrap" class="hud-interactive" onclick="openFullMap()">
-                <canvas id="minimap" width="142" height="142"></canvas>
+                <canvas id="minimap" width="152" height="152"></canvas>
                 <div class="minimap-tag">НАВИГАТОР [M]</div>
+                <div id="minimap-dist">0 М</div>
             </div>
             <div class="hud-stats-card">
                 <div class="stat-col"><span class="stat-lbl">БАЛАНС</span><span class="stat-val" style="color:#4ade80;" id="hud-money">15 000 ₽</span></div>
@@ -242,7 +243,6 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #050811; f
     </div>
 
     <div id="mission-text" class="hidden"></div>
-    <div id="navi-turn-pill">↑ ПРЯМО · 100 М</div>
     <div id="toast-alert"></div>
     <button id="tow-truck-btn" class="hud-interactive" onclick="callTowTruck()">🚛 ВЫЗВАТЬ ЭВАКУАТОР НА АЗС</button>
 
@@ -345,8 +345,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #050811; f
 <div id="fullmap-modal">
     <div class="fullmap-header">
         <div>
-            <strong style="color:#facc15; font-size:14px;">НАВИГАТОР KIKLAUD 3.0 · СТАДИОНЫ, НЕБОСКРЁБЫ И ТРАМПЛИНЫ</strong>
-            <div style="font-size:11px; color:#94a3b8;">Кликните по любой точке или объекту в списке слева для маршрута</div>
+            <strong style="color:#facc15; font-size:14px;">НАВИГАТОР KIKLAUD RP · ГОРОДА, ПРОСПЕКТЫ И КОМПЛЕКСЫ</strong>
+            <div style="font-size:11px; color:#94a3b8;">Кликните по любой дороге или выберите объект в списке слева</div>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
             <button class="fmap-btn gas" onclick="routeToNearestGas()">⛽ Заправки</button>
@@ -357,16 +357,24 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #050811; f
     </div>
     <div class="fullmap-workspace">
         <div class="map-legend-sidebar">
-            <div class="legend-title">НОВЫЕ ОБЪЕКТЫ И СТАДИОНЫ</div>
+            <div class="legend-title">ЗДАНИЯ И ИНТЕРЬЕРЫ</div>
+            <div class="legend-row" onclick="routeToAirport()"><span class="leg-dot" style="background:#38bdf8;"></span><span>Международный Аэропорт</span></div>
+            <div class="legend-row" onclick="routeToCanaryWharf()"><span class="leg-dot" style="background:#facc15;"></span><span>Квартал «Canary Wharf»</span></div>
             <div class="legend-row" onclick="routeToStadium()"><span class="leg-dot" style="background:#22c55e;"></span><span>Стадион «Kiklaud Arena»</span></div>
-            <div class="legend-row" onclick="routeToCityHall()"><span class="leg-dot" style="background:#a855f7;"></span><span>Мэрия и Биржа труда</span></div>
-            <div class="legend-row" onclick="routeToCarsharingBuilding()"><span class="leg-dot" style="background:#f43f5e;"></span><span>Каршеринг «Kiklaud Drive»</span></div>
+            <div class="legend-row" onclick="routeToCityHall()"><span class="leg-dot" style="background:#a855f7;"></span><span>Особняк Правительства (Мэрия)</span></div>
+            <div class="legend-row" onclick="routeToGallery()"><span class="leg-dot" style="background:#f472b6;"></span><span>Галерея Искусств</span></div>
+            <div class="legend-row" onclick="routeToDataCenter()"><span class="leg-dot" style="background:#06b6d4;"></span><span>Дата-центр «Kiklaud Cloud»</span></div>
+            <div class="legend-row" onclick="routeToHospital()"><span class="leg-dot" style="background:#ef4444;"></span><span>Современный Госпиталь</span></div>
             <div class="legend-row" onclick="routeToSalonBuilding()"><span class="leg-dot" style="background:#ec4899;"></span><span>Автосалон «Kiklaud Motors»</span></div>
-            <div class="legend-row" onclick="routeToNearestEstateCenter()"><span class="leg-dot" style="background:#10b981;"></span><span>СберБанк и Kiklaud Estate</span></div>
-            <div class="legend-row" onclick="routeToCafe()"><span class="leg-dot" style="background:#f97316;"></span><span>Ресторан «Красногорск» и Кафе</span></div>
-            <div class="legend-row" onclick="routeToHospital()"><span class="leg-dot" style="background:#ef4444;"></span><span>Городская Больница</span></div>
-            <div class="legend-row" onclick="routeToSchool()"><span class="leg-dot" style="background:#38bdf8;"></span><span>Школа №1 и Университет</span></div>
-            <div class="legend-row" onclick="routeToLogistics()"><span class="leg-dot" style="background:#eab308;"></span><span>ВкусВилл / Логистика</span></div>
+            <div class="legend-row" onclick="routeToCarsharingBuilding()"><span class="leg-dot" style="background:#f43f5e;"></span><span>Каршеринг «Kiklaud Drive»</span></div>
+            <div class="legend-row" onclick="routeToNearestEstateCenter()"><span class="leg-dot" style="background:#10b981;"></span><span>СберБанк и Недвижимость</span></div>
+            <div class="legend-title">ПРОСПЕКТЫ И ГОРОДА</div>
+            <div style="font-size:10px; color:#94a3b8; line-height:1.45;">
+                • <strong style="color:#f8fafc;">Ленинградское шоссе</strong> (Центр — Аэропорт)<br>
+                • <strong style="color:#f8fafc;">Московский проспект</strong> (Север — Юг)<br>
+                • <strong style="color:#f8fafc;">пр-т Гагарина / Набережная Темзы</strong><br>
+                • <strong style="color:#4ade80;">г. Киклауд-Сити · г. Новоград · г. Канэри-Уорф</strong>
+            </div>
         </div>
         <div class="fullmap-canvas-box">
             <canvas id="fullmap-canvas"></canvas>
@@ -377,7 +385,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #050811; f
 <div class="modal-bg" id="main-modal" onclick="if(event.target===this)closeGameModal()">
     <div class="modal-box">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-            <h3 style="text-transform:uppercase; letter-spacing:1px;" id="modal-main-title">Kiklaud RP 3.0</h3>
+            <h3 style="text-transform:uppercase; letter-spacing:1px;" id="modal-main-title">Kiklaud RP</h3>
             <button class="svg-btn" onclick="closeGameModal()">✕</button>
         </div>
         <div class="tab-row" id="main-menu-tabs">
@@ -389,13 +397,13 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #050811; f
 
         <div id="msec-modes" class="m-sec">
             <div class="opt-card selected" id="mode-career" onclick="setGameMode('career')">
-                <div><strong>КАРЬЕРА ГРАЖДАНИНА RP</strong><div style="font-size:11px; color:#94a3b8;">Выходите из авто [F], заходите в здания [E], стадионы и кафе</div></div>
+                <div><strong>КАРЬЕРА ГРАЖДАНИНА RP</strong><div style="font-size:11px; color:#94a3b8;">Выходите из авто [F], заходите в здания [E], аэропорт, госпиталь и галерею</div></div>
             </div>
             <div class="opt-card" id="mode-freeroam" onclick="setGameMode('freeroam')">
                 <div><strong>СВОБОДНОЕ ИССЛЕДОВАНИЕ</strong><div style="font-size:11px; color:#94a3b8;">Огромный мир 30×30 км, небоскрёбы, стадионы и трюковые трамплины</div></div>
             </div>
             <div class="opt-card" id="mode-timeattack" onclick="setGameMode('timeattack')">
-                <div><strong>ЧЕКПОИНТЫ НА ВРЕМЯ</strong><div style="font-size:11px; color:#94a3b8;">Скоростные заезды по магистралям</div></div>
+                <div><strong>ЧЕКПОИНТЫ НА ВРЕМЯ</strong><div style="font-size:11px; color:#94a3b8;">Скоростные заезды по шоссе</div></div>
             </div>
             <button class="game-action-btn" style="width:100%; margin-top:8px;" onclick="returnToTitle()">⌂ В ГЛАВНОЕ МЕНЮ</button>
         </div>
@@ -480,8 +488,8 @@ window.addEventListener('error', function(e) {
     box.textContent += 'ОШИБКА: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')\n';
 });
 </script>
-<script src="data.js?v=30"></script>
-<script src="world.js?v=30"></script>
-<script src="game.js?v=30"></script>
+<script src="data.js?v=31"></script>
+<script src="world.js?v=31"></script>
+<script src="game.js?v=31"></script>
 </body>
 </html>
