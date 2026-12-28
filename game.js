@@ -56,13 +56,13 @@ function initGameLoop() {
 
     scene.background = new THREE.Color(skyPresets[0].fog);
     const skyDome = new THREE.Mesh(
-        new THREE.SphereGeometry(1650, 24, 16),
+        new THREE.SphereGeometry(2400, 20, 14),
         new THREE.MeshBasicMaterial({ map: createSkyTexture(skyPresets[0].top, skyPresets[0].mid, skyPresets[0].bot), side: THREE.BackSide, depthWrite: false, fog: false })
     );
     scene.add(skyDome);
-    scene.fog = new THREE.FogExp2(skyPresets[0].fog, 0.00105);
+    scene.fog = new THREE.FogExp2(skyPresets[0].fog, 0.00075);
 
-    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 1700);
+    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 2500);
 
     const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, skyPresets[0].hemiInt);
     scene.add(hemiLight);
@@ -78,7 +78,7 @@ function initGameLoop() {
     scene.add(dirLight);
 
     const world = buildCityEnvironment(scene, renderer);
-    const { BLOCK_SIZE, GRID_RADIUS, HALF_CITY, RIVER_GX, RIVER_X, RIVER_WIDTH, BRIDGE_GZ_LIST, RING_RADIUS, gasStations, tuningStations, colliders, roadNodes, trafficLights, buildingFootprints } = world;
+    const { BLOCK_SIZE, GRID_RADIUS, HALF_CITY, RIVER_GX, RIVER_X, RIVER_WIDTH, BRIDGE_GZ_LIST, RING_RADIUS, gasStations, tuningStations, estateMarkers, colliders, roadNodes, trafficLights, buildingFootprints } = world;
 
     function createSideCheckersTexture() {
         const c = document.createElement('canvas');
@@ -92,8 +92,7 @@ function initGameLoop() {
                 ctx.fillRect(10 + col * sq, 14 + row * sq, sq, sq);
             }
         }
-        ctx.fillStyle = '#0f172a';
-        ctx.font = '900 28px Arial';
+        ctx.fillStyle = '#0f172a'; ctx.font = '900 28px Arial';
         ctx.fillText('TAXI', 162, 42);
         return new THREE.CanvasTexture(c);
     }
@@ -102,14 +101,9 @@ function initGameLoop() {
         const c = document.createElement('canvas');
         c.width = 256; c.height = 64;
         const ctx = c.getContext('2d');
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(0, 0, 256, 64);
-        ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 6;
-        ctx.strokeRect(3, 3, 250, 58);
-        ctx.fillStyle = '#0f172a';
-        ctx.font = '900 36px Arial';
-        ctx.textAlign = 'center';
+        ctx.fillStyle = '#facc15'; ctx.fillRect(0, 0, 256, 64);
+        ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 6; ctx.strokeRect(3, 3, 250, 58);
+        ctx.fillStyle = '#0f172a'; ctx.font = '900 36px Arial'; ctx.textAlign = 'center';
         ctx.fillText('TAXI', 128, 45);
         return new THREE.CanvasTexture(c);
     }
@@ -131,7 +125,7 @@ function initGameLoop() {
     lowerShape.closePath();
 
     const lowerGeo = new THREE.ExtrudeGeometry(lowerShape, {
-        depth: 1.74, bevelEnabled: true, bevelSegments: 6, steps: 1, bevelSize: 0.14, bevelThickness: 0.14
+        depth: 1.74, bevelEnabled: true, bevelSegments: 5, steps: 1, bevelSize: 0.14, bevelThickness: 0.14
     });
     lowerGeo.translate(0, 0, -0.87);
     lowerGeo.rotateY(-Math.PI / 2);
@@ -150,7 +144,7 @@ function initGameLoop() {
     cabinShape.closePath();
 
     const cabinGeo = new THREE.ExtrudeGeometry(cabinShape, {
-        depth: 1.44, bevelEnabled: true, bevelSegments: 5, steps: 1, bevelSize: 0.08, bevelThickness: 0.08
+        depth: 1.44, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.08, bevelThickness: 0.08
     });
     cabinGeo.translate(0, 0, -0.72);
     cabinGeo.rotateY(-Math.PI / 2);
@@ -164,7 +158,7 @@ function initGameLoop() {
     const roofPanel = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.05, 1.15), bodyMat);
     roofPanel.position.set(0, 1.54, -0.22);
     chassisPivot.add(roofPanel);
-// --- КОНЕЦ БЛОКА 1/4 ---
+
     const trimMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 });
     const leatherMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45 });
     const chromeMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.94, roughness: 0.1 });
@@ -172,23 +166,19 @@ function initGameLoop() {
 
     const spoilerGroup = new THREE.Group();
     const wingBlade = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.05, 0.24), trimMat);
-    wingBlade.position.set(0, 1.24, -2.18);
-    wingBlade.rotation.x = 0.14;
+    wingBlade.position.set(0, 1.24, -2.18); wingBlade.rotation.x = 0.14;
     new Array(-0.62, 0.62).forEach(sx => {
         const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.24, 0.14), trimMat);
-        leg.position.set(sx, 1.12, -2.16);
-        spoilerGroup.add(leg);
+        leg.position.set(sx, 1.12, -2.16); spoilerGroup.add(leg);
     });
-    spoilerGroup.add(wingBlade);
-    spoilerGroup.visible = false;
+    spoilerGroup.add(wingBlade); spoilerGroup.visible = false;
     chassisPivot.add(spoilerGroup);
 
     const neonMesh = new THREE.Mesh(
         new THREE.PlaneGeometry(1.9, 4.3).rotateX(-Math.PI / 2),
         new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
     );
-    neonMesh.position.set(0, 0.05, 0);
-    neonMesh.visible = false;
+    neonMesh.position.set(0, 0.05, 0); neonMesh.visible = false;
     carGroup.add(neonMesh);
 
     const frontSplitter = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.08, 0.28), trimMat);
@@ -198,9 +188,8 @@ function initGameLoop() {
     chassisPivot.add(frontSplitter, rearDiffuser);
 
     new Array(-0.62, 0.62).forEach(ex => {
-        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.20, 12).rotateX(Math.PI / 2), chromeMat);
-        pipe.position.set(ex, 0.28, -2.48);
-        chassisPivot.add(pipe);
+        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.20, 10).rotateX(Math.PI / 2), chromeMat);
+        pipe.position.set(ex, 0.28, -2.48); chassisPivot.add(pipe);
     });
 
     new Array(-0.98, 0.98).forEach(mx => {
@@ -217,8 +206,7 @@ function initGameLoop() {
         const decal = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 0.34), sideCheckerMat);
         decal.position.set(sx, 0.72, -0.15);
         decal.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2;
-        chassisPivot.add(decal);
-        sideDecals.push(decal);
+        chassisPivot.add(decal); sideDecals.push(decal);
     });
 
     const brandKitGroup = new THREE.Group();
@@ -236,41 +224,16 @@ function initGameLoop() {
         neonMesh.visible = !!tune.neon;
         glassMat.opacity = tune.tint ? 0.88 : 0.58;
 
-        if (car.grill === 'bmw') {
-            new Array(-0.22, 0.22).forEach(kx => {
-                const rim = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.25, 0.08), chromeMat);
-                rim.position.set(kx, 0.56, 2.45);
-                const core = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.20, 0.09), trimMat);
-                core.position.set(kx, 0.56, 2.455);
-                brandKitGroup.add(rim, core);
-            });
-        } else if (car.grill === 'mercedes') {
-            const frame = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.28, 0.07), chromeMat);
-            frame.position.set(0, 0.56, 2.445);
-            const core = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.23, 0.08), trimMat);
-            core.position.set(0, 0.56, 2.45);
-            const starRing = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.01, 8, 16), chromeMat);
-            starRing.position.set(0, 0.86, 2.20);
-            brandKitGroup.add(frame, core, starRing);
-        } else if (car.grill === 'audi') {
-            const frame = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.30, 0.07), chromeMat);
-            frame.position.set(0, 0.55, 2.445);
-            const core = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.25, 0.08), trimMat);
-            core.position.set(0, 0.55, 2.45);
-            brandKitGroup.add(frame, core);
-        } else {
-            const frame = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.24, 0.06), chromeMat);
-            frame.position.set(0, 0.56, 2.44);
-            const core = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.19, 0.07), trimMat);
-            core.position.set(0, 0.56, 2.445);
-            brandKitGroup.add(frame, core);
-        }
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.26, 0.07), chromeMat);
+        frame.position.set(0, 0.56, 2.445);
+        const core = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.21, 0.08), trimMat);
+        core.position.set(0, 0.56, 2.45);
+        brandKitGroup.add(frame, core);
     }
 
     const plateFront = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.11, 0.04), new THREE.MeshBasicMaterial({ color: 0xffffff }));
     plateFront.position.set(0, 0.38, 2.47);
-    const plateRear = plateFront.clone();
-    plateRear.position.set(0, 0.54, -2.47);
+    const plateRear = plateFront.clone(); plateRear.position.set(0, 0.54, -2.47);
     chassisPivot.add(plateFront, plateRear);
 
     const headLightMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
@@ -282,7 +245,6 @@ function initGameLoop() {
     new Array(-0.68, 0.68).forEach(lx => {
         const hl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.13, 0.12), headLightMat);
         hl.position.set(lx, 0.64, 2.40);
-        hl.rotation.y = lx > 0 ? 0.18 : -0.18;
         const drl = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.03, 0.13), drlMat);
         drl.position.set(lx, 0.56, 2.40);
         const tl = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.14, 0.1), brakeLightMat);
@@ -290,12 +252,9 @@ function initGameLoop() {
         chassisPivot.add(hl, drl, tl);
     });
 
-    const ltFront = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.13, 0.1), leftTurnMat);
-    ltFront.position.set(0.88, 0.64, 2.37);
+    const ltFront = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.13, 0.1), leftTurnMat); ltFront.position.set(0.88, 0.64, 2.37);
     const ltRear = ltFront.clone(); ltRear.position.set(0.92, 0.78, -2.43);
-
-    const rtFront = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.13, 0.1), rightTurnMat);
-    rtFront.position.set(-0.88, 0.64, 2.37);
+    const rtFront = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.13, 0.1), rightTurnMat); rtFront.position.set(-0.88, 0.64, 2.37);
     const rtRear = rtFront.clone(); rtRear.position.set(-0.92, 0.78, -2.43);
     chassisPivot.add(ltFront, ltRear, rtFront, rtRear);
 
@@ -317,20 +276,10 @@ function initGameLoop() {
     chassisPivot.add(taxiSign);
     applyBrandBodyKit(initCar);
 
-    // --- 2. ДЕТАЛИЗИРОВАННЫЙ 3D-САЛОН С ЖИВЫМ СПИДОМЕТРОМ, ЗЕРКАЛОМ И ДВОРНИКАМИ ---
+    // 3D-САЛОН С ЖИВЫМ СПИДОМЕТРОМ, РУЛЁМ И СМАРТФОНОМ
     const cockpitGroup = new THREE.Group();
-    new Array(-0.40, 0.40).forEach(sx => {
-        const seatBack = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.56, 0.10), leatherMat);
-        seatBack.position.set(sx, 0.96, -0.16);
-        seatBack.rotation.x = -0.18;
-        const headRest = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.08), leatherMat);
-        headRest.position.set(sx, 1.30, -0.22);
-        cockpitGroup.add(seatBack, headRest);
-    });
-
-    const dashBase = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.24, 0.46), trimMat);
-    dashBase.position.set(0, 0.88, 0.82);
-    cockpitGroup.add(dashBase);
+    const dashBase = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.22, 0.44), trimMat);
+    dashBase.position.set(0, 0.86, 0.82);
 
     const clusterCanvas = document.createElement('canvas');
     clusterCanvas.width = 256; clusterCanvas.height = 64;
@@ -351,81 +300,36 @@ function initGameLoop() {
     update3DCockpitCluster(0, 'P', 100);
 
     const clusterHood = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.11, 0.16), leatherMat);
-    clusterHood.position.set(0.40, 1.03, 0.74);
+    clusterHood.position.set(0.40, 1.01, 0.74);
     const digitalCluster = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.09), new THREE.MeshBasicMaterial({ map: clusterTex }));
-    digitalCluster.position.set(0.40, 1.03, 0.658);
+    digitalCluster.position.set(0.40, 1.01, 0.658);
     digitalCluster.rotation.y = Math.PI;
 
-    const rearMirror = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.03), trimMat);
-    rearMirror.position.set(0, 1.40, 0.56);
-    const wiperL = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.015, 0.015), trimMat);
-    wiperL.position.set(0.26, 0.99, 1.06); wiperL.rotation.z = 0.14;
-    const wiperR = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.015, 0.015), trimMat);
-    wiperR.position.set(-0.24, 0.99, 1.06); wiperR.rotation.z = 0.14;
-
-    cockpitGroup.add(clusterHood, digitalCluster, rearMirror, wiperL, wiperR);
-
-    const screenFrame = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.15, 0.04), trimMat);
-    screenFrame.position.set(-0.02, 1.04, 0.72);
-    screenFrame.rotation.y = 0.18;
-    const screenDisplay = new THREE.Mesh(new THREE.PlaneGeometry(0.27, 0.12), new THREE.MeshBasicMaterial({ color: 0x1e293b }));
-    screenDisplay.position.set(-0.02, 1.04, 0.698);
-    screenDisplay.rotation.y = Math.PI + 0.18;
-    cockpitGroup.add(screenFrame, screenDisplay);
-
-    const centerTunnel = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.20, 1.05), leatherMat);
-    centerTunnel.position.set(0, 0.70, 0.25);
-    const gearKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.025, 0.14, 10), chromeMat);
-    gearKnob.position.set(0, 0.86, 0.38);
-    cockpitGroup.add(centerTunnel, gearKnob);
-
     const steeringGroup = new THREE.Group();
-    steeringGroup.position.set(0.40, 0.99, 0.52);
+    steeringGroup.position.set(0.40, 0.98, 0.52);
     steeringGroup.rotation.x = -0.36;
     const wheelRim = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.02, 10, 24), trimMat);
-    const wheelHub = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.04, 14).rotateX(Math.PI / 2), leatherMat);
+    const wheelHub = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.04, 12).rotateX(Math.PI / 2), leatherMat);
     const spokeH = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.028, 0.02), trimMat);
-    const spokeV = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.15, 0.02), trimMat);
-    spokeV.position.y = -0.075;
-    steeringGroup.add(wheelRim, wheelHub, spokeH, spokeV);
-    cockpitGroup.add(steeringGroup);
+    steeringGroup.add(wheelRim, wheelHub, spokeH);
 
-    function createPhoneScreenTex() {
-        const c = document.createElement('canvas');
-        c.width = 128; c.height = 256;
-        const ctx = c.getContext('2d');
-        ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, 128, 256);
-        ctx.fillStyle = '#facc15'; ctx.fillRect(14, 40, 44, 44);
-        ctx.fillStyle = '#ec4899'; ctx.fillRect(70, 40, 44, 44);
-        ctx.fillStyle = '#10b981'; ctx.fillRect(14, 100, 44, 44);
-        ctx.fillStyle = '#6366f1'; ctx.fillRect(70, 100, 44, 44);
-        return new THREE.CanvasTexture(c);
-    }
+    cockpitGroup.add(dashBase, clusterHood, digitalCluster, steeringGroup);
 
     const driverHandGroup = new THREE.Group();
     driverHandGroup.position.set(0.18, 0.72, 0.44);
-    const forearmMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.045, 0.28, 10), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
-    forearmMesh.position.set(-0.04, -0.14, -0.08);
-    forearmMesh.rotation.x = 0.65;
-    const handPalm = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.075, 0.03), new THREE.MeshStandardMaterial({ color: 0xfed7aa }));
-    handPalm.position.set(0, -0.01, -0.015);
     const phoneBody3D = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.185, 0.012), new THREE.MeshStandardMaterial({ color: 0x090d16, metalness: 0.7 }));
-    const phoneScreen3D = new THREE.Mesh(new THREE.PlaneGeometry(0.086, 0.174), new THREE.MeshBasicMaterial({ map: createPhoneScreenTex() }));
-    phoneScreen3D.position.set(0, 0, -0.007);
-    phoneScreen3D.rotation.y = Math.PI;
-    driverHandGroup.add(forearmMesh, handPalm, phoneBody3D, phoneScreen3D);
-    driverHandGroup.rotation.set(0.25, -0.25, 0.06);
+    driverHandGroup.add(phoneBody3D);
     cockpitGroup.add(driverHandGroup);
 
     let phoneLiftProgress = 0;
     let isPhoneOpen = false;
     chassisPivot.add(cockpitGroup);
-// --- КОНЕЦ БЛОКА 2/4 ---
+// --- КОНЕЦ БЛОКА 1/3 ---
     const wheels = new Array();
-    const tireGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.30, 26).rotateZ(Math.PI / 2);
+    const tireGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.30, 22).rotateZ(Math.PI / 2);
     const tireMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.82 });
-    const rimGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.31, 20).rotateZ(Math.PI / 2);
-    const wheelWellGeo = new THREE.CylinderGeometry(0.48, 0.48, 0.34, 20, 1, false, 0, Math.PI).rotateZ(Math.PI / 2);
+    const rimGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.31, 16).rotateZ(Math.PI / 2);
+    const wheelWellGeo = new THREE.CylinderGeometry(0.48, 0.48, 0.34, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2);
     const wheelWellMat = new THREE.MeshBasicMaterial({ color: 0x05070c });
 
     new Array(
@@ -443,16 +347,12 @@ function initGameLoop() {
         carGroup.add(caliper);
 
         const wGroup = new THREE.Group();
-        const tire = new THREE.Mesh(tireGeo, tireMat);
-        const rim = new THREE.Mesh(rimGeo, chromeMat);
-        wGroup.add(tire, rim);
-
+        wGroup.add(new THREE.Mesh(tireGeo, tireMat), new THREE.Mesh(rimGeo, chromeMat));
         for (let sp = 0; sp < 5; sp++) {
             const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.032, 0.50), trimMat);
             spoke.rotation.x = (sp * Math.PI) / 5;
             wGroup.add(spoke);
         }
-
         wGroup.position.set(pos[0], pos[1], pos[2]);
         carGroup.add(wGroup);
         wheels.push(wGroup);
@@ -465,48 +365,42 @@ function initGameLoop() {
         saveGameProgress();
     };
 
-    function createHumanMesh(shirtHex, pantsHex, hairHex, hasHat, skinHex) {
+    function createHumanMesh(shirtHex, pantsHex, hairHex, hasHat) {
         const person = new THREE.Group();
-        const skinMat = new THREE.MeshStandardMaterial({ color: skinHex || 0xf1c27d, roughness: 0.65 });
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.65 });
         const shirtMat = new THREE.MeshStandardMaterial({ color: shirtHex, roughness: 0.72 });
         const pantsMat = new THREE.MeshStandardMaterial({ color: pantsHex, roughness: 0.78 });
         const shoeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 });
         const hairMat = new THREE.MeshStandardMaterial({ color: hairHex, roughness: 0.85 });
 
         const torso = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.56, 0.22), shirtMat);
-        torso.position.y = 1.12; torso.castShadow = true;
-        const shoulders = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.48, 10).rotateZ(Math.PI / 2), shirtMat);
-        shoulders.position.y = 1.36;
-        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.10, 10), skinMat);
-        neck.position.y = 1.44;
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.135, 14, 14), skinMat);
-        head.position.y = 1.58; head.scale.set(0.92, 1.08, 0.96);
-        const hair = new THREE.Mesh(new THREE.SphereGeometry(0.142, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
+        torso.position.y = 1.12;
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.135, 10, 10), skinMat);
+        head.position.y = 1.58;
+        const hair = new THREE.Mesh(new THREE.SphereGeometry(0.142, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
         hair.position.set(0, 1.60, -0.01);
-        const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.155, 0.08, 12), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+        const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.155, 0.08, 10), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
         hat.position.y = 1.68; hat.visible = !!hasHat;
 
         const leftArmPivot = new THREE.Group(); leftArmPivot.position.set(-0.26, 1.36, 0);
-        const lSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.28, 8), shirtMat); lSleeve.position.y = -0.14;
-        const lHand = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.038, 0.26, 8), skinMat); lHand.position.y = -0.39;
-        leftArmPivot.add(lSleeve, lHand);
+        const lArm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.52, 6), shirtMat); lArm.position.y = -0.26;
+        leftArmPivot.add(lArm);
 
         const rightArmPivot = new THREE.Group(); rightArmPivot.position.set(0.26, 1.36, 0);
-        const rSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.28, 8), shirtMat); rSleeve.position.y = -0.14;
-        const rHand = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.038, 0.26, 8), skinMat); rHand.position.y = -0.39;
-        rightArmPivot.add(rSleeve, rHand);
+        const rArm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.52, 6), shirtMat); rArm.position.y = -0.26;
+        rightArmPivot.add(rArm);
 
         const leftLegPivot = new THREE.Group(); leftLegPivot.position.set(-0.11, 0.84, 0);
-        const lLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.06, 0.76, 10), pantsMat); lLeg.position.y = -0.38;
+        const lLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.76, 8), pantsMat); lLeg.position.y = -0.38;
         const lShoe = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.24), shoeMat); lShoe.position.set(0, -0.80, 0.04);
         leftLegPivot.add(lLeg, lShoe);
 
         const rightLegPivot = new THREE.Group(); rightLegPivot.position.set(0.11, 0.84, 0);
-        const rLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.06, 0.76, 10), pantsMat); rLeg.position.y = -0.38;
+        const rLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.76, 8), pantsMat); rLeg.position.y = -0.38;
         const rShoe = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.24), shoeMat); rShoe.position.set(0, -0.80, 0.04);
         rightLegPivot.add(rLeg, rShoe);
 
-        person.add(torso, shoulders, neck, head, hair, hat, leftArmPivot, rightArmPivot, leftLegPivot, rightLegPivot);
+        person.add(torso, head, hair, hat, leftArmPivot, rightArmPivot, leftLegPivot, rightLegPivot);
         person.userData = { leftArmPivot, rightArmPivot, leftLegPivot, rightLegPivot, shirtMat, pantsMat, hairMat, hat };
         return person;
     }
@@ -519,9 +413,7 @@ function initGameLoop() {
         { name: "Артём",     shirt: 0x6366f1, pants: 0x0f172a, hair: 0x451a03, hat: true  },
         { name: "София",     shirt: 0xef4444, pants: 0x1e293b, hair: 0x090d16, hat: false },
         { name: "Максим",    shirt: 0x0ea5e9, pants: 0x334155, hair: 0x57534e, hat: false },
-        { name: "Виктория",  shirt: 0xa855f7, pants: 0x0f172a, hair: 0x92400e, hat: false },
-        { name: "Кирилл",    shirt: 0x14b8a6, pants: 0x1e293b, hair: 0x1c1917, hat: true  },
-        { name: "Анна",      shirt: 0xf43f5e, pants: 0x334155, hair: 0xd97706, hat: false }
+        { name: "Виктория",  shirt: 0xa855f7, pants: 0x0f172a, hair: 0x92400e, hat: false }
     );
 
     const passengerGroup = createHumanMesh(0x38bdf8, 0x1e293b, 0x271c19, false);
@@ -543,21 +435,11 @@ function initGameLoop() {
     function createTrafficCarMesh(colorHex) {
         const tGroup = new THREE.Group();
         const tBody = new THREE.Mesh(lowerGeo, new THREE.MeshStandardMaterial({ color: colorHex, metalness: 0.65, roughness: 0.18 }));
-        tBody.castShadow = true;
         const tCabin = new THREE.Mesh(cabinGeo, glassMat);
-        const grill = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.22, 0.06), trimMat); grill.position.set(0, 0.56, 2.44);
-        const plate = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.10, 0.04), headLightMat); plate.position.set(0, 0.38, 2.47);
-        const bumper = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.08, 0.24), trimMat); bumper.position.set(0, 0.26, 2.38);
-        tGroup.add(tBody, tCabin, grill, plate, bumper);
-
-        new Array(-0.68, 0.68).forEach(lx => {
-            const hl = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.13, 0.1), headLightMat); hl.position.set(lx, 0.64, 2.40);
-            tGroup.add(hl);
-        });
+        tGroup.add(tBody, tCabin);
         const tBrakeMat = new THREE.MeshBasicMaterial({ color: 0x7f1d1d });
         const tTail = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.14, 0.08), tBrakeMat); tTail.position.set(0, 0.78, -2.44);
         tGroup.add(tTail);
-
         const tWheels = new Array();
         new Array(
             new Array(-0.92, 0.42, 1.40), new Array(0.92, 0.42, 1.40),
@@ -572,45 +454,45 @@ function initGameLoop() {
         return { tGroup, tBrakeMat, tWheels };
     }
 
-    for (let i = 0; i < 48; i++) {
+    for (let i = 0; i < 40; i++) {
         const { tGroup, tBrakeMat, tWheels } = createTrafficCarMesh(tColors[i % tColors.length]);
         if (i < 10) {
             const ang = (i / 10) * Math.PI * 2;
-            const laneR = RING_RADIUS + 5.2;
+            const laneR = RING_RADIUS + 5.5;
             tGroup.position.set(Math.cos(ang) * laneR, 0, Math.sin(ang) * laneR);
             scene.add(tGroup);
-            trafficCars.push({ mesh: tGroup, brakeMat: tBrakeMat, wheels: tWheels, isRing: true, ringAngle: ang, ringR: laneR, baseSpd: 16.5, curSpd: 16.5 });
+            trafficCars.push({ mesh: tGroup, brakeMat: tBrakeMat, wheels: tWheels, isRing: true, ringAngle: ang, ringR: laneR, baseSpd: 18, curSpd: 18 });
             continue;
         }
         const axis = i % 2 === 0 ? 'x' : 'z';
         const dir = i % 4 < 2 ? 1 : -1;
-        let roadIndex = ((i % 23) - 11) * BLOCK_SIZE + BLOCK_SIZE / 2;
+        let roadIndex = ((i % 35) - 17) * BLOCK_SIZE + BLOCK_SIZE / 2;
         if (axis === 'x') {
             const bGz = BRIDGE_GZ_LIST[i % BRIDGE_GZ_LIST.length];
             roadIndex = bGz * BLOCK_SIZE + BLOCK_SIZE / 2;
-            tGroup.position.set(-600 + ((i * 97) % 1200), 0, roadIndex + dir * 3.6);
+            tGroup.position.set(-1000 + ((i * 113) % 2000), 0, roadIndex + dir * 3.6);
             tGroup.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
         } else {
-            tGroup.position.set(roadIndex - dir * 3.6, 0, -600 + ((i * 101) % 1200));
+            tGroup.position.set(roadIndex - dir * 3.6, 0, -1000 + ((i * 127) % 2000));
             tGroup.rotation.y = dir > 0 ? 0 : Math.PI;
         }
         scene.add(tGroup);
-        trafficCars.push({ mesh: tGroup, brakeMat: tBrakeMat, wheels: tWheels, isRing: false, axis, dir, roadIndex, baseSpd: 11.5 + (i % 3), curSpd: 11.5 });
+        trafficCars.push({ mesh: tGroup, brakeMat: tBrakeMat, wheels: tWheels, isRing: false, axis, dir, roadIndex, baseSpd: 13 + (i % 4), curSpd: 13 });
     }
 
-    const pedShirtColors = new Array(0xef4444, 0x3b82f6, 0x10b981, 0xf59e0b, 0xa855f7, 0xec4899, 0x06b6d4, 0xf8fafc, 0x84cc16);
-    for (let p = 0; p < 70; p++) {
+    const pedShirtColors = new Array(0xef4444, 0x3b82f6, 0x10b981, 0xf59e0b, 0xa855f7, 0xec4899, 0x06b6d4, 0xf8fafc);
+    for (let p = 0; p < 55; p++) {
         const ped = createHumanMesh(pedShirtColors[p % pedShirtColors.length], 0x1e293b, 0x271c19, p % 5 === 0);
-        let gx = ((p % 23) - 11);
+        let gx = ((p % 35) - 17);
         if (gx === RIVER_GX) gx = RIVER_GX - 1;
-        const gz = ((Math.floor(p / 3) % 23) - 11);
-        const sideOffset = (p % 2 === 0 ? 1 : -1) * 18.2;
+        const gz = ((Math.floor(p / 2) % 35) - 17);
+        const sideOffset = (p % 2 === 0 ? 1 : -1) * 23.0;
         const axis = p % 2 === 0 ? 'x' : 'z';
         const dir = p % 4 < 2 ? 1 : -1;
         ped.position.set(gx * BLOCK_SIZE + sideOffset, 0.22, gz * BLOCK_SIZE + sideOffset);
         ped.rotation.y = axis === 'x' ? (dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (dir > 0 ? 0 : Math.PI);
         scene.add(ped);
-        pedestrians.push({ mesh: ped, axis, dir, spd: 1.45 + (p % 4) * 0.25, phase: p * 1.1, minBound: (axis === 'x' ? gx : gz) * BLOCK_SIZE - 18.5, maxBound: (axis === 'x' ? gx : gz) * BLOCK_SIZE + 18.5 });
+        pedestrians.push({ mesh: ped, axis, dir, spd: 1.5, phase: p * 1.1, minBound: (axis === 'x' ? gx : gz) * BLOCK_SIZE - 23, maxBound: (axis === 'x' ? gx : gz) * BLOCK_SIZE + 23 });
     }
 
     window.setTrafficDensity = function(val) {
@@ -625,8 +507,8 @@ function initGameLoop() {
     };
     window.setTrafficDensity(trafficCount);
 
-    // --- 5. СОВРЕМЕННЫЙ A* ГРАФ ДОРОГ И ДИНАМИЧЕСКАЯ ПЕРЕСТРОЙКА МАРШРУТА ---
-    const markerGeo = new THREE.RingGeometry(2.3, 3.6, 32).rotateX(-Math.PI / 2);
+    // --- 5. A* НАВИГАТОР ПО ДОРОГАМ + РЕАЛЬНЫЕ РАССТОЯНИЯ (1 МЕТР = 1 МЕТР) ---
+    const markerGeo = new THREE.RingGeometry(2.3, 3.6, 28).rotateX(-Math.PI / 2);
     const markerMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide });
     const targetMarker = new THREE.Mesh(markerGeo, markerMat);
     targetMarker.position.y = 0.08; targetMarker.visible = false;
@@ -649,7 +531,6 @@ function initGameLoop() {
         return Math.abs(x - rx) < Math.abs(z - rz) ? { x: rx, z: z } : { x: x, z: rz };
     }
 
-    // Полноценный поиск кратчайшего пути A* по сетке перекрёстков с учётом реки и мостов
     function recalculateProRoute(carX, carZ, destX, destZ) {
         const halfB = BLOCK_SIZE / 2;
         const startNode = worldToRoadGrid(carX, carZ);
@@ -658,35 +539,23 @@ function initGameLoop() {
         const openSet = new Array({ gx: startNode.gx, gz: startNode.gz, g: 0, f: Math.abs(startNode.gx - endNode.gx) + Math.abs(startNode.gz - endNode.gz) });
         const cameFrom = {};
         const gScore = {};
-        const startKey = startNode.gx + ',' + startNode.gz;
-        gScore[startKey] = 0;
+        gScore[startNode.gx + ',' + startNode.gz] = 0;
 
-        let foundKey = null;
-        let safety = 0;
-
-        while (openSet.length > 0 && safety < 1400) {
+        let foundKey = null, safety = 0;
+        while (openSet.length > 0 && safety < 2200) {
             safety++;
             openSet.sort((a, b) => a.f - b.f);
             const cur = openSet.shift();
             const curKey = cur.gx + ',' + cur.gz;
-
-            if (cur.gx === endNode.gx && cur.gz === endNode.gz) {
-                foundKey = curKey;
-                break;
-            }
+            if (cur.gx === endNode.gx && cur.gz === endNode.gz) { foundKey = curKey; break; }
 
             const neighbors = new Array(
-                { gx: cur.gx + 1, gz: cur.gz },
-                { gx: cur.gx - 1, gz: cur.gz },
-                { gx: cur.gx, gz: cur.gz + 1 },
-                { gx: cur.gx, gz: cur.gz - 1 }
+                { gx: cur.gx + 1, gz: cur.gz }, { gx: cur.gx - 1, gz: cur.gz },
+                { gx: cur.gx, gz: cur.gz + 1 }, { gx: cur.gx, gz: cur.gz - 1 }
             );
-
             for (let i = 0; i < neighbors.length; i++) {
                 const nb = neighbors[i];
                 if (nb.gx < -GRID_RADIUS || nb.gx >= GRID_RADIUS || nb.gz < -GRID_RADIUS || nb.gz >= GRID_RADIUS) continue;
-
-                // Проверяем, не пересекает ли ребро реку вне моста (река между gx=8 и gx=9)
                 const crossesRiver = (cur.gx === RIVER_GX - 1 && nb.gx === RIVER_GX) || (cur.gx === RIVER_GX && nb.gx === RIVER_GX - 1);
                 if (crossesRiver && !BRIDGE_GZ_LIST.includes(cur.gz)) continue;
 
@@ -695,8 +564,7 @@ function initGameLoop() {
                 if (gScore[nbKey] === undefined || tentG < gScore[nbKey]) {
                     cameFrom[nbKey] = curKey;
                     gScore[nbKey] = tentG;
-                    const h = Math.abs(nb.gx - endNode.gx) + Math.abs(nb.gz - endNode.gz);
-                    openSet.push({ gx: nb.gx, gz: nb.gz, g: tentG, f: tentG + h });
+                    openSet.push({ gx: nb.gx, gz: nb.gz, g: tentG, f: tentG + Math.abs(nb.gx - endNode.gx) + Math.abs(nb.gz - endNode.gz) });
                 }
             }
         }
@@ -707,21 +575,16 @@ function initGameLoop() {
             let curr = foundKey;
             while (curr) {
                 const parts = curr.split(',');
-                const pgx = parseInt(parts[0], 10);
-                const pgz = parseInt(parts[1], 10);
-                pathNodes.unshift({ x: pgx * BLOCK_SIZE + halfB, z: pgz * BLOCK_SIZE + halfB });
+                pathNodes.unshift({ x: parseInt(parts[0], 10) * BLOCK_SIZE + halfB, z: parseInt(parts[1], 10) * BLOCK_SIZE + halfB });
                 curr = cameFrom[curr];
             }
-            // Пропускаем первый узел позади машины, если второй узел уже ближе по ходу движения
             let startIdx = 0;
             if (pathNodes.length > 1) {
                 const d0 = Math.hypot(pathNodes[0].x - carX, pathNodes[0].z - carZ);
                 const d1 = Math.hypot(pathNodes[1].x - carX, pathNodes[1].z - carZ);
                 if (d1 < d0 + BLOCK_SIZE * 0.45) startIdx = 1;
             }
-            for (let k = startIdx; k < pathNodes.length; k++) {
-                pts.push(pathNodes[k]);
-            }
+            for (let k = startIdx; k < pathNodes.length; k++) pts.push(pathNodes[k]);
         }
         pts.push({ x: destX, z: destZ });
         dynamicRoutePoints = pts;
@@ -733,36 +596,8 @@ function initGameLoop() {
         else { navBannerEl.textContent = text; navBannerEl.classList.remove('hidden'); }
     }
 
-    function restoreSavedNavigation() {
-        if (activeOrder) {
-            targetMarker.visible = true;
-            if (missionStage === 'dropoff') {
-                markerMat.color.setHex(0xfacc15);
-                targetMarker.position.set(activeOrder.dropoff.x, 0.08, activeOrder.dropoff.z);
-                passengerGroup.visible = false;
-                setNavBanner(`В ПУТИ: ${activeOrder.dropoff.area.toUpperCase()}`);
-            } else {
-                missionStage = 'pickup';
-                markerMat.color.setHex(0x22c55e);
-                targetMarker.position.set(activeOrder.pickup.x, 0.08, activeOrder.pickup.z);
-                stylePassengerMesh(activeOrder.profile);
-                passengerGroup.position.set(activeOrder.pickup.x + 2.8, 0, activeOrder.pickup.z + 2.8);
-                passengerGroup.visible = true;
-                setNavBanner(`КИКЛАУД ПРО · ПОДАЧА: ${activeOrder.client.toUpperCase()}`);
-            }
-            recalculateProRoute(carGroup.position.x, carGroup.position.z, targetMarker.position.x, targetMarker.position.z);
-        } else if (savedWaypoint) {
-            missionStage = 'custom';
-            targetMarker.visible = true;
-            markerMat.color.setHex(0xf97316);
-            targetMarker.position.set(savedWaypoint.x, 0.08, savedWaypoint.z);
-            setNavBanner(`МАРШРУТ: ${savedWaypoint.label.toUpperCase()}`);
-            recalculateProRoute(carGroup.position.x, carGroup.position.z, savedWaypoint.x, savedWaypoint.z);
-        }
-    }
-
     function setCustomWaypoint(wx, wz, label) {
-        if (activeOrder) { showToast('СНАЧАЛА ЗАВЕРШИТЕ ИЛИ ОТМЕНИТЕ ТЕКУЩИЙ ЗАКАЗ'); return; }
+        if (activeOrder) { showToast('СНАЧАЛА ЗАВЕРШИТЕ ТЕКУЩИЙ ЗАКАЗ'); return; }
         savedWaypoint = { x: wx, z: wz, label: label || 'Точка на карте' };
         missionStage = 'custom';
         targetMarker.visible = true;
@@ -785,159 +620,119 @@ function initGameLoop() {
     window.routeToNearestGas = function() {
         let nearest = gasStations[0], bestDist = Infinity;
         gasStations.forEach(gs => { const d = Math.hypot(gs.x - carGroup.position.x, gs.z - carGroup.position.z); if (d < bestDist) { bestDist = d; nearest = gs; } });
-        setCustomWaypoint(nearest.x, nearest.z + 4.2, nearest.name || 'АЗС');
-        showToast(`МАРШРУТ ПОСТРОЕН: ${nearest.name || 'АЗС'}`, true);
+        setCustomWaypoint(nearest.x, nearest.z + 4.5, nearest.name);
+        showToast(`МАРШРУТ: ${nearest.name}`, true);
     };
 
     window.routeToNearestTuning = function() {
         let nearest = tuningStations[0], bestDist = Infinity;
         tuningStations.forEach(ts => { const d = Math.hypot(ts.x - carGroup.position.x, ts.z - carGroup.position.z); if (d < bestDist) { bestDist = d; nearest = ts; } });
-        setCustomWaypoint(nearest.x, nearest.z + 6.5, nearest.name || 'СТО Тюнинг');
-        showToast(`МАРШРУТ ПОСТРОЕН: ${nearest.name || 'СТО Тюнинг'}`, true);
+        setCustomWaypoint(nearest.x, nearest.z + 6.5, nearest.name);
+        showToast(`МАРШРУТ: ${nearest.name}`, true);
     };
 
-    // БОЛЬШАЯ СОВРЕМЕННАЯ КАРТА (GTA 5 / ЯНДЕКС НАВИГАТОР СТИЛЬ)
-    const fullMapModal = document.getElementById('fullmap-modal');
-    const fullMapCanvas = document.getElementById('fullmap-canvas');
-    const fmCtx = fullMapCanvas.getContext('2d');
-
-    window.openFullMap = function() {
-        fullMapModal.classList.add('open');
-        const rect = fullMapCanvas.parentElement.getBoundingClientRect();
-        fullMapCanvas.width = Math.max(300, Math.floor(rect.width));
-        fullMapCanvas.height = Math.max(300, Math.floor(rect.height));
-        drawFullMapCanvas();
+    window.routeToEstate = function(id) {
+        const est = ESTATE_DB.find(e => e.id === id);
+        if (!est) return;
+        closeGameModal();
+        setCustomWaypoint(est.gx * BLOCK_SIZE, est.gz * BLOCK_SIZE + 25.0, est.name);
+        showToast(`МАРШРУТ ДО ОБЪЕКТА: ${est.name}`, true);
     };
-    window.closeFullMap = function() { fullMapModal.classList.remove('open'); };
 
-    function drawFullMapCanvas() {
-        if (!fullMapModal.classList.contains('open')) return;
-        const W = fullMapCanvas.width, H = fullMapCanvas.height, cx = W / 2, cy = H / 2;
-        const scale = Math.min(W, H) / (HALF_CITY * 2.1);
+    // --- 6. АВТОМАТИЧЕСКИЙ ПОИСК ЗАКАЗОВ («НА ЛИНИИ» КАК В ЯНДЕКС ПРО) ---
+    function createSingleOrder() {
+        if (!roadNodes || roadNodes.length === 0) return null;
+        const curCar = CARS_DB.find(c => c.id === activeCarId) || CARS_DB[0];
+        const rankMap = { 'Эконом': 1, 'Комфорт': 2, 'Комфорт+': 3, 'Бизнес': 4, 'Премиум': 5 };
+        const curRank = rankMap[curCar.tariff] || 1;
+        const allowedTariffs = new Array('Эконом');
+        if (curRank >= 2) allowedTariffs.push('Комфорт');
+        if (curRank >= 4) allowedTariffs.push('Бизнес');
+        if (curRank >= 5) allowedTariffs.push('Премиум');
 
-        fmCtx.clearRect(0, 0, W, H);
-        fmCtx.fillStyle = '#121820'; fmCtx.fillRect(0, 0, W, H);
+        // Подбираем пассажира рядом с игроком (в пределах 550 м)
+        let nearNodes = roadNodes.filter(n => Math.hypot(n.x - carGroup.position.x, n.z - carGroup.position.z) < 550);
+        if (nearNodes.length === 0) nearNodes = roadNodes;
+        const pNode = nearNodes[Math.floor(Math.random() * nearNodes.length)];
 
-        // Дорожная сеть
-        fmCtx.strokeStyle = '#2d3748'; fmCtx.lineWidth = Math.max(3, 14 * scale);
-        for (let g = -GRID_RADIUS; g < GRID_RADIUS; g++) {
-            const rPos = (g * BLOCK_SIZE + BLOCK_SIZE / 2) * scale;
-            fmCtx.beginPath(); fmCtx.moveTo(cx + rPos, cy - HALF_CITY * scale); fmCtx.lineTo(cx + rPos, cy + HALF_CITY * scale); fmCtx.stroke();
-            fmCtx.beginPath(); fmCtx.moveTo(cx - HALF_CITY * scale, cy + rPos); fmCtx.lineTo(cx + HALF_CITY * scale, cy + rPos); fmCtx.stroke();
-        }
+        let dNode;
+        do { dNode = roadNodes[Math.floor(Math.random() * roadNodes.length)]; }
+        while (Math.hypot(dNode.x - pNode.x, dNode.z - pNode.z) < 280);
 
-        // Река и мосты
-        fmCtx.fillStyle = '#074366';
-        fmCtx.fillRect(cx + (RIVER_X - RIVER_WIDTH / 2) * scale, cy - HALF_CITY * scale, RIVER_WIDTH * scale, HALF_CITY * 2 * scale);
+        const distMeters = Math.round(Math.hypot(dNode.x - pNode.x, dNode.z - pNode.z));
+        const pickupMeters = Math.round(Math.hypot(pNode.x - carGroup.position.x, pNode.z - carGroup.position.z));
+        const tariff = allowedTariffs[Math.floor(Math.random() * allowedTariffs.length)];
+        const mult = tariff === 'Премиум' ? 2.6 : (tariff === 'Бизнес' ? 1.9 : (tariff === 'Комфорт' ? 1.4 : 1.0));
+        const reward = Math.round((320 + distMeters * 0.65) * mult);
+        const pProfile = PASSENGERS_DB[Math.floor(Math.random() * PASSENGERS_DB.length)];
 
-        fmCtx.fillStyle = '#64748b';
-        BRIDGE_GZ_LIST.forEach(gz => {
-            const bz = (gz * BLOCK_SIZE + BLOCK_SIZE / 2) * scale;
-            fmCtx.fillRect(cx + (RIVER_X - RIVER_WIDTH / 2 - 3) * scale, cy + bz - 7 * scale, (RIVER_WIDTH + 6) * scale, 14 * scale);
-        });
-
-        // Кварталы и парки
-        if (buildingFootprints) {
-            for (let b = 0; b < buildingFootprints.length; b++) {
-                const fp = buildingFootprints[b];
-                fmCtx.fillStyle = fp.isPark ? '#166534' : '#334155';
-                fmCtx.fillRect(cx + (fp.x - fp.w / 2) * scale, cy + (fp.z - fp.d / 2) * scale, fp.w * scale, fp.d * scale);
-            }
-        }
-
-        // Кольцевое шоссе
-        fmCtx.strokeStyle = '#475569'; fmCtx.lineWidth = Math.max(4, 16 * scale);
-        fmCtx.beginPath(); fmCtx.arc(cx, cy, RING_RADIUS * scale, 0, Math.PI * 2); fmCtx.stroke();
-
-        // Подписи районов
-        fmCtx.fillStyle = 'rgba(248, 250, 252, 0.78)'; fmCtx.font = '900 11px Arial'; fmCtx.textAlign = 'center';
-        fmCtx.fillText('КИКЛАУД-СИТИ', cx, cy - 6);
-        fmCtx.fillText('СЕВЕРНЫЙ ПАРК', cx, cy - 420 * scale);
-        fmCtx.fillText('ЮЖНЫЙ КВАРТАЛ', cx, cy + 440 * scale);
-        fmCtx.fillText('СТАРЫЙ БУЛЬВАР', cx - 420 * scale, cy);
-        fmCtx.fillText('РЕЧНОЙ ПОРТ', cx + 560 * scale, cy);
-
-        // Иконки АЗС и СТО
-        gasStations.forEach(gs => {
-            const gx = cx + gs.x * scale, gz = cy + gs.z * scale;
-            fmCtx.fillStyle = '#f97316'; fmCtx.beginPath(); fmCtx.arc(gx, gz, 7, 0, Math.PI * 2); fmCtx.fill();
-            fmCtx.strokeStyle = '#fff'; fmCtx.lineWidth = 1.5; fmCtx.stroke();
-            fmCtx.fillStyle = '#fff'; fmCtx.font = '900 8px Arial'; fmCtx.fillText('АЗС', gx, gz + 3);
-        });
-
-        tuningStations.forEach(ts => {
-            const tx = cx + ts.x * scale, tz = cy + ts.z * scale;
-            fmCtx.fillStyle = '#0284c7'; fmCtx.beginPath(); fmCtx.arc(tx, tz, 7, 0, Math.PI * 2); fmCtx.fill();
-            fmCtx.strokeStyle = '#fff'; fmCtx.lineWidth = 1.5; fmCtx.stroke();
-            fmCtx.fillStyle = '#fff'; fmCtx.font = '900 8px Arial'; fmCtx.fillText('СТО', tx, tz + 3);
-        });
-
-        // Линия A* маршрута с белой обводкой и плашкой дистанции
-        if (targetMarker.visible && dynamicRoutePoints.length > 1) {
-            const routeCol = missionStage === 'pickup' ? '#22c55e' : (missionStage === 'custom' ? '#f97316' : '#facc15');
-            fmCtx.lineCap = 'round'; fmCtx.lineJoin = 'round';
-
-            fmCtx.strokeStyle = '#ffffff'; fmCtx.lineWidth = 6.5;
-            fmCtx.beginPath();
-            dynamicRoutePoints.forEach((pt, idx) => { const rx = cx + pt.x * scale, rz = cy + pt.z * scale; if (idx === 0) fmCtx.moveTo(rx, rz); else fmCtx.lineTo(rx, rz); });
-            fmCtx.stroke();
-
-            fmCtx.strokeStyle = routeCol; fmCtx.lineWidth = 4.2;
-            fmCtx.beginPath();
-            dynamicRoutePoints.forEach((pt, idx) => { const rx = cx + pt.x * scale, rz = cy + pt.z * scale; if (idx === 0) fmCtx.moveTo(rx, rz); else fmCtx.lineTo(rx, rz); });
-            fmCtx.stroke();
-
-            const tx = cx + targetMarker.position.x * scale, tz = cy + targetMarker.position.z * scale;
-            fmCtx.fillStyle = '#ef4444'; fmCtx.beginPath(); fmCtx.arc(tx, tz, 8, 0, Math.PI * 2); fmCtx.fill();
-            fmCtx.strokeStyle = '#fff'; fmCtx.lineWidth = 2; fmCtx.stroke();
-
-            let totalDist = 0;
-            for (let k = 1; k < dynamicRoutePoints.length; k++) {
-                totalDist += Math.hypot(dynamicRoutePoints[k].x - dynamicRoutePoints[k - 1].x, dynamicRoutePoints[k].z - dynamicRoutePoints[k - 1].z);
-            }
-            const mVal = Math.round(totalDist * 3);
-            const minsVal = Math.max(1, Math.round(mVal / 750));
-            fmCtx.fillStyle = 'rgba(15, 23, 42, 0.9)';
-            fmCtx.fillRect(tx - 48, tz - 28, 96, 17);
-            fmCtx.fillStyle = '#facc15'; fmCtx.font = '900 10px Arial';
-            fmCtx.fillText(`${mVal} м · ~${minsVal} мин`, tx, tz - 16);
-        }
-
-        const px = cx + carGroup.position.x * scale, pz = cy + carGroup.position.z * scale;
-        fmCtx.save(); fmCtx.translate(px, pz); fmCtx.rotate(-heading + Math.PI);
-        fmCtx.fillStyle = '#38bdf8'; fmCtx.beginPath(); fmCtx.moveTo(0, -10); fmCtx.lineTo(7, 8); fmCtx.lineTo(0, 4); fmCtx.lineTo(-7, 8); fmCtx.closePath(); fmCtx.fill();
-        fmCtx.restore();
+        return {
+            client: pProfile.name, profile: pProfile, tariff,
+            pickup: pNode, dropoff: dNode, dist: distMeters, pickupDist: pickupMeters, reward
+        };
     }
 
-    fullMapCanvas.addEventListener('pointerdown', e => {
-        const rect = fullMapCanvas.getBoundingClientRect();
-        const W = fullMapCanvas.width, H = fullMapCanvas.height;
-        const scale = Math.min(W, H) / (HALF_CITY * 2.1);
-        const worldX = (e.clientX - rect.left - W / 2) / scale, worldZ = (e.clientY - rect.top - H / 2) / scale;
+    function playOrderPing() {
+        if (!audioCtx || !soundEnabled) return;
+        const now = audioCtx.currentTime;
+        new Array(880, 1174).forEach((f, idx) => {
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            o.type = 'sine'; o.frequency.setValueAtTime(f, now + idx * 0.12);
+            g.gain.setValueAtTime(0.14, now + idx * 0.12);
+            g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.12 + 0.35);
+            o.connect(g); g.connect(audioCtx.destination);
+            o.start(now + idx * 0.12); o.stop(now + idx * 0.12 + 0.36);
+        });
+    }
 
-        let clickedGas = null, clickedSto = null;
-        gasStations.forEach(gs => { if (Math.hypot(gs.x - worldX, gs.z - worldZ) < 34) clickedGas = gs; });
-        tuningStations.forEach(ts => { if (Math.hypot(ts.x - worldX, ts.z - worldZ) < 34) clickedSto = ts; });
-
-        if (clickedGas) {
-            setCustomWaypoint(clickedGas.x, clickedGas.z + 4.2, clickedGas.name);
-            showToast(`МЕТКА: ${clickedGas.name}`, true);
-        } else if (clickedSto) {
-            setCustomWaypoint(clickedSto.x, clickedSto.z + 6.5, clickedSto.name);
-            showToast(`МЕТКА: ${clickedSto.name}`, true);
+    window.toggleDutyLine = function() {
+        initAudio();
+        isOnDuty = !isOnDuty;
+        incomingOffer = null;
+        if (isOnDuty) {
+            showToast('ВЫ ВЫШЛИ НА ЛИНИЮ · ИЩЕМ ЗАКАЗЫ РЯДОМ...', true);
+            setNavBanner('КИКЛАУД ПРО: ПОИСК ЗАКАЗОВ НА ЛИНИИ...');
+            nextOfferCountdown = 3.0;
         } else {
-            const snapped = snapToNearestRoad(worldX, worldZ);
-            setCustomWaypoint(snapped.x, snapped.z, 'Точка на карте');
-            showToast('МАРШРУТ ПОСТРОЕН ПО ДОРОГАМ', true);
+            showToast('ВЫ УШЛИ С ЛИНИИ');
+            if (!activeOrder && !savedWaypoint) setNavBanner('');
         }
-    });
-// --- КОНЕЦ БЛОКА 3/4 ---
+        renderProApp();
+    };
+
+    window.acceptIncomingOffer = function() {
+        if (!incomingOffer) return;
+        activeOrder = incomingOffer;
+        incomingOffer = null;
+        savedWaypoint = null;
+        tripFines = 0; missionStage = 'pickup';
+        targetMarker.visible = true; markerMat.color.setHex(0x22c55e);
+        targetMarker.position.set(activeOrder.pickup.x, 0.08, activeOrder.pickup.z);
+        recalculateProRoute(carGroup.position.x, carGroup.position.z, activeOrder.pickup.x, activeOrder.pickup.z);
+        stylePassengerMesh(activeOrder.profile);
+        passengerGroup.position.set(activeOrder.pickup.x + 2.8, 0, activeOrder.pickup.z + 2.8);
+        passengerGroup.visible = true;
+        setNavBanner(`ПОДАЧА (${activeOrder.pickupDist} М): ${activeOrder.client.toUpperCase()}`);
+        isPhoneOpen = false; document.getElementById('driver-phone').classList.remove('open');
+        saveGameProgress(); renderProApp();
+    };
+
+    window.declineIncomingOffer = function() {
+        incomingOffer = null;
+        nextOfferCountdown = 4.0;
+        if (isOnDuty) setNavBanner('КИКЛАУД ПРО: ПОИСК СЛЕДУЮЩЕГО ЗАКАЗА...');
+        renderProApp();
+    };
+
+    let nextOfferCountdown = 3.0;
+// --- КОНЕЦ БЛОКА 2/3 ---
     window.callTowTruck = function() {
         let nearest = gasStations[0], bestDist = Infinity;
         gasStations.forEach(gs => { const d = Math.hypot(gs.x - carGroup.position.x, gs.z - carGroup.position.z); if (d < bestDist) { bestDist = d; nearest = gs; } });
         const towFee = Math.min(money, 150);
         money -= towFee; fuel = 35; speed = 0;
-        carGroup.position.set(nearest.x, 0, nearest.z + 4.2);
+        carGroup.position.set(nearest.x, 0, nearest.z + 4.5);
         syncAllWalletUI();
         document.getElementById('hud-fuel').textContent = '35%';
         document.getElementById('tow-truck-btn').style.display = 'none';
@@ -946,9 +741,8 @@ function initGameLoop() {
         showToast(`ЭВАКУАТОР ДОСТАВИЛ НА АЗС (-${towFee} ₽, +35% ТОПЛИВА)`, true);
     };
 
-    // --- 6. СМАРТФОН: РАДИО (ЯНДЕКС МУЗЫКА / SPOTIFY), БАНК, КИКЛАУД ПРО ---
-    let radioAudio = null;
-    let activeRadioIdx = -1;
+    // --- 7. СМАРТФОН: РАДИО, БАНК, КИКЛАУД ПРО («НА ЛИНИИ» КАК В ЯНДЕКС ПРО) ---
+    let radioAudio = null, activeRadioIdx = -1;
     const RADIO_STATIONS = new Array(
         { name: 'Kiklaud Synthwave FM', url: 'https://nightride.fm', genre: 'Ночной драйв · Synthwave' },
         { name: 'Lo-Fi Chill & Taxi',   url: 'https://nightride.fm', genre: 'Спокойный ритм · Lo-Fi' },
@@ -957,17 +751,11 @@ function initGameLoop() {
     );
 
     window.playRadioStation = function(idx) {
-        if (!radioAudio) {
-            radioAudio = new Audio();
-            radioAudio.crossOrigin = 'anonymous';
-            radioAudio.volume = 0.45;
-        }
+        if (!radioAudio) { radioAudio = new Audio(); radioAudio.crossOrigin = 'anonymous'; radioAudio.volume = 0.45; }
         if (activeRadioIdx === idx) {
-            radioAudio.pause();
-            activeRadioIdx = -1;
+            radioAudio.pause(); activeRadioIdx = -1;
             document.getElementById('radio-status-lbl').textContent = 'ВЫКЛ';
-            renderRadioApp();
-            return;
+            renderRadioApp(); return;
         }
         activeRadioIdx = idx;
         radioAudio.src = RADIO_STATIONS[idx].url;
@@ -977,8 +765,7 @@ function initGameLoop() {
     };
 
     window.saveMusicLinks = function() {
-        const yEl = document.getElementById('ym-link-input');
-        const sEl = document.getElementById('sp-link-input');
+        const yEl = document.getElementById('ym-link-input'), sEl = document.getElementById('sp-link-input');
         if (yEl && yEl.value.trim()) yandexMusicUrl = yEl.value.trim();
         if (sEl && sEl.value.trim()) spotifyMusicUrl = sEl.value.trim();
         saveGameProgress();
@@ -993,10 +780,7 @@ function initGameLoop() {
             ${RADIO_STATIONS.map((st, idx) => `
                 <div class="job-item" style="border-color:${activeRadioIdx === idx ? '#ec4899' : 'rgba(255,255,255,0.1)'};">
                     <div style="display:flex; justify-content:space-between; align-items:center;">
-                        <div>
-                            <strong style="font-size:13px;">${st.name}</strong>
-                            <div style="font-size:10px; color:#94a3b8;">${st.genre}</div>
-                        </div>
+                        <div><strong style="font-size:13px;">${st.name}</strong><div style="font-size:10px; color:#94a3b8;">${st.genre}</div></div>
                         <button class="fmap-btn" style="background:${activeRadioIdx === idx ? '#ef4444' : '#ec4899'}; border:none;" onclick="playRadioStation(${idx})">
                             ${activeRadioIdx === idx ? '■ СТОП' : '▶ ЭФИР'}
                         </button>
@@ -1005,7 +789,6 @@ function initGameLoop() {
             `).join('')}
             <div class="job-item" style="margin-top:10px; border-color:#facc15;">
                 <div style="font-weight:900; font-size:12px; color:#facc15; margin-bottom:4px;">ЯНДЕКС МУЗЫКА И SPOTIFY</div>
-                <div style="font-size:10px; color:#94a3b8; margin-bottom:6px;">Вставьте ссылку на свой плейлист или волну и запускайте в 1 клик:</div>
                 <input type="text" class="cpm-input" id="ym-link-input" style="width:100%; margin-bottom:5px; font-size:11px;" value="${yandexMusicUrl}">
                 <a href="${yandexMusicUrl}" target="_blank" style="display:block; text-align:center; background:#facc15; color:#090d16; font-weight:900; font-size:11px; padding:7px; border-radius:8px; text-decoration:none; margin-bottom:8px;">ОТКРЫТЬ ЯНДЕКС МУЗЫКУ ↗</a>
                 <input type="text" class="cpm-input" id="sp-link-input" style="width:100%; margin-bottom:5px; font-size:11px;" value="${spotifyMusicUrl}">
@@ -1067,7 +850,7 @@ function initGameLoop() {
         applyBrandBodyKit(car);
         syncAllWalletUI(); saveGameProgress(); playCashSound();
         showToast(`${car.name} ВЗЯТ В РАССРОЧКУ!`, true);
-        generateOrders(); renderBankApp(); updatePhoneHomeWidget();
+        renderBankApp(); updatePhoneHomeWidget();
     };
 
     window.repayBankDebt = function(amount) {
@@ -1088,34 +871,27 @@ function initGameLoop() {
             <div class="job-item" style="border-color:#10b981;">
                 <div style="font-size:11px; color:#94a3b8;">ТЕКУЩИЙ БАЛАНС · ПОЕЗДОК: ${completedTrips}</div>
                 <div style="font-size:20px; font-weight:900; color:#4ade80;">${money.toLocaleString('ru-RU')} ₽</div>
-                <div style="font-size:12px; color:${bankDebt > 0 ? '#f87171' : '#94a3b8'}; margin-top:4px; font-weight:800;">
-                    Задолженность: ${bankDebt.toLocaleString('ru-RU')} ₽
-                </div>
+                <div style="font-size:12px; color:${bankDebt > 0 ? '#f87171' : '#94a3b8'}; margin-top:4px; font-weight:800;">Задолженность: ${bankDebt.toLocaleString('ru-RU')} ₽</div>
                 ${bankDebt > 0 ? `<button class="bank-btn" onclick="repayBankDebt(2500)">Погасить 2 500 ₽</button>` : ''}
             </div>
             <div class="job-item">
                 <div style="font-weight:900; font-size:13px; color:#10b981;">КРЕДИТ ПОД 25% (ОТ 3 ПОЕЗДОК)</div>
-                <div style="font-size:11px; color:#94a3b8; margin:2px 0;">Автоудержание 35% с каждого заказа до полного погашения</div>
                 <div style="display:flex; gap:6px;">
                     <button class="bank-btn" onclick="takeBankLoan(3000)">+3 000 ₽</button>
                     <button class="bank-btn" onclick="takeBankLoan(8000)">+8 000 ₽</button>
                 </div>
             </div>
-            <div style="font-size:11px; font-weight:900; color:#94a3b8; margin:8px 0 4px;">АВТО В РАССРОЧКУ (ВЗНОС 40%, ОТ 5 ПОЕЗДОК):</div>
-            ${lockedCars.length === 0 ? '<div style="font-size:12px; color:#4ade80;">Весь автопарк выкуплен!</div>' : lockedCars.map(c => `
+            ${lockedCars.map(c => `
                 <div class="job-item">
-                    <div style="display:flex; justify-content:space-between;">
-                        <strong>${c.name}</strong>
-                        <span style="color:#facc15; font-size:11px; font-weight:800;">${c.tariff}</span>
-                    </div>
-                    <div style="font-size:11px; color:#94a3b8;">Цена: ${c.price} ₽ · Первый взнос: ${Math.round(c.price * 0.4)} ₽</div>
+                    <strong>${c.name}</strong> <span style="color:#facc15; font-size:11px;">[${c.tariff}]</span>
+                    <div style="font-size:11px; color:#94a3b8;">Первый взнос: ${Math.round(c.price * 0.4)} ₽</div>
                     <button class="bank-btn" onclick="buyCarInstallment('${c.id}')">Оформить рассрочку</button>
                 </div>
             `).join('')}
         `;
     }
 
-    // --- 7. БОЕВОЙ ПРОПУСК (BATTLE PASS) И НЕДВИЖИМОСТЬ / БИЗНЕСЫ ---
+    // --- 8. ИСПРАВЛЕННЫЙ BATTLE PASS И ПОКУПКА КВАРТИР / БИЗНЕСОВ В ДОМАХ ---
     window.buyBattlePassPremium = function() {
         if (bpPremium) return;
         const costCoins = 250;
@@ -1126,20 +902,21 @@ function initGameLoop() {
         renderBattlePass();
     };
 
-    window.claimBpReward = function(lvl, isPrem) {
+    window.claimBpReward = function(lvlNum, isPrem) {
+        const lvl = Number(lvlNum);
         const lvlInfo = getPlayerLevelInfo();
         if (lvlInfo.lvl < lvl) { showToast(`ДОСТИГНИТЕ УРОВНЯ ${lvl} ДЛЯ ПОЛУЧЕНИЯ НАГРАДЫ`); return; }
         if (isPrem && !bpPremium) { showToast('ТРЕБУЕТСЯ PREMIUM BATTLE PASS'); return; }
         const list = isPrem ? bpClaimedPrem : bpClaimedFree;
-        if (list.includes(lvl)) return;
+        if (list.includes(lvl)) { showToast('ЭТА НАГРАДА УЖЕ ПОЛУЧЕНА'); return; }
 
         const item = BATTLEPASS_DB.find(b => b.lvl === lvl);
         if (!item) return;
         const rType = isPrem ? item.premType : item.freeType;
         const rVal = isPrem ? item.premVal : item.freeVal;
 
-        if (rType === 'money') money += rVal;
-        else if (rType === 'coins') coins += rVal;
+        if (rType === 'money') money += Number(rVal);
+        else if (rType === 'coins') coins += Number(rVal);
         else if (rType === 'tune') {
             const tune = getCarTuning(activeCarId);
             tune[rVal] = true;
@@ -1147,7 +924,7 @@ function initGameLoop() {
             applyBrandBodyKit(curCar);
         } else if (rType === 'car') {
             const car = CARS_DB.find(c => c.id === rVal);
-            if (car) { car.owned = true; activeCarId = car.id; applyBrandBodyKit(car); generateOrders(); }
+            if (car) { car.owned = true; activeCarId = car.id; applyBrandBodyKit(car); }
         }
 
         list.push(lvl);
@@ -1155,13 +932,13 @@ function initGameLoop() {
         showToast(`НАГРАДА ПОЛУЧЕНА: ${isPrem ? item.premLabel : item.freeLabel}!`, true);
         renderBattlePass();
     };
-// --- КОНЕЦ ЧАСТИ 4A ---
+
     function renderBattlePass() {
         const box = document.getElementById('msec-battlepass');
         if (!box) return;
         const lvlInfo = getPlayerLevelInfo();
         box.innerHTML = `
-            <div class="job-item" style="border-color:#a855f7; background:linear-gradient(135deg,rgba(99,102,241,0.25),rgba(168,85,247,0.2));">
+            <div class="job-item" style="border-color:#a855f7; background:linear-gradient(135deg,rgba(99,102,241,0.28),rgba(168,85,247,0.22));">
                 <div style="display:flex; justify-content:space-between; align-items:center;">
                     <div>
                         <div style="font-size:11px; color:#c084fc; font-weight:900;">СЕЗОН 1 · УРОВЕНЬ ${lvlInfo.lvl} / 15</div>
@@ -1177,20 +954,20 @@ function initGameLoop() {
                 const freeGot = bpClaimedFree.includes(b.lvl);
                 const premGot = bpClaimedPrem.includes(b.lvl);
                 return `
-                    <div class="job-item" style="opacity:${unlocked ? '1' : '0.62'};">
+                    <div class="job-item" style="opacity:${unlocked ? '1' : '0.68'};">
                         <div style="font-size:11px; font-weight:900; color:#facc15; margin-bottom:6px;">УРОВЕНЬ ${b.lvl}</div>
                         <div style="display:flex; gap:8px;">
-                            <div style="flex:1; background:rgba(15,23,42,0.7); padding:8px; border-radius:8px; border:1px solid rgba(255,255,255,0.1);">
+                            <div style="flex:1; background:rgba(15,23,42,0.75); padding:8px; border-radius:8px; border:1px solid rgba(255,255,255,0.12);">
                                 <div style="font-size:9px; color:#94a3b8;">БЕСПЛАТНО</div>
                                 <div style="font-weight:900; font-size:12px; margin:2px 0;">${b.freeLabel}</div>
-                                <button class="fmap-btn" style="width:100%; margin-top:4px; background:${freeGot ? '#334155' : (unlocked ? '#22c55e' : '#1e293b')};" onclick="claimBpReward(${b.lvl}, false)">
+                                <button type="button" class="fmap-btn" style="width:100%; margin-top:4px; background:${freeGot ? '#334155' : (unlocked ? '#22c55e' : '#1e293b')};" onclick="claimBpReward(${b.lvl}, false)">
                                     ${freeGot ? 'ПОЛУЧЕНО ✓' : (unlocked ? 'ЗАБРАТЬ' : 'ЗАКРЫТО')}
                                 </button>
                             </div>
-                            <div style="flex:1; background:rgba(88,28,135,0.35); padding:8px; border-radius:8px; border:1px solid rgba(168,85,247,0.4);">
+                            <div style="flex:1; background:rgba(88,28,135,0.38); padding:8px; border-radius:8px; border:1px solid rgba(168,85,247,0.45);">
                                 <div style="font-size:9px; color:#e879f9;">PREMIUM ★</div>
                                 <div style="font-weight:900; font-size:12px; margin:2px 0;">${b.premLabel}</div>
-                                <button class="fmap-btn" style="width:100%; margin-top:4px; background:${premGot ? '#334155' : (unlocked && bpPremium ? '#facc15' : '#1e293b')}; color:${unlocked && bpPremium && !premGot ? '#090d16' : '#fff'};" onclick="claimBpReward(${b.lvl}, true)">
+                                <button type="button" class="fmap-btn" style="width:100%; margin-top:4px; background:${premGot ? '#334155' : (unlocked && bpPremium ? '#facc15' : '#1e293b')}; color:${unlocked && bpPremium && !premGot ? '#090d16' : '#fff'};" onclick="claimBpReward(${b.lvl}, true)">
                                     ${premGot ? 'ПОЛУЧЕНО ✓' : (unlocked && bpPremium ? 'ЗАБРАТЬ' : 'PREMIUM')}
                                 </button>
                             </div>
@@ -1200,7 +977,7 @@ function initGameLoop() {
             }).join('')}
         `;
     }
-
+// --- КОНЕЦ ЧАСТИ 3A ---
     window.buyEstateItem = function(id) {
         if (ownedEstateIds.includes(id)) return;
         const item = ESTATE_DB.find(e => e.id === id);
@@ -1233,20 +1010,26 @@ function initGameLoop() {
                         <div style="font-size:11px; color:#94a3b8;">ОБЪЕКТОВ В СОБСТВЕННОСТИ: ${ownedEstateIds.length}</div>
                         <div style="font-size:14px; font-weight:900; color:#4ade80;">Доход: +${totalHourly} ₽ / мин · Накоплено: ${pendingPassiveIncome} ₽</div>
                     </div>
-                    <button class="bank-btn" style="width:auto; margin:0; padding:8px 12px;" onclick="collectPassiveIncome()">Собрать прибыль</button>
+                    <button type="button" class="bank-btn" style="width:auto; margin:0; padding:8px 12px;" onclick="collectPassiveIncome()">Собрать прибыль</button>
                 </div>
             </div>
             ${ESTATE_DB.map(e => {
                 const owned = ownedEstateIds.includes(e.id);
                 return `
-                    <div class="opt-card ${owned ? 'selected' : ''}" onclick="buyEstateItem('${e.id}')">
-                        <div>
-                            <span style="font-size:10px; font-weight:900; color:${e.type === 'Бизнес' ? '#facc15' : '#38bdf8'};">[${e.type.toUpperCase()}]</span>
-                            <strong>${e.name}</strong>
-                            <div style="font-size:11px; color:#94a3b8;">${e.desc} · Доход: +${e.income} ₽/мин</div>
+                    <div class="job-item" style="border-color:${owned ? '#22c55e' : 'rgba(255,255,255,0.12)'};">
+                        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+                            <div>
+                                <span style="font-size:10px; font-weight:900; color:${e.type === 'Бизнес' ? '#facc15' : '#38bdf8'};">[${e.type.toUpperCase()}]</span>
+                                <strong>${e.name}</strong>
+                                <div style="font-size:11px; color:#94a3b8;">${e.desc} · Доход: +${e.income} ₽/мин</div>
+                            </div>
+                            <div style="font-weight:900; color:${owned ? '#4ade80' : '#f59e0b'}; white-space:nowrap;">
+                                ${owned ? 'В СОБСТВЕННОСТИ' : e.price.toLocaleString('ru-RU') + ' ₽'}
+                            </div>
                         </div>
-                        <div style="font-weight:900; color:${owned ? '#4ade80' : '#f59e0b'}; white-space:nowrap;">
-                            ${owned ? 'В СОБСТВЕННОСТИ' : e.price.toLocaleString('ru-RU') + ' ₽'}
+                        <div style="display:flex; gap:6px; margin-top:8px;">
+                            <button type="button" class="fmap-btn sto" style="flex:1;" onclick="routeToEstate('${e.id}')">📍 Показать у дома</button>
+                            ${owned ? '' : `<button type="button" class="bank-btn" style="flex:1; margin:0;" onclick="buyEstateItem('${e.id}')">Купить за ${e.price} ₽</button>`}
                         </div>
                     </div>
                 `;
@@ -1267,39 +1050,6 @@ function initGameLoop() {
         document.getElementById('title-xp-fill').style.width = lvlInfo.pct + '%';
     }
 
-    function generateOrders() {
-        availableOrders = new Array();
-        if (!roadNodes || roadNodes.length === 0) return;
-        const curCar = CARS_DB.find(c => c.id === activeCarId) || CARS_DB[0];
-        const rankMap = { 'Эконом': 1, 'Комфорт': 2, 'Комфорт+': 3, 'Бизнес': 4, 'Премиум': 5 };
-        const curRank = rankMap[curCar.tariff] || 1;
-        const ratingBonus = 1 + Math.max(0, (driverRating - 4.5) * 0.25);
-
-        for (let i = 0; i < 4; i++) {
-            const pNode = roadNodes[Math.floor(Math.random() * roadNodes.length)];
-            let dNode;
-            do { dNode = roadNodes[Math.floor(Math.random() * roadNodes.length)]; }
-            while (Math.hypot(dNode.x - pNode.x, dNode.z - pNode.z) < 180);
-
-            const dist = Math.round(Math.hypot(dNode.x - pNode.x, dNode.z - pNode.z) * 3);
-            const tariffs = new Array('Эконом', 'Комфорт', 'Бизнес', 'Премиум');
-            const tariff = tariffs[i % tariffs.length];
-            const mult = tariff === 'Премиум' ? 2.6 : (tariff === 'Бизнес' ? 1.9 : (tariff === 'Комфорт' ? 1.4 : 1.0));
-            const reward = Math.round((300 + dist * 0.45) * mult * ratingBonus);
-            const pProfile = PASSENGERS_DB[Math.floor(Math.random() * PASSENGERS_DB.length)];
-
-            availableOrders.push({
-                client: pProfile.name, profile: pProfile,
-                tariff, pickup: pNode, dropoff: dNode, dist, reward,
-                locked: (rankMap[tariff] > curRank)
-            });
-        }
-        document.getElementById('orders-badge').textContent = availableOrders.length;
-        const iconBadge = document.getElementById('phone-icon-badge');
-        if (iconBadge) iconBadge.textContent = availableOrders.length;
-        renderProApp();
-    }
-
     window.switchProTab = function(tab) {
         document.querySelectorAll('.pro-tab').forEach(b => b.classList.remove('active'));
         document.getElementById('ptab-' + tab).classList.add('active');
@@ -1314,32 +1064,49 @@ function initGameLoop() {
         document.getElementById('pro-rating-header').textContent = `★ ${ratingStr}`;
         document.getElementById('pro-debt-hint').textContent = bankDebt > 0 ? `Долг банку: ${bankDebt} ₽` : 'Долг банку: 0 ₽';
         document.getElementById('reviews-count').textContent = driverReviews.length;
+        document.getElementById('orders-badge').textContent = incomingOffer ? '!' : (isOnDuty ? '●' : '0');
 
         const ordersBox = document.getElementById('pro-sec-orders');
         if (activeOrder) {
             ordersBox.innerHTML = `
                 <div class="job-item" style="border-color:#facc15;">
-                    <div style="font-size:11px; color:#facc15; font-weight:900;">${activeOrder.tariff.toUpperCase()} · АКТИВНЫЙ ЗАКАЗ</div>
+                    <div style="font-size:11px; color:#facc15; font-weight:900;">${activeOrder.tariff.toUpperCase()} · ВЫПОЛНЕНИЕ ЗАКАЗА</div>
                     <div style="font-weight:900; font-size:15px; margin:4px 0;">${activeOrder.client}</div>
-                    <div style="font-size:11px; color:#cbd5e1;">А: ${activeOrder.pickup.area}</div>
-                    <div style="font-size:11px; color:#facc15;">Б: ${activeOrder.dropoff.area}</div>
+                    <div style="font-size:11px; color:#cbd5e1;">Подача: ${activeOrder.pickup.area}</div>
+                    <div style="font-size:11px; color:#facc15;">Куда: ${activeOrder.dropoff.area} (${activeOrder.dist} м)</div>
                     <div style="font-weight:900; color:#4ade80; font-size:15px; margin-top:6px;">${activeOrder.reward} ₽ · +90 XP</div>
-                    <button class="job-btn" style="background:#ef4444; color:#fff;" onclick="cancelOrder()">Отменить заказ</button>
+                    <button type="button" class="job-btn" style="background:#ef4444; color:#fff;" onclick="cancelOrder()">Отменить заказ</button>
+                </div>`;
+        } else if (incomingOffer) {
+            const secLeft = Math.max(1, Math.ceil(incomingOfferTimer));
+            ordersBox.innerHTML = `
+                <div class="job-item" style="border-color:#22c55e; background:rgba(22, 163, 74, 0.22);">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <span style="font-size:11px; color:#4ade80; font-weight:900;">НОВЫЙ ЗАКАЗ · ${incomingOffer.tariff.toUpperCase()}</span>
+                        <span style="background:#ef4444; color:#fff; padding:2px 7px; border-radius:6px; font-size:11px; font-weight:900;">${secLeft} СЕК</span>
+                    </div>
+                    <div style="font-weight:900; font-size:15px; margin:4px 0;">${incomingOffer.client} · Подача ${incomingOffer.pickupDist} м</div>
+                    <div style="font-size:11px; color:#cbd5e1;">Откуда: ${incomingOffer.pickup.area}</div>
+                    <div style="font-size:11px; color:#facc15;">Куда: ${incomingOffer.dropoff.area} (${incomingOffer.dist} м)</div>
+                    <div style="font-weight:900; color:#4ade80; font-size:16px; margin-top:6px;">+${incomingOffer.reward} ₽</div>
+                    <div style="display:flex; gap:6px; margin-top:8px;">
+                        <button type="button" class="job-btn" style="flex:2; margin:0; background:#22c55e;" onclick="acceptIncomingOffer()">ПРИНЯТЬ ЗАКАЗ</button>
+                        <button type="button" class="job-btn" style="flex:1; margin:0; background:#334155; color:#fff;" onclick="declineIncomingOffer()">Пропустить</button>
+                    </div>
                 </div>`;
         } else {
-            ordersBox.innerHTML = availableOrders.map((o, idx) => `
-                <div class="job-item">
-                    <div style="display:flex; justify-content:space-between; align-items:center;">
-                        <span style="font-size:11px; font-weight:900; color:#facc15;">${o.tariff.toUpperCase()}</span>
-                        <strong style="color:#4ade80; font-size:14px;">${o.reward} ₽</strong>
+            ordersBox.innerHTML = `
+                <div class="job-item" style="text-align:center; padding:16px 10px;">
+                    <div style="font-size:13px; font-weight:900; color:${isOnDuty ? '#4ade80' : '#facc15'}; margin-bottom:6px;">
+                        ${isOnDuty ? '● ВЫ НА ЛИНИИ · ИЩЕМ ПАССАЖИРА...' : 'ВЫ НЕ НА ЛИНИИ'}
                     </div>
-                    <div style="font-weight:800; font-size:13px; margin:2px 0;">${o.client} · ${o.dist} м</div>
-                    <div style="font-size:11px; color:#94a3b8;">${o.pickup.area} → ${o.dropoff.area}</div>
-                    ${o.locked
-                        ? `<button class="job-btn" style="background:#334155; color:#94a3b8;" disabled>Требуется класс ${o.tariff}</button>`
-                        : `<button class="job-btn" onclick="acceptOrder(${idx})">Принять заказ (+90 XP)</button>`}
-                </div>
-            `).join('');
+                    <div style="font-size:11px; color:#94a3b8; margin-bottom:12px;">
+                        ${isOnDuty ? 'Заказ поступит автоматически через пару секунд' : 'Нажмите кнопку ниже, чтобы выйти на линию и получать заказы как в Яндекс Про'}
+                    </div>
+                    <button type="button" class="job-btn" style="background:${isOnDuty ? '#ef4444' : '#facc15'}; color:${isOnDuty ? '#fff' : '#090d16'};" onclick="toggleDutyLine()">
+                        ${isOnDuty ? 'УЙТИ С ЛИНИИ' : 'ВЫЙТИ НА ЛИНИЮ ▶'}
+                    </button>
+                </div>`;
         }
 
         const revBox = document.getElementById('pro-sec-reviews');
@@ -1371,7 +1138,7 @@ function initGameLoop() {
 
     function addPassengerReview(clientName, finesCount) {
         const goodTexts = new Array(
-            { text: 'Идеальная поездка по Киклауд-Сити, навигатор выбрал лучший маршрут!', tag: 'Точный маршрут' },
+            { text: 'Идеальная поездка, навигатор выбрал лучший маршрут!', tag: 'Точный маршрут' },
             { text: 'Очень плавная подвеска и аккуратное вождение без рывков.', tag: 'Плавное вождение' },
             { text: 'Отличный водитель и ухоженная машина, заслуженные 5 звёзд!', tag: 'Чистый салон' },
             { text: 'Быстро подали машину, доехали раньше расчётного времени.', tag: 'Быстрая подача' }
@@ -1459,10 +1226,10 @@ function initGameLoop() {
         document.getElementById('hud-fuel').textContent = Math.ceil(fuel) + '%';
         document.getElementById('showcase-car-name').textContent = c.name;
         const statusTxt = c.owned ? (c.id === activeCarId ? 'ВЫБРАНО' : 'В ГАРАЖЕ') : (c.price + ' ₽');
-        document.getElementById('showcase-car-meta').textContent = `${c.tariff.toUpperCase()} · ${Math.round(c.maxSpd * 3.4)} КМ/Ч · ${statusTxt}`;
+        document.getElementById('showcase-car-meta').textContent = `${c.tariff.toUpperCase()} · ${Math.round(c.maxSpd * 3.6)} КМ/Ч · ${statusTxt}`;
         syncAllWalletUI();
         applyBrandBodyKit(c);
-        if (c.owned) { activeCarId = c.id; saveGameProgress(); generateOrders(); }
+        if (c.owned) { activeCarId = c.id; saveGameProgress(); renderProApp(); }
     };
 
     window.cycleShowcaseCar = function(dir) { showcaseIdx = (showcaseIdx + dir + CARS_DB.length) % CARS_DB.length; window.updateShowcaseUI(); };
@@ -1472,28 +1239,17 @@ function initGameLoop() {
     window.togglePhone = function() {
         isPhoneOpen = !isPhoneOpen;
         document.getElementById('driver-phone').classList.toggle('open', isPhoneOpen);
-        if (isPhoneOpen) window.goPhoneHome();
-    };
-
-    window.acceptOrder = function(idx) {
-        initAudio(); savedWaypoint = null;
-        activeOrder = availableOrders[idx];
-        tripFines = 0; missionStage = 'pickup';
-        targetMarker.visible = true; markerMat.color.setHex(0x22c55e);
-        targetMarker.position.set(activeOrder.pickup.x, 0.08, activeOrder.pickup.z);
-        recalculateProRoute(carGroup.position.x, carGroup.position.z, activeOrder.pickup.x, activeOrder.pickup.z);
-        stylePassengerMesh(activeOrder.profile);
-        passengerGroup.position.set(activeOrder.pickup.x + 2.8, 0, activeOrder.pickup.z + 2.8);
-        passengerGroup.visible = true;
-        setNavBanner(`КИКЛАУД ПРО · ПОДАЧА: ${activeOrder.client.toUpperCase()}`);
-        isPhoneOpen = false; document.getElementById('driver-phone').classList.remove('open');
-        saveGameProgress(); renderProApp();
+        if (isPhoneOpen) {
+            if (incomingOffer) window.openPhoneApp('pro');
+            else window.goPhoneHome();
+        }
     };
 
     window.cancelOrder = function() {
         activeOrder = null; missionStage = 'none'; targetMarker.visible = false; passengerGroup.visible = false;
         dynamicRoutePoints = new Array(); document.getElementById('navi-turn-pill').style.display = 'none';
-        setNavBanner(''); saveGameProgress(); generateOrders();
+        setNavBanner(isOnDuty ? 'КИКЛАУД ПРО: ПОИСК ЗАКАЗОВ НА ЛИНИИ...' : '');
+        saveGameProgress(); renderProApp();
     };
 
     window.openGameModal = function(tab) { document.getElementById('main-modal').classList.add('open'); switchModalTab(tab || 'modes'); };
@@ -1513,11 +1269,21 @@ function initGameLoop() {
         gameMode = mode;
         document.querySelectorAll('#msec-modes .opt-card').forEach(el => el.classList.remove('selected'));
         document.getElementById('mode-' + mode).classList.add('selected');
-        if (keepSavedRoute && (activeOrder || savedWaypoint)) { restoreSavedNavigation(); closeGameModal(); return; }
+        if (keepSavedRoute && (activeOrder || savedWaypoint)) {
+            if (activeOrder) {
+                targetMarker.visible = true;
+                markerMat.color.setHex(missionStage === 'dropoff' ? 0xfacc15 : 0x22c55e);
+                const pt = missionStage === 'dropoff' ? activeOrder.dropoff : activeOrder.pickup;
+                targetMarker.position.set(pt.x, 0.08, pt.z);
+                recalculateProRoute(carGroup.position.x, carGroup.position.z, pt.x, pt.z);
+            } else if (savedWaypoint) {
+                setCustomWaypoint(savedWaypoint.x, savedWaypoint.z, savedWaypoint.label);
+            }
+            closeGameModal(); return;
+        }
         activeOrder = null; savedWaypoint = null; passengerGroup.visible = false; dynamicRoutePoints = new Array();
         document.getElementById('navi-turn-pill').style.display = 'none';
-        if (mode === 'freeroam') { missionStage = 'none'; targetMarker.visible = false; setNavBanner(''); }
-        else if (mode === 'timeattack') spawnNextCheckpoint();
+        if (mode === 'timeattack') spawnNextCheckpoint();
         else { missionStage = 'none'; targetMarker.visible = false; setNavBanner(''); }
         saveGameProgress(); closeGameModal();
     };
@@ -1536,7 +1302,7 @@ function initGameLoop() {
             <div class="opt-card ${c.id === activeCarId ? 'selected' : ''}" onclick="selectOrBuyCar('${c.id}')">
                 <div>
                     <strong>${c.name}</strong> <span style="font-size:11px; color:#38bdf8;">[${c.tariff}]</span>
-                    <div style="font-size:11px; color:#94a3b8;">Макс. скорость: ${Math.round(c.maxSpd * 3.4)} км/ч</div>
+                    <div style="font-size:11px; color:#94a3b8;">Макс. скорость: ${Math.round(c.maxSpd * 3.6)} км/ч</div>
                 </div>
                 <div style="font-weight:800; color:${c.owned ? '#4ade80' : '#f59e0b'};">
                     ${c.id === activeCarId ? 'В ГАРАЖЕ' : (c.owned ? 'ВЫБРАТЬ' : c.price + ' ₽')}
@@ -1553,17 +1319,17 @@ function initGameLoop() {
             money -= car.price; car.owned = true; syncAllWalletUI();
         }
         activeCarId = id; showcaseIdx = CARS_DB.findIndex(c => c.id === id);
-        applyBrandBodyKit(car); saveGameProgress(); renderGarage(); generateOrders();
+        applyBrandBodyKit(car); saveGameProgress(); renderGarage(); renderProApp();
     };
 
     window.applyGraphicsPreset = function(preset) {
         currentGfxPreset = preset;
         document.querySelectorAll('#msec-settings .opt-card').forEach(b => b.classList.toggle('selected', b.dataset.preset === preset));
         const dpr = window.devicePixelRatio || 1;
-        if (preset === 'ultra') { renderer.setPixelRatio(Math.min(dpr, 2)); renderer.shadowMap.enabled = true; camera.far = 1700; scene.fog.density = 0.00105; }
-        else if (preset === 'high') { renderer.setPixelRatio(Math.min(dpr, 1.5)); renderer.shadowMap.enabled = true; camera.far = 1350; scene.fog.density = 0.0014; }
-        else if (preset === 'medium') { renderer.setPixelRatio(1.0); renderer.shadowMap.enabled = false; camera.far = 1000; scene.fog.density = 0.0021; }
-        else { renderer.setPixelRatio(0.75); renderer.shadowMap.enabled = false; camera.far = 850; scene.fog.density = 0.0029; }
+        if (preset === 'ultra') { renderer.setPixelRatio(Math.min(dpr, 2)); renderer.shadowMap.enabled = true; camera.far = 2500; scene.fog.density = 0.00075; }
+        else if (preset === 'high') { renderer.setPixelRatio(Math.min(dpr, 1.5)); renderer.shadowMap.enabled = true; camera.far = 1900; scene.fog.density = 0.00095; }
+        else if (preset === 'medium') { renderer.setPixelRatio(1.0); renderer.shadowMap.enabled = false; camera.far = 1400; scene.fog.density = 0.0014; }
+        else { renderer.setPixelRatio(0.75); renderer.shadowMap.enabled = false; camera.far = 1100; scene.fog.density = 0.0019; }
         camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); saveGameProgress();
     };
     applyGraphicsPreset(currentGfxPreset);
@@ -1626,14 +1392,115 @@ function initGameLoop() {
     };
 
     let camMode = 0;
-    window.cycleCamera = function() { camMode = (camMode + 1) % 3; cabinGlass.visible = (camMode !== 1); roofPanel.visible = (camMode !== 1); };
+    window.cycleCamera = function() {
+        camMode = (camMode + 1) % 3;
+        // При виде от первого лица скрываем внешнюю оболочку кузова, оставляя чистый 3D-салон и дорогу!
+        chassis.visible = (camMode !== 1);
+        cabinGlass.visible = (camMode !== 1);
+        roofPanel.visible = (camMode !== 1);
+        taxiSign.visible = (camMode !== 1);
+    };
 
-    // --- 8. ГЛАВНЫЙ ЦИКЛ (A* НАВИГАТОР, ЖИВАЯ 3D-ПРИБОРКА В САЛОНЕ, СТО НА КАРТЕ) ---
+    // БОЛЬШАЯ ИНТЕРАКТИВНАЯ КАРТА
+    const fullMapModal = document.getElementById('fullmap-modal');
+    const fullMapCanvas = document.getElementById('fullmap-canvas');
+    const fmCtx = fullMapCanvas.getContext('2d');
+
+    window.openFullMap = function() {
+        fullMapModal.classList.add('open');
+        const rect = fullMapCanvas.parentElement.getBoundingClientRect();
+        fullMapCanvas.width = Math.max(300, Math.floor(rect.width));
+        fullMapCanvas.height = Math.max(300, Math.floor(rect.height));
+        drawFullMapCanvas();
+    };
+    window.closeFullMap = function() { fullMapModal.classList.remove('open'); };
+
+    function drawFullMapCanvas() {
+        if (!fullMapModal.classList.contains('open')) return;
+        const W = fullMapCanvas.width, H = fullMapCanvas.height, cx = W / 2, cy = H / 2;
+        const scale = Math.min(W, H) / (HALF_CITY * 2.1);
+
+        fmCtx.clearRect(0, 0, W, H);
+        fmCtx.fillStyle = '#121820'; fmCtx.fillRect(0, 0, W, H);
+
+        fmCtx.strokeStyle = '#2d3748'; fmCtx.lineWidth = Math.max(2, 12 * scale);
+        for (let g = -GRID_RADIUS; g < GRID_RADIUS; g++) {
+            const rPos = (g * BLOCK_SIZE + BLOCK_SIZE / 2) * scale;
+            fmCtx.beginPath(); fmCtx.moveTo(cx + rPos, cy - HALF_CITY * scale); fmCtx.lineTo(cx + rPos, cy + HALF_CITY * scale); fmCtx.stroke();
+            fmCtx.beginPath(); fmCtx.moveTo(cx - HALF_CITY * scale, cy + rPos); fmCtx.lineTo(cx + HALF_CITY * scale, cy + rPos); fmCtx.stroke();
+        }
+
+        fmCtx.fillStyle = '#074366';
+        fmCtx.fillRect(cx + (RIVER_X - RIVER_WIDTH / 2) * scale, cy - HALF_CITY * scale, RIVER_WIDTH * scale, HALF_CITY * 2 * scale);
+
+        if (buildingFootprints) {
+            for (let b = 0; b < buildingFootprints.length; b++) {
+                const fp = buildingFootprints[b];
+                fmCtx.fillStyle = fp.isPark ? '#166534' : '#334155';
+                fmCtx.fillRect(cx + (fp.x - fp.w / 2) * scale, cy + (fp.z - fp.d / 2) * scale, fp.w * scale, fp.d * scale);
+            }
+        }
+
+        fmCtx.strokeStyle = '#475569'; fmCtx.lineWidth = Math.max(3, 14 * scale);
+        fmCtx.beginPath(); fmCtx.arc(cx, cy, RING_RADIUS * scale, 0, Math.PI * 2); fmCtx.stroke();
+
+        fmCtx.fillStyle = 'rgba(248, 250, 252, 0.8)'; fmCtx.font = '900 10px Arial'; fmCtx.textAlign = 'center';
+        fmCtx.fillText('ДЕЛОВОЙ ЦЕНТР СИТИ', cx, cy - 6);
+        fmCtx.fillText('ЛЕСНОЙ КВАРТАЛ', cx, cy - 620 * scale);
+        fmCtx.fillText('ЖК ЮЖНЫЙ БЕРЕГ', cx, cy + 660 * scale);
+        fmCtx.fillText('АРБАТСКАЯ СЛОБОДА', cx - 640 * scale, cy);
+        fmCtx.fillText('РЕЧНОЙ ПОРТ', cx + 880 * scale, cy);
+
+        gasStations.forEach(gs => {
+            const gx = cx + gs.x * scale, gz = cy + gs.z * scale;
+            fmCtx.fillStyle = '#f97316'; fmCtx.beginPath(); fmCtx.arc(gx, gz, 6, 0, Math.PI * 2); fmCtx.fill();
+        });
+        tuningStations.forEach(ts => {
+            const tx = cx + ts.x * scale, tz = cy + ts.z * scale;
+            fmCtx.fillStyle = '#0284c7'; fmCtx.beginPath(); fmCtx.arc(tx, tz, 6, 0, Math.PI * 2); fmCtx.fill();
+        });
+        estateMarkers.forEach(em => {
+            const ex = cx + em.x * scale, ez = cy + em.z * scale;
+            fmCtx.fillStyle = em.item.type === 'Бизнес' ? '#facc15' : '#22c55e';
+            fmCtx.beginPath(); fmCtx.arc(ex, ez, 5, 0, Math.PI * 2); fmCtx.fill();
+        });
+
+        if (targetMarker.visible && dynamicRoutePoints.length > 1) {
+            const routeCol = missionStage === 'pickup' ? '#22c55e' : (missionStage === 'custom' ? '#f97316' : '#facc15');
+            fmCtx.lineCap = 'round'; fmCtx.lineJoin = 'round';
+            fmCtx.strokeStyle = '#ffffff'; fmCtx.lineWidth = 6;
+            fmCtx.beginPath();
+            dynamicRoutePoints.forEach((pt, idx) => { const rx = cx + pt.x * scale, rz = cy + pt.z * scale; if (idx === 0) fmCtx.moveTo(rx, rz); else fmCtx.lineTo(rx, rz); });
+            fmCtx.stroke();
+
+            fmCtx.strokeStyle = routeCol; fmCtx.lineWidth = 3.8;
+            fmCtx.beginPath();
+            dynamicRoutePoints.forEach((pt, idx) => { const rx = cx + pt.x * scale, rz = cy + pt.z * scale; if (idx === 0) fmCtx.moveTo(rx, rz); else fmCtx.lineTo(rx, rz); });
+            fmCtx.stroke();
+        }
+
+        const px = cx + carGroup.position.x * scale, pz = cy + carGroup.position.z * scale;
+        fmCtx.save(); fmCtx.translate(px, pz); fmCtx.rotate(-heading + Math.PI);
+        fmCtx.fillStyle = '#38bdf8'; fmCtx.beginPath(); fmCtx.moveTo(0, -9); fmCtx.lineTo(6, 7); fmCtx.lineTo(0, 3); fmCtx.lineTo(-6, 7); fmCtx.closePath(); fmCtx.fill();
+        fmCtx.restore();
+    }
+
+    fullMapCanvas.addEventListener('pointerdown', e => {
+        const rect = fullMapCanvas.getBoundingClientRect();
+        const W = fullMapCanvas.width, H = fullMapCanvas.height;
+        const scale = Math.min(W, H) / (HALF_CITY * 2.1);
+        const worldX = (e.clientX - rect.left - W / 2) / scale, worldZ = (e.clientY - rect.top - H / 2) / scale;
+        const snapped = snapToNearestRoad(worldX, worldZ);
+        setCustomWaypoint(snapped.x, snapped.z, 'Точка на карте');
+        showToast('МАРШРУТ ПОСТРОЕН ПО ДОРОГАМ', true);
+    });
+
+    // --- 9. ГЛАВНЫЙ ЦИКЛ ---
     let speed = 0, heading = 0, steerAngle = 0, pitchAngle = 0;
     const mapCanvas = document.getElementById('minimap');
     const mctx = mapCanvas.getContext('2d');
     let lastTime = performance.now(), frames = 0, fpsAcc = 0, prevBlinkOn = false;
-    let passiveTimer = 0, lastStoPopupTime = 0;
+    let passiveTimer = 0, lastStoPopupTime = 0, lastEstatePopupTime = 0;
 
     function issueFine(reason, now) {
         if (now - lastFineTime < 4500) return;
@@ -1696,15 +1563,6 @@ function initGameLoop() {
                 if (tc.axis === 'x' && Math.abs(dzP) < 3.4 && dxP * tc.dir > 0 && dxP * tc.dir < 17) targetSpd = 0;
                 if (tc.axis === 'z' && Math.abs(dxP) < 3.4 && dzP * tc.dir > 0 && dzP * tc.dir < 17) targetSpd = 0;
 
-                if (targetSpd > 0) {
-                    for (let j = 0; j < carLimit; j++) {
-                        if (i === j || trafficCars[j].isRing) continue;
-                        const o = trafficCars[j];
-                        const dx = o.mesh.position.x - tc.mesh.position.x, dz = o.mesh.position.z - tc.mesh.position.z;
-                        if (tc.axis === 'x' && Math.abs(dz) < 3.6 && dx * tc.dir > 0 && dx * tc.dir < 15) { targetSpd = 0; break; }
-                        if (tc.axis === 'z' && Math.abs(dx) < 3.6 && dz * tc.dir > 0 && dz * tc.dir < 15) { targetSpd = 0; break; }
-                    }
-                }
                 tc.curSpd += (targetSpd - tc.curSpd) * Math.min(1, dt * 5);
                 tc.brakeMat.color.setHex(tc.curSpd < tc.baseSpd * 0.5 ? 0xef4444 : 0x7f1d1d);
                 tc.mesh.position[tc.axis] += tc.dir * tc.curSpd * dt;
@@ -1732,6 +1590,31 @@ function initGameLoop() {
             return;
         }
 
+        // Автоматическая подача заказов на линии как в Яндекс Про
+        if (isOnDuty && !activeOrder) {
+            if (!incomingOffer) {
+                nextOfferCountdown -= dt;
+                if (nextOfferCountdown <= 0) {
+                    incomingOffer = createSingleOrder();
+                    incomingOfferTimer = 15.0;
+                    playOrderPing();
+                    isPhoneOpen = true;
+                    document.getElementById('driver-phone').classList.add('open');
+                    window.openPhoneApp('pro');
+                }
+            } else {
+                incomingOfferTimer -= dt;
+                if (incomingOfferTimer <= 0) {
+                    incomingOffer = null;
+                    nextOfferCountdown = 4.0;
+                    showToast('ВЫ ПРОПУСТИЛИ ВХОДЯЩИЙ ЗАКАЗ');
+                    renderProApp();
+                } else if (isPhoneOpen) {
+                    renderProApp();
+                }
+            }
+        }
+
         if (ownedEstateIds.length > 0) {
             passiveTimer += dt;
             if (passiveTimer >= 60) {
@@ -1740,7 +1623,7 @@ function initGameLoop() {
                 ownedEstateIds.forEach(oid => { const it = ESTATE_DB.find(e => e.id === oid); if (it) inc += it.income; });
                 pendingPassiveIncome += inc;
                 saveGameProgress();
-                showToast(`БИЗНЕС ПРИНЁС ПРИБЫЛЬ: +${inc} ₽ (ЗАБЕРИТЕ В МЕНЮ)`, true);
+                showToast(`БИЗНЕС ПРИНЁС ПРИБЫЛЬ: +${inc} ₽`, true);
             }
         }
 
@@ -1770,12 +1653,12 @@ function initGameLoop() {
         } else {
             towBtn.style.display = 'none';
             if (input.gas && !passengerAnim) {
-                speed += effAccel * dt; fuel = Math.max(0, fuel - dt * 0.42);
+                speed += effAccel * dt; fuel = Math.max(0, fuel - dt * 0.35);
                 if (speed < effMaxSpd * 0.9) targetPitch = -0.025;
             } else if (input.brake && !passengerAnim) {
-                speed -= 34 * dt;
+                speed -= 38 * dt;
                 if (speed > 1) targetPitch = 0.032;
-                if (speed < 0) fuel = Math.max(0, fuel - dt * 0.25);
+                if (speed < 0) fuel = Math.max(0, fuel - dt * 0.2);
             } else speed *= Math.pow(0.24, dt);
         }
 
@@ -1794,7 +1677,7 @@ function initGameLoop() {
             }
         }
 
-        speed = Math.max(-13, Math.min(effMaxSpd, speed));
+        speed = Math.max(-15, Math.min(effMaxSpd, speed));
         if (Math.abs(speed) < 0.05 && (!hasFuel || (!input.gas && !input.brake))) speed = 0;
 
         const btnSteer = (input.left ? 1 : 0) - (input.right ? 1 : 0);
@@ -1813,7 +1696,7 @@ function initGameLoop() {
             let onBridge = false;
             for (let b = 0; b < BRIDGE_GZ_LIST.length; b++) {
                 const bz = BRIDGE_GZ_LIST[b] * BLOCK_SIZE + BLOCK_SIZE / 2;
-                if (Math.abs(nextZ - bz) < 7.8) { onBridge = true; break; }
+                if (Math.abs(nextZ - bz) < 8.2) { onBridge = true; break; }
             }
             if (!onBridge) inRiver = true;
         }
@@ -1835,14 +1718,15 @@ function initGameLoop() {
         steeringGroup.rotation.z = -steerAngle * 2.6;
         wheels.forEach((w, idx) => { w.rotation.x += speed * dt * 2.2; if (idx < 2) w.rotation.y = steerAngle * 0.5; });
 
-        const kmh = Math.round(Math.abs(speed) * 3.4);
+        // Настоящая скорость в км/ч (1 м/с = 3.6 км/ч)
+        const kmh = Math.round(Math.abs(speed) * 3.6);
         const gearTxt = !hasFuel ? 'N' : (speed < -0.2 ? 'R' : (kmh === 0 ? 'P' : 'D'));
         document.getElementById('speed-val').textContent = kmh;
         document.getElementById('gear-val').textContent = gearTxt;
         if (camMode === 1) update3DCockpitCluster(kmh, gearTxt, Math.ceil(fuel));
 
         gasStations.forEach(gs => {
-            if (Math.hypot(carGroup.position.x - gs.x, carGroup.position.z - (gs.z + 4.2)) < 4.5 && kmh < 8 && fuel < 99) {
+            if (Math.hypot(carGroup.position.x - gs.x, carGroup.position.z - (gs.z + 4.5)) < 4.5 && kmh < 8 && fuel < 99) {
                 const cost = Math.round((100 - fuel) * 3);
                 if (money >= cost) {
                     money -= cost; fuel = 100; syncAllWalletUI(); saveGameProgress();
@@ -1858,19 +1742,14 @@ function initGameLoop() {
             }
         });
 
-        if (trafficCount > 0 && kmh > 10) {
-            for (let i = 0; i < carLimit; i++) {
-                const tc = trafficCars[i];
-                if (Math.hypot(carGroup.position.x - tc.mesh.position.x, carGroup.position.z - tc.mesh.position.z) < 3.4) {
-                    issueFine('Столкновение', now); speed = -speed * 0.4; break;
-                }
+        // Покупка квартир и бизнесов прямо у подъездов домов на карте!
+        estateMarkers.forEach(em => {
+            if (Math.hypot(carGroup.position.x - em.x, carGroup.position.z - em.z) < 4.5 && kmh < 4 && now - lastEstatePopupTime > 9000) {
+                lastEstatePopupTime = now;
+                openGameModal('estate');
             }
-        }
-        if (kmh > 38) {
-            trafficLights.forEach(tl => { if (tl.isRed && Math.hypot(carGroup.position.x - tl.x, carGroup.position.z - tl.z) < 5.5) issueFine('Красный свет', now); });
-        }
+        });
 
-        // ДИНАМИЧЕСКАЯ ПЕРЕСТРОЙКА A* МАРШРУТА И ПОШАГОВЫЕ МАНЁВРЫ (КАК В ЯНДЕКС НАВИГАТОРЕ / GTA 5)
         const turnPill = document.getElementById('navi-turn-pill');
         if (targetMarker.visible && !passengerAnim) {
             targetMarker.scale.setScalar(1 + Math.sin(now * 0.006) * 0.12);
@@ -1884,7 +1763,7 @@ function initGameLoop() {
             for (let k = 1; k < dynamicRoutePoints.length; k++) {
                 totalRouteMeters += Math.hypot(dynamicRoutePoints[k].x - dynamicRoutePoints[k - 1].x, dynamicRoutePoints[k].z - dynamicRoutePoints[k - 1].z);
             }
-            const metersLeft = Math.round(totalRouteMeters * 3);
+            const metersLeft = Math.round(totalRouteMeters);
             const distToM = Math.hypot(targetMarker.position.x - carGroup.position.x, targetMarker.position.z - carGroup.position.z);
 
             let arrowIcon = '↑ ПРЯМО';
@@ -1892,29 +1771,22 @@ function initGameLoop() {
 
             if (dynamicRoutePoints.length >= 2) {
                 const wp1 = dynamicRoutePoints[1];
-                const dToWp1 = Math.round(Math.hypot(wp1.x - carGroup.position.x, wp1.z - carGroup.position.z) * 3);
+                const dToWp1 = Math.round(Math.hypot(wp1.x - carGroup.position.x, wp1.z - carGroup.position.z));
                 const angToWp1 = Math.atan2(wp1.x - carGroup.position.x, wp1.z - carGroup.position.z);
                 let relCar = angToWp1 - heading;
                 while (relCar > Math.PI) relCar -= Math.PI * 2;
                 while (relCar < -Math.PI) relCar += Math.PI * 2;
 
-                if (Math.abs(relCar) > 2.2) {
-                    arrowIcon = '↺ РАЗВОРОТ';
-                    maneuverDistM = dToWp1;
-                } else if (relCar > 0.65) {
-                    arrowIcon = '↰ НАЛЕВО';
-                    maneuverDistM = dToWp1;
-                } else if (relCar < -0.65) {
-                    arrowIcon = '↱ НАПРАВО';
-                    maneuverDistM = dToWp1;
-                } else if (dynamicRoutePoints.length >= 3) {
+                if (Math.abs(relCar) > 2.2) { arrowIcon = '↺ РАЗВОРОТ'; maneuverDistM = dToWp1; }
+                else if (relCar > 0.65) { arrowIcon = '↰ НАЛЕВО'; maneuverDistM = dToWp1; }
+                else if (relCar < -0.65) { arrowIcon = '↱ НАПРАВО'; maneuverDistM = dToWp1; }
+                else if (dynamicRoutePoints.length >= 3) {
                     const wp2 = dynamicRoutePoints[2];
                     const angNextSeg = Math.atan2(wp2.x - wp1.x, wp2.z - wp1.z);
                     let turnAng = angNextSeg - angToWp1;
                     while (turnAng > Math.PI) turnAng -= Math.PI * 2;
                     while (turnAng < -Math.PI) turnAng += Math.PI * 2;
-
-                    if (dToWp1 < 110 && Math.abs(turnAng) > 0.5) {
+                    if (dToWp1 < 120 && Math.abs(turnAng) > 0.5) {
                         arrowIcon = turnAng > 0 ? '↰ НАЛЕВО' : '↱ НАПРАВО';
                         maneuverDistM = dToWp1;
                     }
@@ -1961,7 +1833,9 @@ function initGameLoop() {
                         addPassengerReview(completedOrder.client, tripFines);
                         syncAllWalletUI(); saveGameProgress(); playCashSound();
                         showToast(`ЗАКАЗ ВЫПОЛНЕН: +${netPay} ₽ · +90 XP · +10 KC`, true);
-                        setNavBanner(''); generateOrders();
+                        nextOfferCountdown = 4.0;
+                        setNavBanner(isOnDuty ? 'КИКЛАУД ПРО: ПОИСК НОВОГО ЗАКАЗА...' : '');
+                        renderProApp();
                     }
                 };
             } else if (missionStage === 'checkpoint' && distToM < 5.8) {
@@ -1975,24 +1849,23 @@ function initGameLoop() {
             camera.position.lerp(new THREE.Vector3(idealX, 3.4, idealZ), Math.min(1, dt * 8));
             camera.lookAt(carGroup.position.x + Math.sin(heading) * 6, 1.2, carGroup.position.z + Math.cos(heading) * 6);
         } else if (camMode === 1) {
-            const dX = Math.cos(heading) * 0.40 + Math.sin(heading) * 0.08, dZ = -Math.sin(heading) * 0.40 + Math.cos(heading) * 0.08;
-            camera.position.set(carGroup.position.x + dX, 1.32, carGroup.position.z + dZ);
-            camera.lookAt(carGroup.position.x + dX + Math.sin(heading) * 20, 1.15, carGroup.position.z + dZ + Math.cos(heading) * 20);
+            // Чистый вид от первого лица без капота и крыши
+            const dX = Math.cos(heading) * 0.40 + Math.sin(heading) * 0.35;
+            const dZ = -Math.sin(heading) * 0.40 + Math.cos(heading) * 0.35;
+            camera.position.set(carGroup.position.x + dX, 1.38, carGroup.position.z + dZ);
+            camera.lookAt(carGroup.position.x + dX + Math.sin(heading) * 25, 1.18, carGroup.position.z + dZ + Math.cos(heading) * 25);
         } else {
             const idealX = carGroup.position.x - Math.sin(heading) * 14.5, idealZ = carGroup.position.z - Math.cos(heading) * 14.5;
             camera.position.lerp(new THREE.Vector3(idealX, 7.6, idealZ), Math.min(1, dt * 7));
             camera.lookAt(carGroup.position.x, 1.0, carGroup.position.z);
         }
 
-        // СОВРЕМЕННАЯ МИНИ-КАРТА (С БЕЛОЙ ОБВОДКОЙ МАРШРУТА, АЗС И СТО)
         mctx.clearRect(0, 0, 132, 132);
         mctx.fillStyle = '#121820'; mctx.fillRect(0, 0, 132, 132);
         mctx.save(); mctx.translate(66, 66); mctx.rotate(heading - Math.PI);
-        const scale = 0.28;
-        mctx.fillStyle = '#26303d'; mctx.fillRect(-450, -450, 900, 900);
-        mctx.fillStyle = '#074366'; mctx.fillRect((RIVER_X - RIVER_WIDTH / 2 - carGroup.position.x) * scale, -450, RIVER_WIDTH * scale, 900);
-        mctx.fillStyle = '#64748b';
-        BRIDGE_GZ_LIST.forEach(gz => { const bz = gz * BLOCK_SIZE + BLOCK_SIZE / 2; mctx.fillRect((RIVER_X - RIVER_WIDTH / 2 - 2 - carGroup.position.x) * scale, (bz - 6 - carGroup.position.z) * scale, (RIVER_WIDTH + 4) * scale, 12 * scale); });
+        const scale = 0.24;
+        mctx.fillStyle = '#26303d'; mctx.fillRect(-500, -500, 1000, 1000);
+        mctx.fillStyle = '#074366'; mctx.fillRect((RIVER_X - RIVER_WIDTH / 2 - carGroup.position.x) * scale, -500, RIVER_WIDTH * scale, 1000);
 
         if (buildingFootprints) {
             for (let b = 0; b < buildingFootprints.length; b++) {
@@ -2005,25 +1878,22 @@ function initGameLoop() {
         }
 
         mctx.strokeStyle = '#475569'; mctx.lineWidth = 4.2;
-        mctx.beginPath();
-        mctx.arc(-carGroup.position.x * scale, -carGroup.position.z * scale, RING_RADIUS * scale, 0, Math.PI * 2);
-        mctx.stroke();
+        mctx.beginPath(); mctx.arc(-carGroup.position.x * scale, -carGroup.position.z * scale, RING_RADIUS * scale, 0, Math.PI * 2); mctx.stroke();
 
         mctx.fillStyle = '#f97316';
-        gasStations.forEach(gs => { mctx.beginPath(); mctx.arc((gs.x - carGroup.position.x) * scale, (gs.z - carGroup.position.z) * scale, 3.4, 0, Math.PI * 2); mctx.fill(); });
+        gasStations.forEach(gs => { mctx.beginPath(); mctx.arc((gs.x - carGroup.position.x) * scale, (gs.z - carGroup.position.z) * scale, 3.2, 0, Math.PI * 2); mctx.fill(); });
         mctx.fillStyle = '#38bdf8';
-        tuningStations.forEach(ts => { mctx.beginPath(); mctx.arc((ts.x - carGroup.position.x) * scale, (ts.z - carGroup.position.z) * scale, 3.4, 0, Math.PI * 2); mctx.fill(); });
+        tuningStations.forEach(ts => { mctx.beginPath(); mctx.arc((ts.x - carGroup.position.x) * scale, (ts.z - carGroup.position.z) * scale, 3.2, 0, Math.PI * 2); mctx.fill(); });
 
         if (targetMarker.visible && dynamicRoutePoints.length > 1) {
             const routeCol = missionStage === 'pickup' ? '#22c55e' : (missionStage === 'custom' ? '#f97316' : '#facc15');
             mctx.lineCap = 'round'; mctx.lineJoin = 'round';
-
-            mctx.strokeStyle = '#ffffff'; mctx.lineWidth = 5.2;
+            mctx.strokeStyle = '#ffffff'; mctx.lineWidth = 5.0;
             mctx.beginPath();
             dynamicRoutePoints.forEach((pt, idx) => { const rx = (pt.x - carGroup.position.x) * scale, rz = (pt.z - carGroup.position.z) * scale; if (idx === 0) mctx.moveTo(rx, rz); else mctx.lineTo(rx, rz); });
             mctx.stroke();
 
-            mctx.strokeStyle = routeCol; mctx.lineWidth = 3.4;
+            mctx.strokeStyle = routeCol; mctx.lineWidth = 3.2;
             mctx.beginPath();
             dynamicRoutePoints.forEach((pt, idx) => { const rx = (pt.x - carGroup.position.x) * scale, rz = (pt.z - carGroup.position.z) * scale; if (idx === 0) mctx.moveTo(rx, rz); else mctx.lineTo(rx, rz); });
             mctx.stroke();
@@ -2044,5 +1914,6 @@ function initGameLoop() {
     window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
     requestAnimationFrame(animate);
 }
+
 
     
