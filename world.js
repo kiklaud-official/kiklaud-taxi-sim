@@ -1,6 +1,6 @@
 function buildCityEnvironment(scene, renderer) {
     const BLOCK_SIZE = 68;
-    const GRID_RADIUS = 220; // Расширено в 20 раз по площади (~30x30 км)
+    const GRID_RADIUS = 220;
     const CELLS = GRID_RADIUS * 2 + 1;
     const CITY_SPAN = BLOCK_SIZE * CELLS;
     const HALF_CITY = CITY_SPAN / 2;
@@ -62,7 +62,7 @@ function buildCityEnvironment(scene, renderer) {
         const wctx = wc.getContext('2d');
         wctx.fillStyle = bgHex; wctx.fillRect(0, 0, 256, 256);
         wctx.fillStyle = stripeHex; wctx.fillRect(0, 175, 256, 81);
-        wctx.fillStyle = 'rgba(255,255,255,0.12)';
+        wctx.fillStyle = 'rgba(255,255,255,0.14)';
         for (let x = 16; x < 256; x += 64) wctx.fillRect(x, 24, 42, 95);
         return new THREE.CanvasTexture(wc);
     }
@@ -80,6 +80,7 @@ function buildCityEnvironment(scene, renderer) {
     const sidewalkPavingMat = new THREE.MeshStandardMaterial({ map: tileTex, roughness: 0.72, metalness: 0.12 });
     const portalSteelMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.22 });
 
+    // ЛЕНИНГРАДСКОЕ ШОССЕ (Z) И МОСКОВСКИЙ ПРОСПЕКТ (X)
     const HIGHWAY_GZ = 0;
     const HIGHWAY_Z = HIGHWAY_GZ * BLOCK_SIZE + BLOCK_SIZE / 2;
     const NORTH_HWY_GX = -10;
@@ -99,6 +100,7 @@ function buildCityEnvironment(scene, renderer) {
         scene.add(lH, lV);
     });
 
+    // РЕКА ТЕМЗА И МОСТЫ
     const RIVER_GX = 11;
     const RIVER_X = RIVER_GX * BLOCK_SIZE;
     const RIVER_WIDTH = 44;
@@ -129,117 +131,108 @@ function buildCityEnvironment(scene, renderer) {
         const sctx = sc.getContext('2d');
         sctx.fillStyle = bgHex; sctx.fillRect(0, 0, 512, 128);
         sctx.strokeStyle = borderHex; sctx.lineWidth = 8; sctx.strokeRect(4, 4, 504, 120);
-        sctx.fillStyle = '#ffffff'; sctx.font = '900 38px Arial'; sctx.textAlign = 'center';
+        sctx.fillStyle = '#ffffff'; sctx.font = '900 36px Arial'; sctx.textAlign = 'center';
         sctx.fillText(title, 256, 62);
         sctx.fillStyle = borderHex; sctx.font = '800 20px Arial';
         sctx.fillText(subTitle, 256, 102);
         return new THREE.CanvasTexture(sc);
     }
 
-    // --- 3D ФУТБОЛЬНЫЕ СТАДИОНЫ (ПО РЕФЕРЕНСУ SOCCER STADIUM) ---
-    function createSoccerFieldTex() {
-        const fc = document.createElement('canvas'); fc.width = 512; fc.height = 512;
-        const fctx = fc.getContext('2d');
-        fctx.fillStyle = '#15803d'; fctx.fillRect(0, 0, 512, 512);
-        for (let y = 0; y < 512; y += 32) {
-            if ((y / 32) % 2 === 0) { fctx.fillStyle = '#16a34a'; fctx.fillRect(0, y, 512, 32); }
-        }
-        fctx.strokeStyle = '#ffffff'; fctx.lineWidth = 5;
-        fctx.strokeRect(28, 28, 456, 456);
-        fctx.beginPath(); fctx.moveTo(28, 256); fctx.lineTo(484, 256); fctx.stroke();
-        fctx.beginPath(); fctx.arc(256, 256, 56, 0, Math.PI * 2); fctx.stroke();
-        fctx.strokeRect(146, 28, 220, 74);
-        fctx.strokeRect(146, 410, 220, 74);
-        return new THREE.CanvasTexture(fc);
+    // 1. МЕЖДУНАРОДНЫЙ АЭРОПОРТ (РЕФЕРЕНС: 3D INTERNATIONAL AIRPORT HD)
+    const airportCenter = { gx: -16, gz: -16 };
+    const apX = airportCenter.gx * BLOCK_SIZE, apZ = airportCenter.gz * BLOCK_SIZE;
+    const apGroup = new THREE.Group(); apGroup.position.set(apX, 0.24, apZ);
+    const runway = new THREE.Mesh(new THREE.PlaneGeometry(36, 320).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 }));
+    runway.position.set(-48, 0.05, 0);
+    for (let rz = -140; rz <= 140; rz += 24) {
+        const stripe = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
+        stripe.position.set(-48, 0.08, rz); apGroup.add(stripe);
     }
-    const fieldTex = createSoccerFieldTex();
-    const stadiumLocations = [
-        { id: 'stadium_main', name: 'СТАДИОН «KIKLAUD ARENA»', gx: 6, gz: 8 },
-        { id: 'stadium_novo', name: 'СТАДИОН «NOVOGRAD STADIUM»', gx: 20, gz: -4 },
-        { id: 'stadium_sev',  name: 'СТАДИОН «SEVERNY OLYMPIC»', gx: -16, gz: -24 }
-    ];
+    const terminalBody = new THREE.Mesh(new THREE.BoxGeometry(44, 18, 96), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.75, roughness: 0.2 }));
+    terminalBody.position.set(14, 9, 0);
+    const terminalRoof = new THREE.Mesh(new THREE.BoxGeometry(50, 1.5, 102), new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.8 }));
+    terminalRoof.position.set(14, 18.5, 0);
+    const atcTower = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 4.5, 42, 12), portalSteelMat); atcTower.position.set(22, 21, -56);
+    const atcCabin = new THREE.Mesh(new THREE.CylinderGeometry(6.5, 4.8, 5, 12), new THREE.MeshBasicMaterial({ color: 0x38bdf8 })); atcCabin.position.set(22, 43, -56);
+    const apSign = new THREE.Mesh(new THREE.PlaneGeometry(42, 7), new THREE.MeshBasicMaterial({ map: createSignBoardTex('#082f49', '#38bdf8', 'KIKLAUD AIRPORT', 'МЕЖДУНАРОДНЫЙ ТЕРМИНАЛ · ВХОД') }));
+    apSign.position.set(14, 23, 49);
+    const apDoorZ = apZ + 53;
+    const apRing = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.8, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide }));
+    apRing.position.set(apX + 14, 0.28, apDoorZ);
+    apGroup.add(runway, terminalBody, terminalRoof, atcTower, atcCabin, apSign);
+    scene.add(apGroup, apRing);
+    colliders.push({ minX: apX - 10, maxX: apX + 38, minZ: apZ - 50, maxZ: apZ + 50 });
+    buildingFootprints.push({ x: apX, z: apZ, w: 120, d: 280, isPark: true });
+    interiorDoors.push({ id: 'bldg_airport', type: 'airport', title: 'Международный Аэропорт', x: apX + 14, z: apDoorZ, buildingX: apX, buildingZ: apZ, accentHex: 0x38bdf8 });
 
-    stadiumLocations.forEach(st => {
-        const sx = st.gx * BLOCK_SIZE, sz = st.gz * BLOCK_SIZE;
-        const stGroup = new THREE.Group();
-        stGroup.position.set(sx, 0.25, sz);
+    // 2. ДЕЛОВОЙ КВАРТАЛ CANARY WHARF (РЕФЕРЕНС: CANARY WHARF ESTATE 3D)
+    const cwCenter = { gx: 4, gz: -2 };
+    const cwX = cwCenter.gx * BLOCK_SIZE, cwZ = cwCenter.gz * BLOCK_SIZE;
+    const cwTowerMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.88, roughness: 0.14 });
+    const cwGlassTrim = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    const cwT1 = new THREE.Mesh(new THREE.BoxGeometry(24, 125, 24), cwTowerMat); cwT1.position.set(cwX - 14, 62.5, cwZ - 8);
+    const cwPyramid = new THREE.Mesh(new THREE.ConeGeometry(17, 16, 4).rotateY(Math.PI / 4), cwGlassTrim); cwPyramid.position.set(cwX - 14, 133, cwZ - 8);
+    const cwT2 = new THREE.Mesh(new THREE.BoxGeometry(22, 96, 22), cwTowerMat); cwT2.position.set(cwX + 15, 48, cwZ - 8);
+    const cwBridge = new THREE.Mesh(new THREE.BoxGeometry(14, 5, 7), new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.7 })); cwBridge.position.set(cwX, 46, cwZ - 8);
+    const cwSign = new THREE.Mesh(new THREE.PlaneGeometry(34, 6), new THREE.MeshBasicMaterial({ map: createSignBoardTex('#1e1b4b', '#facc15', 'CANARY WHARF', 'ДЕЛОВОЙ ЦЕНТР И АПАРТАМЕНТЫ') }));
+    cwSign.position.set(cwX, 24, cwZ + 6.5);
+    const cwDoorZ = cwZ + 11;
+    const cwRing = new THREE.Mesh(new THREE.RingGeometry(2.4, 3.5, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })); cwRing.position.set(cwX, 0.28, cwDoorZ);
+    scene.add(cwT1, cwPyramid, cwT2, cwBridge, cwSign, cwRing);
+    colliders.push({ minX: cwX - 28, maxX: cwX + 28, minZ: cwZ - 22, maxZ: cwZ + 6 });
+    buildingFootprints.push({ x: cwX, z: cwZ - 8, w: 56, d: 28, isPark: false });
+    interiorDoors.push({ id: 'bldg_canary', type: 'canary', title: 'Canary Wharf Tower', x: cwX, z: cwDoorZ, buildingX: cwX, buildingZ: cwZ, accentHex: 0xfacc15 });
 
-        const pitch = new THREE.Mesh(new THREE.PlaneGeometry(66, 94).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: fieldTex, roughness: 0.75 }));
-        pitch.position.y = 0.08;
-        stGroup.add(pitch);
-
-        // Чаша трибун вокруг футбольного поля
-        const standMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
-        const roofRimMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.7, roughness: 0.2 });
-        const bowlN = new THREE.Mesh(new THREE.BoxGeometry(88, 16, 12), standMat); bowlN.position.set(0, 8, -52);
-        const bowlS = new THREE.Mesh(new THREE.BoxGeometry(88, 16, 12), standMat); bowlS.position.set(0, 8, 52);
-        const bowlW = new THREE.Mesh(new THREE.BoxGeometry(12, 16, 114), standMat); bowlW.position.set(-40, 8, 0);
-        const bowlE = new THREE.Mesh(new THREE.BoxGeometry(12, 16, 114), standMat); bowlE.position.set(40, 8, 0);
-
-        const roofN = new THREE.Mesh(new THREE.BoxGeometry(92, 1.2, 16), roofRimMat); roofN.position.set(0, 16.5, -50);
-        const roofS = new THREE.Mesh(new THREE.BoxGeometry(92, 1.2, 16), roofRimMat); roofS.position.set(0, 16.5, 50);
-        const roofW = new THREE.Mesh(new THREE.BoxGeometry(16, 1.2, 116), roofRimMat); roofW.position.set(-38, 16.5, 0);
-        const roofE = new THREE.Mesh(new THREE.BoxGeometry(16, 1.2, 116), roofRimMat); roofE.position.set(38, 16.5, 0);
-        stGroup.add(bowlN, bowlS, bowlW, bowlE, roofN, roofS, roofW, roofE);
-
-        // 4 высокие мачты прожекторов по углам стадиона
-        [[-44, -55], [44, -55], [-44, 55], [44, 55]].forEach(mp => {
-            const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.75, 32, 8), portalSteelMat); mast.position.set(mp[0], 16, mp[1]);
-            const flood = new THREE.Mesh(new THREE.BoxGeometry(5.5, 3.2, 1.4), new THREE.MeshBasicMaterial({ color: 0xfef08a })); flood.position.set(mp[0], 32, mp[1]);
-            stGroup.add(mast, flood);
-        });
-
-        const sign = new THREE.Mesh(new THREE.PlaneGeometry(34, 6.2), new THREE.MeshBasicMaterial({ map: createSignBoardTex('#052e16', '#4ade80', st.name, 'МАТЧИ · ФАН-ШОП · ВХОД ПЕШКОМ') }));
-        sign.position.set(0, 21, 58.5);
-        const doorZ = sz + 62;
-        const doorRing = new THREE.Mesh(new THREE.RingGeometry(2.5, 3.6, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide }));
-        doorRing.position.set(sx, 0.28, doorZ);
-        stGroup.add(sign);
-        scene.add(stGroup, doorRing);
-
-        colliders.push({ minX: sx - 46, maxX: sx + 46, minZ: sz - 58, maxZ: sz + 58 });
-        buildingFootprints.push({ x: sx, z: sz, w: 92, d: 116, isPark: true });
-        interiorDoors.push({ id: st.id, type: 'stadium', title: st.name, x: sx, z: doorZ, buildingX: sx, buildingZ: sz, accentHex: 0x22c55e });
-    });
+    // 3. СТАДИОН «KIKLAUD ARENA»
+    const stX = 6 * BLOCK_SIZE, stZ = 8 * BLOCK_SIZE;
+    const stGroup = new THREE.Group(); stGroup.position.set(stX, 0.25, stZ);
+    const pitch = new THREE.Mesh(new THREE.PlaneGeometry(66, 94).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.75 })); pitch.position.y = 0.08;
+    const standMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
+    const bowlN = new THREE.Mesh(new THREE.BoxGeometry(88, 16, 12), standMat); bowlN.position.set(0, 8, -52);
+    const bowlS = new THREE.Mesh(new THREE.BoxGeometry(88, 16, 12), standMat); bowlS.position.set(0, 8, 52);
+    const bowlW = new THREE.Mesh(new THREE.BoxGeometry(12, 16, 114), standMat); bowlW.position.set(-40, 8, 0);
+    const bowlE = new THREE.Mesh(new THREE.BoxGeometry(12, 16, 114), standMat); bowlE.position.set(40, 8, 0);
+    const stSign = new THREE.Mesh(new THREE.PlaneGeometry(34, 6.2), new THREE.MeshBasicMaterial({ map: createSignBoardTex('#052e16', '#4ade80', 'KIKLAUD ARENA', 'СТАДИОН · ФУТБОЛЬНЫЕ МАТЧИ') })); stSign.position.set(0, 21, 58.5);
+    stGroup.add(pitch, bowlN, bowlS, bowlW, bowlE, stSign);
+    const stDoorZ = stZ + 62;
+    const stRing = new THREE.Mesh(new THREE.RingGeometry(2.5, 3.6, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide })); stRing.position.set(stX, 0.28, stDoorZ);
+    scene.add(stGroup, stRing);
+    colliders.push({ minX: stX - 46, maxX: stX + 46, minZ: stZ - 58, maxZ: stZ + 58 });
+    buildingFootprints.push({ x: stX, z: stZ, w: 92, d: 116, isPark: true });
+    interiorDoors.push({ id: 'stadium_main', type: 'stadium', title: 'Стадион Kiklaud Arena', x: stX, z: stDoorZ, buildingX: stX, buildingZ: stZ, accentHex: 0x22c55e });
 
     const salonDarkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.7, roughness: 0.25 });
     const salonGlassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.85, roughness: 0.08, transparent: true, opacity: 0.52 });
 
     function registerLandmarkBuilding(cfg) {
         const bx = cfg.gx * BLOCK_SIZE, bz = cfg.gz * BLOCK_SIZE;
-        const base = new THREE.Mesh(new THREE.BoxGeometry(cfg.w, cfg.h, cfg.d), cfg.wallMat || salonDarkMat);
-        base.position.set(bx, cfg.h / 2, bz - 4);
-        const neon = new THREE.Mesh(new THREE.BoxGeometry(cfg.w + 0.5, 0.4, cfg.d + 0.5), new THREE.MeshBasicMaterial({ color: cfg.accentHex }));
-        neon.position.set(bx, cfg.h + 0.2, bz - 4);
-        const sign = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(cfg.w, 26), 5.2), new THREE.MeshBasicMaterial({ map: createSignBoardTex(cfg.bgHex, cfg.borderHex, cfg.title, cfg.subTitle) }));
-        sign.position.set(bx, cfg.h + 3.2, bz + cfg.d / 2 - 3.6);
-
+        const base = new THREE.Mesh(new THREE.BoxGeometry(cfg.w, cfg.h, cfg.d), cfg.wallMat || salonDarkMat); base.position.set(bx, cfg.h / 2, bz - 4);
+        const neon = new THREE.Mesh(new THREE.BoxGeometry(cfg.w + 0.5, 0.4, cfg.d + 0.5), new THREE.MeshBasicMaterial({ color: cfg.accentHex })); neon.position.set(bx, cfg.h + 0.2, bz - 4);
+        const sign = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(cfg.w, 28), 5.2), new THREE.MeshBasicMaterial({ map: createSignBoardTex(cfg.bgHex, cfg.borderHex, cfg.title, cfg.subTitle) })); sign.position.set(bx, cfg.h + 3.2, bz + cfg.d / 2 - 3.6);
         const doorZ = bz + cfg.d / 2 + 2.5;
-        const doorRing = new THREE.Mesh(new THREE.RingGeometry(2.2, 3.2, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: cfg.accentHex, side: THREE.DoubleSide }));
-        doorRing.position.set(bx, 0.28, doorZ);
+        const doorRing = new THREE.Mesh(new THREE.RingGeometry(2.2, 3.2, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: cfg.accentHex, side: THREE.DoubleSide })); doorRing.position.set(bx, 0.28, doorZ);
         scene.add(base, neon, sign, doorRing);
-
         colliders.push({ minX: bx - cfg.w / 2 - 0.5, maxX: bx + cfg.w / 2 + 0.5, minZ: bz - 4 - cfg.d / 2 - 0.5, maxZ: bz - 4 + cfg.d / 2 + 0.5 });
         buildingFootprints.push({ x: bx, z: bz - 4, w: cfg.w, d: cfg.d, isPark: false });
-
         const doorObj = { id: cfg.id, type: cfg.type, title: cfg.title, x: bx, z: doorZ, buildingX: bx, buildingZ: bz, accentHex: cfg.accentHex, estateId: cfg.estateId || null };
         interiorDoors.push(doorObj);
         return doorObj;
     }
 
+    // ЗДАНИЯ ПО ВАШИМ РЕФЕРЕНСАМ (БЕЛЫЙ ДОМ / ОВАЛЬНЫЙ КАБИНЕТ, СОВРЕМЕННЫЙ ГОСПИТАЛЬ, ГАЛЕРЕЯ ИСКУССТВ, ДАТА-ЦЕНТР)
     const taxiBaseCenter = { x: -2 * BLOCK_SIZE, z: 2 * BLOCK_SIZE, spawnX: -2 * BLOCK_SIZE + 8, spawnZ: 2 * BLOCK_SIZE + 16, name: 'База Таксопарка Kiklaud' };
     registerLandmarkBuilding({ id: 'bldg_taxibase', type: 'taxibase', title: 'KIKLAUD TAXI BASE', subTitle: 'ДИСПЕТЧЕРСКАЯ · ВХОД ПЕШКОМ', gx: -2, gz: 2, w: 28, h: 8, d: 14, accentHex: 0xeab308, bgHex: '#18181b', borderHex: '#facc15' });
-    const cityHallDoor = registerLandmarkBuilding({ id: 'bldg_cityhall', type: 'cityhall', title: 'МЭРИЯ KIKLAUD RP', subTitle: 'БИРЖА ТРУДА · ТРУДОУСТРОЙСТВО', gx: 0, gz: -2, w: 36, h: 24, d: 28, accentHex: 0xa855f7, bgHex: '#2e1065', borderHex: '#c084fc', wallMat: new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45 }) });
+    const cityHallDoor = registerLandmarkBuilding({ id: 'bldg_cityhall', type: 'cityhall', title: 'ОВАННЫЙ КАБИНЕТ · МЭРИЯ', subTitle: 'ПРАВИТЕЛЬСТВО И БИРЖА ТРУДА', gx: 0, gz: -2, w: 40, h: 22, d: 30, accentHex: 0xa855f7, bgHex: '#2e1065', borderHex: '#c084fc', wallMat: new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 }) });
     const carsharingDoor = registerLandmarkBuilding({ id: 'bldg_carsharing', type: 'carsharing', title: 'KIKLAUD DRIVE', subTitle: 'КАРШЕРИНГ И АРЕНДА АВТО', gx: -3, gz: 2, w: 28, h: 8.5, d: 16, accentHex: 0xf43f5e, bgHex: '#4c0519', borderHex: '#fb7185' });
-    const salonDoor = registerLandmarkBuilding({ id: 'bldg_salon', type: 'salon', title: 'KIKLAUD MOTORS', subTitle: 'ОФИЦИАЛЬНЫЙ АВТОСАЛОН', gx: -1, gz: -1, w: 34, h: 12, d: 26, accentHex: 0xec4899, bgHex: '#1e1b4b', borderHex: '#f472b6', wallMat: salonGlassMat });
+    const salonDoor = registerLandmarkBuilding({ id: 'bldg_salon', type: 'salon', title: 'KIKLAUD MOTORS', subTitle: 'АВТОСАЛОН: BMW · TESLA · AUDI · AMG', gx: -1, gz: -1, w: 34, h: 12, d: 26, accentHex: 0xec4899, bgHex: '#1e1b4b', borderHex: '#f472b6', wallMat: salonGlassMat });
     const estateDoor = registerLandmarkBuilding({ id: 'bldg_estate', type: 'estate', title: 'СБЕРБАНК & ESTATE', subTitle: 'БАНК, НЕДВИЖИМОСТЬ И БИЗНЕСЫ', gx: 1, gz: -1, w: 32, h: 36, d: 26, accentHex: 0x22c55e, bgHex: '#052e16', borderHex: '#4ade80', wallMat: new THREE.MeshStandardMaterial({ color: 0x064e3b, metalness: 0.78, roughness: 0.18 }) });
-    const cafeDoor = registerLandmarkBuilding({ id: 'bldg_cafe', type: 'cafe', title: 'РЕСТОРАН «КРАСНОГОРСК»', subTitle: 'КАФЕ · ЕДА И ОТДЫХ', gx: 3, gz: -4, w: 30, h: 10, d: 22, accentHex: 0xf97316, bgHex: '#431407', borderHex: '#fb923c', wallMat: new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.5 }) });
-    const coffeeDoor = registerLandmarkBuilding({ id: 'bldg_coffee', type: 'cafe', title: 'KIKLAUD COFFEE & DONUTS', subTitle: 'КОФЕЙНЯ · ПОПОЛНЕНИЕ ЭНЕРГИИ', gx: 2, gz: 3, w: 26, h: 9, d: 20, accentHex: 0xf59e0b, bgHex: '#451a03', borderHex: '#fbbf24' });
-    const hospitalDoor = registerLandmarkBuilding({ id: 'bldg_hospital', type: 'hospital', title: 'ГОРОДСКАЯ БОЛЬНИЦА', subTitle: 'СКОРАЯ ПОМОЩЬ · МЕДЦЕНТР', gx: -5, gz: -4, w: 36, h: 18, d: 26, accentHex: 0xef4444, bgHex: '#450a0a', borderHex: '#f87171', wallMat: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 }) });
-    const schoolDoor = registerLandmarkBuilding({ id: 'bldg_school', type: 'school', title: 'ШКОЛА №1 И УНИВЕРСИТЕТ', subTitle: 'ОБРАЗОВАТЕЛЬНЫЙ ЦЕНТР', gx: -6, gz: 3, w: 34, h: 12, d: 24, accentHex: 0x38bdf8, bgHex: '#082f49', borderHex: '#7dd3fc', wallMat: new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.65 }) });
-    const logisticsDoor = registerLandmarkBuilding({ id: 'bldg_logistics', type: 'logistics', title: 'ВКУСВИЛЛ LOGISTICS', subTitle: 'СКЛАД ГРУЗОВ И СТРОЙКА', gx: 5, gz: 5, w: 36, h: 11, d: 26, accentHex: 0xf59e0b, bgHex: '#451a03', borderHex: '#fbbf24' });
+    const hospitalDoor = registerLandmarkBuilding({ id: 'bldg_hospital', type: 'hospital', title: 'СОВРЕМЕННЫЙ ГОСПИТАЛЬ', subTitle: 'МЕДЦЕНТР И ПАЛАТЫ · ВХОД', gx: -5, gz: -4, w: 42, h: 20, d: 28, accentHex: 0xef4444, bgHex: '#450a0a', borderHex: '#f87171', wallMat: new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.3 }) });
+    const galleryDoor = registerLandmarkBuilding({ id: 'bldg_gallery', type: 'gallery', title: 'KIKLAUD ART GALLERY', subTitle: 'ГАЛЕРЕЯ СОВРЕМЕННОГО ИСКУССТВА', gx: -4, gz: -2, w: 32, h: 14, d: 24, accentHex: 0xf472b6, bgHex: '#500724', borderHex: '#f9a8d4', wallMat: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4 }) });
+    const datacenterDoor = registerLandmarkBuilding({ id: 'bldg_datacenter', type: 'datacenter', title: 'KIKLAUD DATA CENTER', subTitle: 'СЕРВЕРНЫЙ КЛАСТЕР И ОБЛАКО', gx: 5, gz: 5, w: 38, h: 14, d: 28, accentHex: 0x06b6d4, bgHex: '#083344', borderHex: '#22d3ee', wallMat: new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.85, roughness: 0.2 }) });
+    const cafeDoor = registerLandmarkBuilding({ id: 'bldg_cafe', type: 'cafe', title: 'РЕСТОРАН «КРАСНОГОРСК»', subTitle: 'ЛЕНИНГРАДСКОЕ ШОССЕ · КАФЕ', gx: 3, gz: -4, w: 30, h: 10, d: 22, accentHex: 0xf97316, bgHex: '#431407', borderHex: '#fb923c', wallMat: new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.5 }) });
 
     ESTATE_DB.forEach(est => {
+        if (est.id === 'house_canary' || est.id === 'biz_airport' || est.id === 'biz_gallery' || est.id === 'biz_dc' || est.id === 'biz_cafe') return;
         const ex = est.gx * BLOCK_SIZE, ez = est.gz * BLOCK_SIZE + 23.5;
         const mColor = est.type === 'Бизнес' ? 0xfacc15 : 0x22c55e;
         const ring = new THREE.Mesh(new THREE.RingGeometry(1.9, 2.8, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: mColor, side: THREE.DoubleSide }));
@@ -247,27 +240,22 @@ function buildCityEnvironment(scene, renderer) {
         interiorDoors.push({ id: 'est_' + est.id, type: est.type === 'Бизнес' ? 'business_int' : 'apartment_int', title: est.name, x: ex, z: ez, buildingX: ex, buildingZ: est.gz * BLOCK_SIZE, accentHex: mColor, estateId: est.id });
     });
 
-    // УНИКАЛЬНАЯ ПРИКОЛЮХА: ТРЮКОВЫЕ ТРАМПЛИНЫ-ЭСТАКАДЫ С ДЕНЕЖНЫМИ ПРИЗАМИ!
     const stuntRamps = [
-        { id: 'ramp_1', x: 0, z: 4 * BLOCK_SIZE + 34, reward: 5000, label: 'Трамплин Южный бульвар' },
-        { id: 'ramp_2', x: 8 * BLOCK_SIZE + 34, z: HIGHWAY_Z, reward: 8500, label: 'Прыжок через Ильинское ш.' },
-        { id: 'ramp_3', x: 16 * BLOCK_SIZE + 34, z: 0, reward: 12000, label: 'Трамплин Novograd Bay' },
-        { id: 'ramp_4', x: -12 * BLOCK_SIZE + 34, z: -20 * BLOCK_SIZE + 34, reward: 15000, label: 'Трамплин Severny Grad' }
+        { id: 'ramp_1', x: 0, z: 4 * BLOCK_SIZE + 34, reward: 5000, label: 'Трамплин пр-т Гагарина' },
+        { id: 'ramp_2', x: 8 * BLOCK_SIZE + 34, z: HIGHWAY_Z, reward: 8500, label: 'Трамплин Ленинградское ш.' },
+        { id: 'ramp_3', x: 16 * BLOCK_SIZE + 34, z: 0, reward: 12000, label: 'Трамплин г. Новоград' }
     ];
     const rampMat = new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.6, roughness: 0.3 });
     stuntRamps.forEach(rm => {
-        const rampMesh = new THREE.Mesh(new THREE.BoxGeometry(9, 1.4, 16), rampMat);
-        rampMesh.position.set(rm.x, 0.9, rm.z); rampMesh.rotation.x = -0.22;
-        const neonBorder = new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.25, 16.4), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-        neonBorder.position.set(rm.x, 1.6, rm.z); neonBorder.rotation.x = -0.22;
+        const rampMesh = new THREE.Mesh(new THREE.BoxGeometry(9, 1.4, 16), rampMat); rampMesh.position.set(rm.x, 0.9, rm.z); rampMesh.rotation.x = -0.22;
+        const neonBorder = new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.25, 16.4), new THREE.MeshBasicMaterial({ color: 0xfacc15 })); neonBorder.position.set(rm.x, 1.6, rm.z); neonBorder.rotation.x = -0.22;
         scene.add(rampMesh, neonBorder);
     });
 
     const giftSpots = [
-        { id: 'gift_1', x: -2 * BLOCK_SIZE + 34, z: 6 * BLOCK_SIZE + 34, rewardMoney: 15000, rewardCoins: 25, label: 'Подарок у ЖК Южный' },
-        { id: 'gift_2', x: 3 * BLOCK_SIZE + 34,  z: -3 * BLOCK_SIZE + 34, rewardMoney: 20000, rewardCoins: 30, label: 'Подарок у Ресторана' },
-        { id: 'gift_3', x: 6 * BLOCK_SIZE + 34,  z: 10 * BLOCK_SIZE + 34, rewardMoney: 25000, rewardCoins: 40, label: 'Подарок у Kiklaud Arena' },
-        { id: 'gift_4', x: 15 * BLOCK_SIZE + 34, z: 2 * BLOCK_SIZE + 34, rewardMoney: 30000, rewardCoins: 50, label: 'Подарок в Novograd Bay' }
+        { id: 'gift_1', x: -2 * BLOCK_SIZE + 34, z: 6 * BLOCK_SIZE + 34, rewardMoney: 15000, rewardCoins: 25, label: 'Подарок на пр-те Гагарина' },
+        { id: 'gift_2', x: 4 * BLOCK_SIZE + 34,  z: -1 * BLOCK_SIZE + 34, rewardMoney: 20000, rewardCoins: 30, label: 'Подарок в Canary Wharf' },
+        { id: 'gift_3', x: -15 * BLOCK_SIZE + 34, z: -15 * BLOCK_SIZE + 34, rewardMoney: 25000, rewardCoins: 40, label: 'Подарок в Аэропорту' }
     ];
     const giftMeshes = [];
     const giftBagMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 });
@@ -281,18 +269,15 @@ function buildCityEnvironment(scene, renderer) {
     });
 
     const gasStations = [
-        { x: -BLOCK_SIZE, z: BLOCK_SIZE, name: 'АЗС Kiklaud City' },
-        { x: -8 * BLOCK_SIZE, z: -8 * BLOCK_SIZE, name: 'АЗС Emerald Park' },
-        { x: 4 * BLOCK_SIZE, z: -5 * BLOCK_SIZE, name: 'АЗС Ильинское ш.' },
-        { x: -4 * BLOCK_SIZE, z: 10 * BLOCK_SIZE, name: 'АЗС ЖК Южный' },
-        { x: 16 * BLOCK_SIZE, z: 1 * BLOCK_SIZE, name: 'АЗС Novograd Bay' },
-        { x: -11 * BLOCK_SIZE, z: -26 * BLOCK_SIZE, name: 'АЗС Severny Grad' }
+        { x: -BLOCK_SIZE, z: BLOCK_SIZE, name: 'АЗС Московский пр-т' },
+        { x: -8 * BLOCK_SIZE, z: -8 * BLOCK_SIZE, name: 'АЗС Аэропортовское ш.' },
+        { x: 4 * BLOCK_SIZE, z: -5 * BLOCK_SIZE, name: 'АЗС Ленинградское ш.' },
+        { x: 16 * BLOCK_SIZE, z: 1 * BLOCK_SIZE, name: 'АЗС г. Новоград' }
     ];
     const tuningStations = [
-        { x: 2 * BLOCK_SIZE, z: -2 * BLOCK_SIZE, name: 'Автомойка и СТО (ул. Королёва)' },
-        { x: -9 * BLOCK_SIZE, z: -2 * BLOCK_SIZE, name: 'СТО Chrome Valley' },
-        { x: 17 * BLOCK_SIZE, z: 5 * BLOCK_SIZE, name: 'СТО Novograd Tuning' },
-        { x: -9 * BLOCK_SIZE, z: -25 * BLOCK_SIZE, name: 'СТО Severny Tuning' }
+        { x: 2 * BLOCK_SIZE, z: -2 * BLOCK_SIZE, name: 'СТО Canary Wharf' },
+        { x: -9 * BLOCK_SIZE, z: -2 * BLOCK_SIZE, name: 'СТО Московский пр-т' },
+        { x: 17 * BLOCK_SIZE, z: 5 * BLOCK_SIZE, name: 'СТО г. Новоград' }
     ];
 
     const roofOrangeMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.35, metalness: 0.4 });
@@ -305,7 +290,6 @@ function buildCityEnvironment(scene, renderer) {
         const ring = new THREE.Mesh(new THREE.RingGeometry(3.4, 4.5, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xf97316, side: THREE.DoubleSide })); ring.position.set(gs.x, 0.28, gs.z + 8.5);
         scene.add(canopy, signBoard, ring);
     });
-
     tuningStations.forEach(ts => {
         const backWall = new THREE.Mesh(new THREE.BoxGeometry(20, 6.4, 1.2), salonDarkMat); backWall.position.set(ts.x, 3.2, ts.z - 9);
         const roof = new THREE.Mesh(new THREE.BoxGeometry(21, 1.0, 14.5), new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.5 })); roof.position.set(ts.x, 6.8, ts.z - 3);
@@ -314,24 +298,35 @@ function buildCityEnvironment(scene, renderer) {
         scene.add(backWall, roof, signBoard, zoneRing);
     });
 
+    // 3D-ИНТЕРЬЕРЫ ВНУТРИ ДОМОВ, ОФИСОВ, ГОСПИТАЛЯ И ГАЛЕРЕИ (ПО РЕФЕРЕНСАМ)
     const INTERIOR_Y = 400;
     const interiorRoomGroup = new THREE.Group();
     interiorRoomGroup.position.set(0, INTERIOR_Y, 0); interiorRoomGroup.visible = false;
     scene.add(interiorRoomGroup);
 
-    const intFloor = new THREE.Mesh(new THREE.BoxGeometry(26, 0.5, 22), new THREE.MeshStandardMaterial({ map: createInteriorFloorTex('#cbd5e1', '#94a3b8'), roughness: 0.35 })); intFloor.position.set(0, -0.25, 0);
-    const intCeil = new THREE.Mesh(new THREE.BoxGeometry(26, 0.5, 22), new THREE.MeshStandardMaterial({ color: 0xf8fafc })); intCeil.position.set(0, 6.2, 0);
-    const intWallMat = new THREE.MeshStandardMaterial({ map: createInteriorWallTex('#e2e8f0', '#334155'), roughness: 0.65 });
-    const wBack = new THREE.Mesh(new THREE.BoxGeometry(26, 6.2, 0.5), intWallMat); wBack.position.set(0, 3.1, -11);
-    const wFront = new THREE.Mesh(new THREE.BoxGeometry(26, 6.2, 0.5), intWallMat); wFront.position.set(0, 3.1, 11);
-    const wLeft = new THREE.Mesh(new THREE.BoxGeometry(0.5, 6.2, 22), intWallMat); wLeft.position.set(-13, 3.1, 0);
-    const wRight = new THREE.Mesh(new THREE.BoxGeometry(0.5, 6.2, 22), intWallMat); wRight.position.set(13, 3.1, 0);
-    const desk = new THREE.Mesh(new THREE.BoxGeometry(7.5, 1.15, 1.8), new THREE.MeshStandardMaterial({ color: 0x1e293b })); desk.position.set(0, 0.58, -6.5);
-    const terminalRing = new THREE.Mesh(new THREE.RingGeometry(1.3, 2.0, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })); terminalRing.position.set(0, 0.04, -4.0);
-    const intLight = new THREE.PointLight(0xffffff, 1.4, 35); intLight.position.set(0, 5.2, 0);
-    interiorRoomGroup.add(intFloor, intCeil, wBack, wFront, wLeft, wRight, desk, terminalRing, intLight);
+    const intFloorMat = new THREE.MeshStandardMaterial({ map: createInteriorFloorTex('#cbd5e1', '#94a3b8'), roughness: 0.35 });
+    const intWallMat = new THREE.MeshStandardMaterial({ map: createInteriorWallTex('#f8fafc', '#334155'), roughness: 0.65 });
+    const intFloor = new THREE.Mesh(new THREE.BoxGeometry(28, 0.5, 24), intFloorMat); intFloor.position.set(0, -0.25, 0);
+    const intCeil = new THREE.Mesh(new THREE.BoxGeometry(28, 0.5, 24), new THREE.MeshStandardMaterial({ color: 0xf8fafc })); intCeil.position.set(0, 6.4, 0);
+    const wBack = new THREE.Mesh(new THREE.BoxGeometry(28, 6.4, 0.5), intWallMat); wBack.position.set(0, 3.2, -12);
+    const wFront = new THREE.Mesh(new THREE.BoxGeometry(28, 6.4, 0.5), intWallMat); wFront.position.set(0, 3.2, 12);
+    const wLeft = new THREE.Mesh(new THREE.BoxGeometry(0.5, 6.4, 24), intWallMat); wLeft.position.set(-14, 3.2, 0);
+    const wRight = new THREE.Mesh(new THREE.BoxGeometry(0.5, 6.4, 24), intWallMat); wRight.position.set(14, 3.2, 0);
+
+    // Мебель: Овальный стол президента / стойка ресепшн / диван / серверные стойки / картины
+    const ovalDesk = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 1.05, 24), new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.35 })); ovalDesk.position.set(0, 0.52, -7.2);
+    const blueRug = new THREE.Mesh(new THREE.CircleGeometry(6.5, 32).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.85 })); blueRug.position.set(0, 0.02, -3.5);
+    const sofa1 = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.95, 1.8), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.7 })); sofa1.position.set(-8.5, 0.48, 2);
+    const serverRack1 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 4.2, 2.2), new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8 })); serverRack1.position.set(9.5, 2.1, -6);
+    const serverRack2 = serverRack1.clone(); serverRack2.position.set(9.5, 2.1, -2);
+    const artCanvas1 = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.6, 0.15), new THREE.MeshBasicMaterial({ color: 0xec4899 })); artCanvas1.position.set(-6, 3.2, -11.6);
+    const artCanvas2 = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.6, 0.15), new THREE.MeshBasicMaterial({ color: 0x38bdf8 })); artCanvas2.position.set(6, 3.2, -11.6);
+    const terminalRing = new THREE.Mesh(new THREE.RingGeometry(1.4, 2.1, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })); terminalRing.position.set(0, 0.04, -3.5);
+    const intLight = new THREE.PointLight(0xffffff, 1.5, 40); intLight.position.set(0, 5.4, 0);
+
+    interiorRoomGroup.add(intFloor, intCeil, wBack, wFront, wLeft, wRight, ovalDesk, blueRug, sofa1, serverRack1, serverRack2, artCanvas1, artCanvas2, terminalRing, intLight);
 // --- END WORLD PART 1 ---
-    // --- 9. ФАСАДЫ НЕБОСКРЁБОВ-КОНДОМИНИУМОВ И ЗАСТРОЙКА МИРА 30x30 КМ ---
+    // --- 9. НОВЫЕ НЕБОСКРЁБЫ И ЗАСТРОЙКА ГОРОДОВ ---
     function makeFacadeWithGlow(baseColor, glassDark, glassLit, frameColor) {
         const fc = document.createElement('canvas'); fc.width = 256; fc.height = 512;
         const fctx = fc.getContext('2d');
@@ -372,7 +367,6 @@ function buildCityEnvironment(scene, renderer) {
         return new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(cc), transparent: true, alphaTest: 0.2, side: THREE.DoubleSide, roughness: 0.85 });
     }
 
-    // Небоскрёбы-кондоминиумы (по вашему референсу Skyscrapers Apartments Condominium)
     const fCondo = makeFacadeWithGlow('#0f172a', '#1e3a8a', '#fef08a', '#38bdf8');
     const fGlass = makeFacadeWithGlow('#0c1629', '#0284c7', '#bae6fd', '#0369a1');
     const fPanel = makeFacadeWithGlow('#3b4759', '#0f172a', '#fde68a', '#475569');
@@ -402,23 +396,19 @@ function buildCityEnvironment(scene, renderer) {
     const trafficLights = [];
 
     function getCityZone(gx, gz) {
+        if (gx >= -22 && gx <= -12 && gz >= -22 && gz <= -12) return 'г. Аэропорт-Сити';
         if (gx >= -18 && gx <= 10 && gz >= -16 && gz <= 16) {
-            if (Math.abs(gx) <= 4 && Math.abs(gz) <= 4) return 'Kiklaud City';
-            if (gx <= -7 && gz >= 5) return 'Oakwood Villas';
-            if (gx >= 3 && gz < 0) return 'Skyline Condominium';
-            if (gx >= 2 && gz >= 2) return 'Kiklaud Arena District';
-            if (gz >= 6) return 'ЖК Южный';
-            return 'Chrome Valley';
+            if (gx >= 2 && gz <= 8 && gz >= -5 && gz <= 2) return 'г. Канэри-Уорф';
+            if (Math.abs(gx) <= 5 && Math.abs(gz) <= 5) return 'г. Киклауд-Сити (Центр)';
+            if (gx <= -7 && gz >= 5) return 'Набережная Темзы';
+            if (gx >= 2 && gz >= 4) return 'бульвар Космонавтов';
+            if (gz >= 6) return 'проспект Гагарина';
+            return 'Московский проспект';
         }
-        if (gx >= 13 && gx <= 42 && gz >= -18 && gz <= 18) {
-            if (gx <= 25 && Math.abs(gz) <= 6) return 'Novograd Bay';
-            if (gz <= -6) return 'Pine Creek';
-            return 'Cyber Docks';
-        }
-        if (gx >= -32 && gx <= -4 && gz >= -45 && gz <= -18) return 'Severny Grad';
-        if (gx >= -18 && gx <= 12 && gz >= 22 && gz <= 45) return 'Yuzhny Port';
-        if (Math.abs(gx) <= 75 && Math.abs(gz) <= 75) return 'Suburban Ring';
-        return 'Emerald Hills';
+        if (gx >= 13 && gx <= 42 && gz >= -18 && gz <= 18) return 'г. Новоград';
+        if (gx >= -32 && gx <= -4 && gz >= -45 && gz <= -18) return 'г. Северный Град';
+        if (Math.abs(gx) <= 75 && Math.abs(gz) <= 75) return 'Ленинградское шоссе';
+        return 'Загородный округ';
     }
 
     function queueBuilding(x, z, w, d, h, styleIdx, hasGableRoof) {
@@ -431,12 +421,11 @@ function buildCityEnvironment(scene, renderer) {
         }
     }
 
-    // Оптимизированная застройка огромного мира 30x30 км (шаг 1 в городских агломерациях и шаг 2 в пригородах/лесах)
     const BUILD_RADIUS = 115;
     for (let gx = -BUILD_RADIUS; gx <= BUILD_RADIUS; gx++) {
         for (let gz = -BUILD_RADIUS; gz <= BUILD_RADIUS; gz++) {
             const areaName = getCityZone(gx, gz);
-            const isNature = (areaName === 'Emerald Hills');
+            const isNature = (areaName === 'Загородный округ');
             if (isNature && (Math.abs(gx) % 2 !== 0 || Math.abs(gz) % 2 !== 0)) continue;
 
             const cx = gx * BLOCK_SIZE, cz = gz * BLOCK_SIZE;
@@ -462,7 +451,8 @@ function buildCityEnvironment(scene, renderer) {
             }
 
             if (gx === RIVER_GX) continue;
-            if (stadiumLocations.some(st => Math.abs(st.gx - gx) <= 1 && Math.abs(st.gz - gz) <= 1)) continue;
+            if (Math.abs(gx - (-16)) <= 1 && Math.abs(gz - (-16)) <= 2) continue;
+            if (Math.abs(gx - 6) <= 1 && Math.abs(gz - 8) <= 1) continue;
             if (interiorDoors.some(d => Math.hypot(d.buildingX - cx, d.buildingZ - cz) < 28)) { sidewalkList.push({ x: cx, z: cz }); continue; }
             if (gasStations.some(g => Math.hypot(g.x - cx, g.z - cz) < 16)) continue;
             if (tuningStations.some(t => Math.hypot(t.x - cx, t.z - cz) < 16)) continue;
@@ -484,7 +474,7 @@ function buildCityEnvironment(scene, renderer) {
                 continue;
             }
 
-            const isPrivateSector = (areaName === 'Oakwood Villas' || areaName === 'Pine Creek' || areaName === 'Suburban Ring');
+            const isPrivateSector = (areaName === 'Набережная Темзы' || areaName === 'Ленинградское шоссе');
             if (isPrivateSector) lawnList.push({ x: cx, z: cz });
             else sidewalkList.push({ x: cx, z: cz });
 
@@ -492,8 +482,7 @@ function buildCityEnvironment(scene, renderer) {
                 queueBuilding(cx - 8, cz - 6, 13, 12, 7.5 + (hash % 3), 4, true);
                 queueBuilding(cx + 9, cz + 7, 12, 11, 7.0 + (hash % 3), 4, true);
                 if (hash % 2 === 0) { pineTrunkList.push({ x: cx + 11, z: cz - 11 }); pineTier1List.push({ x: cx + 11, z: cz - 11 }); pineTier2List.push({ x: cx + 11, z: cz - 11 }); }
-            } else if (areaName === 'Kiklaud City' || areaName === 'Novograd Bay' || areaName === 'Severny Grad' || areaName === 'Skyline Condominium') {
-                // Высотные небоскрёбы-кондоминиумы (по вашему референсу)
+            } else if (areaName.includes('Киклауд') || areaName.includes('Канэри') || areaName.includes('Новоград') || areaName.includes('Северный')) {
                 if (hash % 7 === 0) {
                     pineTrunkList.push({ x: cx - 10, z: cz - 10 }, { x: cx + 10, z: cz + 10 });
                     pineTier1List.push({ x: cx - 10, z: cz - 10 }, { x: cx + 10, z: cz + 10 });
@@ -507,10 +496,8 @@ function buildCityEnvironment(scene, renderer) {
                     queueBuilding(cx + 11, cz - 2, 18, 22, 48 + (hash % 24), 0, false);
                 }
             } else {
-                const h1 = 22 + (hash % 12);
-                const h2 = 20 + ((hash + 1) % 12);
-                queueBuilding(cx - 10, cz - 8, 21, 14, h1, 2, false);
-                queueBuilding(cx + 10, cz + 7, 20, 14, h2, 3, false);
+                queueBuilding(cx - 10, cz - 8, 21, 14, 22 + (hash % 12), 2, false);
+                queueBuilding(cx + 10, cz + 7, 20, 14, 20 + ((hash + 1) % 12), 3, false);
             }
         }
     }
@@ -576,7 +563,7 @@ function buildCityEnvironment(scene, renderer) {
     return {
         BLOCK_SIZE, GRID_RADIUS, HALF_CITY, RIVER_GX, RIVER_X, RIVER_WIDTH, BRIDGE_GZ_LIST,
         HIGHWAY_Z, NORTH_HWY_X, INTERIOR_Y, interiorRoomGroup, interiorDoors, giftMeshes, stuntRamps,
-        taxiBaseCenter, cityHallDoor, carsharingDoor, salonDoor, estateDoor, cafeDoor, coffeeDoor, hospitalDoor, schoolDoor, logisticsDoor,
+        taxiBaseCenter, cityHallDoor, carsharingDoor, salonDoor, estateDoor, hospitalDoor, galleryDoor, datacenterDoor, cafeDoor,
         gasStations, tuningStations, colliders, roadNodes, trafficLights, buildingFootprints
     };
 }
