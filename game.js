@@ -2301,6 +2301,67 @@ function initGameLoop() {
             camera.lookAt(lookX, 1.18, lookZ);
         } else {
             const idealX = carGroup.position.x - Math.sin(heading) * 14.5;
-            const idealZ = carGroup.position.z - Math.cos(heading) * 14
+            const idealZ = carGroup.position.z - Math.cos(heading) * 14.5;
+            camera.position.lerp(new THREE.Vector3(idealX, 7.6, idealZ), Math.min(1, dt * 7));
+            camera.lookAt(carGroup.position.x, 1.0, carGroup.position.z);
+        }
+
+        // МИНИ-КАРТА
+        mctx.clearRect(0, 0, 132, 132);
+        mctx.fillStyle = '#121820'; mctx.fillRect(0, 0, 132, 132);
+        mctx.save(); mctx.translate(66, 66); mctx.rotate(heading - Math.PI);
+        const scale = 0.24;
+        mctx.fillStyle = '#26303d'; mctx.fillRect(-500, -500, 1000, 1000);
+        mctx.fillStyle = '#074366'; mctx.fillRect((RIVER_X - RIVER_WIDTH / 2 - carGroup.position.x) * scale, -500, RIVER_WIDTH * scale, 1000);
+
+        if (buildingFootprints) {
+            for (let b = 0; b < buildingFootprints.length; b++) {
+                const fp = buildingFootprints[b];
+                const bx = (fp.x - carGroup.position.x) * scale, bz = (fp.z - carGroup.position.z) * scale;
+                if (Math.abs(bx) > 95 || Math.abs(bz) > 95) continue;
+                mctx.fillStyle = fp.isPark ? '#166534' : '#334155';
+                mctx.fillRect(bx - (fp.w * scale) / 2, bz - (fp.d * scale) / 2, fp.w * scale, fp.d * scale);
+            }
+        }
+
+        mctx.strokeStyle = '#475569'; mctx.lineWidth = 4.2;
+        mctx.beginPath(); mctx.arc(-carGroup.position.x * scale, -carGroup.position.z * scale, RING_RADIUS * scale, 0, Math.PI * 2); mctx.stroke();
+
+        mctx.fillStyle = '#f97316';
+        gasStations.forEach(gs => { mctx.beginPath(); mctx.arc((gs.x - carGroup.position.x) * scale, (gs.z - carGroup.position.z) * scale, 3.2, 0, Math.PI * 2); mctx.fill(); });
+        mctx.fillStyle = '#38bdf8';
+        tuningStations.forEach(ts => { mctx.beginPath(); mctx.arc((ts.x - carGroup.position.x) * scale, (ts.z - carGroup.position.z) * scale, 3.2, 0, Math.PI * 2); mctx.fill(); });
+
+        if (targetMarker.visible && dynamicRoutePoints.length > 1) {
+            const routeCol = missionStage === 'pickup' ? '#22c55e' : (missionStage === 'custom' ? '#f97316' : '#facc15');
+            mctx.lineCap = 'round'; mctx.lineJoin = 'round';
+            mctx.strokeStyle = '#ffffff'; mctx.lineWidth = 5.0;
+            mctx.beginPath();
+            dynamicRoutePoints.forEach((pt, idx) => { const rx = (pt.x - carGroup.position.x) * scale, rz = (pt.z - carGroup.position.z) * scale; if (idx === 0) mctx.moveTo(rx, rz); else mctx.lineTo(rx, rz); });
+            mctx.stroke();
+
+            mctx.strokeStyle = routeCol; mctx.lineWidth = 3.2;
+            mctx.beginPath();
+            dynamicRoutePoints.forEach((pt, idx) => { const rx = (pt.x - carGroup.position.x) * scale, rz = (pt.z - carGroup.position.z) * scale; if (idx === 0) mctx.moveTo(rx, rz); else mctx.lineTo(rx, rz); });
+            mctx.stroke();
+
+            const tx = (targetMarker.position.x - carGroup.position.x) * scale, tz = (targetMarker.position.z - carGroup.position.z) * scale;
+            const clamped = Math.min(Math.hypot(tx, tz), 52), ang = Math.atan2(tz, tx);
+            mctx.fillStyle = routeCol;
+            mctx.beginPath(); mctx.arc(Math.cos(ang) * clamped, Math.sin(ang) * clamped, 5.0, 0, Math.PI * 2); mctx.fill();
+        }
+        mctx.restore();
+
+        mctx.fillStyle = '#facc15';
+        mctx.beginPath(); mctx.moveTo(66, 58); mctx.lineTo(72, 71); mctx.lineTo(66, 68); mctx.lineTo(60, 71); mctx.closePath(); mctx.fill();
+
+        renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+    requestAnimationFrame(animate);
+}
+
+            
 
     
