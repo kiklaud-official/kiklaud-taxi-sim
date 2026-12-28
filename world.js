@@ -7,21 +7,18 @@ let playerXP = 0;
 let bpPremium = false;
 let bpClaimedFree = [];
 let bpClaimedPrem = [];
-let bpActiveSubTab = 'main'; // 'main' | 'rewards' | 'quests' | 'shop'
+let bpActiveSubTab = 'main';
 
-// Профессии и прогресс заданий
-let currentJobId = 'taxi'; // 'taxi' | 'logistics' | 'cash' | 'medic' | 'builder'
+let currentJobId = 'taxi';
 let questProgress = { trips: 0, distanceKm: 0, interiorsVisited: 0, earnedMoney: 0 };
 let claimedQuests = [];
 
-// Настройки Киклауд Про (по референсам: стиль курсора, автоприём, цель, автоналог)
-let cursorStyle = 'arrow'; // 'arrow' | 'car' | 'sport'
+let cursorStyle = 'arrow';
 let autoAcceptOrders = false;
 let autoTaxEnabled = true;
 let dailyGoalDone = false;
 let collectedGiftIds = [];
 
-// Эксклюзивы за монеты KC + сдача имущества/авто в аренду + веб-интеграция
 let kcShopOwned = [];
 let rentedCarId = null;
 let rentTimerSec = 0;
@@ -59,34 +56,34 @@ let currentGfxPreset = 'high';
 let currentSteerType = 'buttons';
 
 const JOBS_DB = [
-    { id: 'taxi',      name: 'Водитель такси «Киклауд Про»', payInfo: 'От 300 ₽ до 4 500 ₽ за заказ', desc: 'Перевозка пассажиров по 3 городам и пригороду на личном или арендованном авто.' },
-    { id: 'logistics', name: 'Логист / Доставка грузов',    payInfo: '2 800 ₽ – 6 500 ₽ за рейс',    desc: 'Междугородние перевозки посылок и грузов между складами и магазинами ВкусВилл.' },
-    { id: 'cash',      name: 'Инкассатор «СберБанка»',        payInfo: '4 200 ₽ – 8 000 ₽ за маршрут', desc: 'Перевозка инкассаторских сумок между отделениями СберБанка и банкоматами.' },
-    { id: 'medic',     name: 'Водитель Скорой помощи',       payInfo: '3 500 ₽ – 7 200 ₽ за вызов',   desc: 'Экстренная доставка пациентов в Центральную Больницу и поликлиники.' },
-    { id: 'builder',   name: 'Строитель на стройплощадке',   payInfo: '1 800 ₽ за смену пешком',      desc: 'Работа пешком на строительных объектах: переноска материалов без автомобиля.' }
+    { id: 'taxi',      name: 'Водитель такси «Киклауд Про»', payInfo: 'От 300 ₽ до 4 500 ₽ за заказ', desc: 'Перевозка пассажиров по 4 городам на личном или арендованном авто.' },
+    { id: 'logistics', name: 'Логист / Доставка ВкусВилл',   payInfo: '2 800 ₽ – 6 500 ₽ за рейс',    desc: 'Перевозка грузов и партий на фургонах Sprinter и легковых авто.' },
+    { id: 'cash',      name: 'Инкассатор «СберБанка»',        payInfo: '4 200 ₽ – 8 000 ₽ за маршрут', desc: 'Перевозка инкассаторских сумок между отделениями СберБанка.' },
+    { id: 'medic',     name: 'Водитель Скорой помощи',       payInfo: '3 500 ₽ – 7 200 ₽ за вызов',   desc: 'Экстренная доставка пациентов в Городскую Больницу.' },
+    { id: 'builder',   name: 'Строитель на стройплощадке',   payInfo: '1 800 ₽ за смену пешком',      desc: 'Работа пешком на строительных объектах: переноска материалов.' }
 ];
 
 const CARS_DB = [
-    { id: 'vaz2107',  name: 'ВАЗ-2107 Классика (1998)', tariff: 'Эконом-',  price: 0,        rentPerMin: 0,    maxSpd: 29, accel: 13, fuelRate: 1.55, color: 0xb45309, bodyType: 'sedan',    grill: 'lada',     owned: true },
-    { id: 'granta',   name: 'Lada Granta FL',           tariff: 'Эконом',   price: 980000,   rentPerMin: 350,  maxSpd: 40, accel: 24, fuelRate: 1.00, color: 0xfacc15, bodyType: 'sedan',    grill: 'lada',     owned: false },
-    { id: 'rio',      name: 'Kia Rio X-Line',           tariff: 'Эконом',   price: 1650000,  rentPerMin: 520,  maxSpd: 43, accel: 26, fuelRate: 0.95, color: 0xf8fafc, bodyType: 'sedan',    grill: 'kia',      owned: false },
-    { id: 'solaris',  name: 'Hyundai Solaris II',       tariff: 'Эконом',   price: 1790000,  rentPerMin: 560,  maxSpd: 44, accel: 27, fuelRate: 0.95, color: 0xfacc15, bodyType: 'sedan',    grill: 'hyundai',  owned: false },
-    { id: 'octavia',  name: 'Skoda Octavia A8',         tariff: 'Комфорт',  price: 2850000,  rentPerMin: 890,  maxSpd: 50, accel: 31, fuelRate: 0.90, color: 0xf8fafc, bodyType: 'liftback', grill: 'skoda',    owned: false },
-    { id: 'camry',    name: 'Toyota Camry XV70 3.5',    tariff: 'Комфорт+', price: 4400000,  rentPerMin: 1350, maxSpd: 56, accel: 35, fuelRate: 1.15, color: 0x0f172a, bodyType: 'sedan',    grill: 'toyota',   owned: false },
-    { id: 'bmw5',     name: 'BMW M5 F90 Competition',   tariff: 'Бизнес',   price: 11500000, rentPerMin: 2800, maxSpd: 64, accel: 42, fuelRate: 1.35, color: 0x1d4ed8, bodyType: 'sport',    grill: 'bmw',      owned: false },
-    { id: 'eclass',   name: 'Mercedes-AMG E63 S',       tariff: 'Бизнес',   price: 13200000, rentPerMin: 3100, maxSpd: 65, accel: 43, fuelRate: 1.35, color: 0x090d16, bodyType: 'sport',    grill: 'mercedes', owned: false },
-    { id: 'taycan',   name: 'Porsche Taycan Turbo S',   tariff: 'Премиум',  price: 18500000, rentPerMin: 4200, maxSpd: 69, accel: 49, fuelRate: 0.70, color: 0xe2e8f0, bodyType: 'coupe',    grill: 'porsche',  owned: false },
-    { id: 'maybach',  name: 'Mercedes-Maybach S580',    tariff: 'Премиум',  price: 24000000, rentPerMin: 5200, maxSpd: 67, accel: 44, fuelRate: 1.40, color: 0x05070c, bodyType: 'sedan',    grill: 'mercedes', owned: false },
-    { id: 'g63',      name: 'Mercedes-AMG G63',        tariff: 'Премиум',  price: 27500000, rentPerMin: 5800, maxSpd: 65, accel: 45, fuelRate: 1.50, color: 0x111827, bodyType: 'suv',      grill: 'mercedes', owned: false },
-    { id: 'jesko',    name: 'Koenigsegg Jesko [KC]',    tariff: 'Премиум',  price: 0,        rentPerMin: 0,    maxSpd: 78, accel: 56, fuelRate: 1.10, color: 0xfacc15, bodyType: 'coupe',    grill: 'porsche',  owned: false, kcOnly: true }
+    { id: 'vaz2107',    name: 'ВАЗ-2107 Классика (1998)',     tariff: 'Эконом-',  price: 0,        rentPerMin: 0,    maxSpd: 29, accel: 13, fuelRate: 1.55, color: 0xb45309, bodyType: 'sedan',      grill: 'lada',     owned: true },
+    { id: 'granta',     name: 'Lada Granta FL',               tariff: 'Эконом',   price: 980000,   rentPerMin: 350,  maxSpd: 40, accel: 24, fuelRate: 1.00, color: 0xfacc15, bodyType: 'sedan',      grill: 'lada',     owned: false },
+    { id: 'rio',        name: 'Kia Rio X-Line',               tariff: 'Эконом',   price: 1650000,  rentPerMin: 520,  maxSpd: 43, accel: 26, fuelRate: 0.95, color: 0xf8fafc, bodyType: 'sedan',      grill: 'kia',      owned: false },
+    { id: 'octavia',    name: 'Skoda Octavia A8',             tariff: 'Комфорт',  price: 2850000,  rentPerMin: 890,  maxSpd: 50, accel: 31, fuelRate: 0.90, color: 0xf8fafc, bodyType: 'liftback',   grill: 'skoda',    owned: false },
+    { id: 'sprinter',   name: 'Mercedes-Benz Sprinter VIP',   tariff: 'Комфорт+', price: 4200000,  rentPerMin: 1200, maxSpd: 44, accel: 25, fuelRate: 1.25, color: 0xf8fafc, bodyType: 'van',        grill: 'mercedes', owned: false },
+    { id: 'camry',      name: 'Toyota Camry XV70 3.5',        tariff: 'Комфорт+', price: 4400000,  rentPerMin: 1350, maxSpd: 56, accel: 35, fuelRate: 1.15, color: 0x0f172a, bodyType: 'sedan',      grill: 'toyota',   owned: false },
+    { id: 'bmwm4',      name: 'BMW M4 F82 Competition',       tariff: 'Бизнес',   price: 9800000,  rentPerMin: 2450, maxSpd: 65, accel: 44, fuelRate: 1.32, color: 0x0284c7, bodyType: 'sport',      grill: 'bmw',      owned: false },
+    { id: 'cybertruck', name: 'Tesla Cybertruck AWD',         tariff: 'Бизнес',   price: 12500000, rentPerMin: 2950, maxSpd: 62, accel: 48, fuelRate: 0.50, color: 0x94a3b8, bodyType: 'cybertruck', grill: 'tesla',    owned: false },
+    { id: 'eclass',     name: 'Mercedes-AMG E63 S',           tariff: 'Бизнес',   price: 13200000, rentPerMin: 3100, maxSpd: 65, accel: 43, fuelRate: 1.35, color: 0x090d16, bodyType: 'sport',      grill: 'mercedes', owned: false },
+    { id: 'audir8',     name: 'Audi R8 V10 Spyder',           tariff: 'Премиум',  price: 19500000, rentPerMin: 4400, maxSpd: 72, accel: 51, fuelRate: 1.45, color: 0xdc2626, bodyType: 'cabrio',     grill: 'audi',     owned: false },
+    { id: 'g63',        name: 'Mercedes-Benz G63 AMG',        tariff: 'Премиум',  price: 27500000, rentPerMin: 5800, maxSpd: 65, accel: 45, fuelRate: 1.50, color: 0x111827, bodyType: 'suv',        grill: 'mercedes', owned: false },
+    { id: 'jesko',      name: 'Koenigsegg Jesko [KC]',        tariff: 'Премиум',  price: 0,        rentPerMin: 0,    maxSpd: 78, accel: 56, fuelRate: 1.10, color: 0xfacc15, bodyType: 'coupe',      grill: 'porsche',  owned: false, kcOnly: true }
 ];
 let activeCarId = 'vaz2107';
 
 const USED_CARS_MARKET_DB = [
-    { id: 'used_granta',  carId: 'granta',  title: 'Lada Granta FL (2021 · Пробег 78 000 км)',   price: 640000,  seller: 'Игорь_77',   note: 'После такси, обслужена, на ходу' },
-    { id: 'used_rio',     carId: 'rio',     title: 'Kia Rio X-Line (2020 · Пробег 94 000 км)',   price: 1120000, seller: 'Макс_Drive', note: 'Один владелец, чистый салон' },
-    { id: 'used_octavia', carId: 'octavia', title: 'Skoda Octavia A8 (2021 · Пробег 62 000 км)', price: 2150000, seller: 'Алексей_RP', note: 'Отлично подходит под Комфорт' },
-    { id: 'used_camry',   carId: 'camry',   title: 'Toyota Camry XV70 (2019 · Пробег 115 000 км)',price: 3190000, seller: 'Артём_VIP',  note: 'Кожаный салон, без ДТП' }
+    { id: 'used_granta',   carId: 'granta',   title: 'Lada Granta FL (2021 · Пробег 78 000 км)',       price: 640000,  seller: 'Игорь_77',   note: 'После такси, обслужена, на ходу' },
+    { id: 'used_rio',      carId: 'rio',      title: 'Kia Rio X-Line (2020 · Пробег 94 000 км)',       price: 1120000, seller: 'Макс_Drive', note: 'Один владелец, чистый салон' },
+    { id: 'used_sprinter', carId: 'sprinter', title: 'Mercedes-Benz Sprinter (2019 · Пробег 142 000)', price: 2750000, seller: 'Логист_МСК', note: 'Идеален для доставки и трансферов' },
+    { id: 'used_bmwm4',    carId: 'bmwm4',    title: 'BMW M4 F82 (2018 · Пробег 54 000 км)',          price: 6900000, seller: 'Артём_M4',   note: 'Карбон-пакет, без ДТП' }
 ];
 
 const KC_SHOP_DB = [
@@ -149,7 +146,7 @@ function getCarTuning(carId) {
     return carTuningMap[carId];
 }
 
-const SAVE_KEY = 'kiklaud_rp_v25';
+const SAVE_KEY = 'kiklaud_rp_v26';
 
 function saveGameProgress() {
     try {
@@ -347,7 +344,7 @@ function showToast(text, isGood = false) {
 // --- END WORLD PART 1 ---
 function buildCityEnvironment(scene, renderer) {
     const BLOCK_SIZE = 68;
-    const GRID_RADIUS = 50; // 101 x 101 квартал (~6.9 x 6.9 км), застройка до самых границ!
+    const GRID_RADIUS = 50;
     const CELLS = GRID_RADIUS * 2 + 1;
     const CITY_SPAN = BLOCK_SIZE * CELLS;
     const HALF_CITY = CITY_SPAN / 2;
@@ -457,7 +454,6 @@ function buildCityEnvironment(scene, renderer) {
     const sidewalkPavingMat = new THREE.MeshStandardMaterial({ map: tileTex, roughness: 0.72, metalness: 0.12 });
     const portalSteelMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.22 });
 
-    // 2 МЕЖДУГОРОДНИХ СКОРОСТНЫХ ШОССЕ (ИЛЬИНСКОЕ ШОССЕ И УЛ. КОРОЛЁВА)
     const HIGHWAY_GZ = 0;
     const HIGHWAY_Z = HIGHWAY_GZ * BLOCK_SIZE + BLOCK_SIZE / 2;
     const NORTH_HWY_GX = -10;
@@ -485,7 +481,6 @@ function buildCityEnvironment(scene, renderer) {
         scene.add(lH, lV);
     });
 
-    // РЕКА МЕЖДУ KIKLAUD CITY И NOVOGRAD BAY + МОСТЫ
     const RIVER_GX = 11;
     const RIVER_X = RIVER_GX * BLOCK_SIZE;
     const RIVER_WIDTH = 44;
@@ -511,7 +506,6 @@ function buildCityEnvironment(scene, renderer) {
         scene.add(deck, centerLine, archL, archR);
     });
 
-    // ПРИРОДНЫЕ ХОЛМЫ БЕЗ ЗАСТРОЙКИ
     const hillSpots = [
         { x: -1650, z: -650,  r: 340, h: 46 },
         { x: -1950, z: 1150,  r: 410, h: 58 },
@@ -655,7 +649,6 @@ function buildCityEnvironment(scene, renderer) {
         });
     });
 
-    // БОНУСНЫЕ МЕШКИ С ПОДАРКАМИ НА КАРТЕ (КАК НА 4-М СКРИНШОТЕ)
     const giftSpots = [
         { id: 'gift_1', x: -2 * BLOCK_SIZE + 34, z: 6 * BLOCK_SIZE + 34, rewardMoney: 15000, rewardCoins: 25, label: 'Подарок у ЖК Южный' },
         { id: 'gift_2', x: 3 * BLOCK_SIZE + 34,  z: -3 * BLOCK_SIZE + 34, rewardMoney: 20000, rewardCoins: 30, label: 'Подарок на Ильинском ш.' },
@@ -723,7 +716,6 @@ function buildCityEnvironment(scene, renderer) {
         scene.add(backWall, leftWall, rightWall, roof, signBoard, zoneRing);
     });
 
-    // 3D-КОМНАТА ИНТЕРЬЕРА
     const INTERIOR_Y = 400;
     const interiorRoomGroup = new THREE.Group();
     interiorRoomGroup.position.set(0, INTERIOR_Y, 0);
@@ -827,7 +819,6 @@ function buildCityEnvironment(scene, renderer) {
     }
 
     function getCityZone(gx, gz) {
-        // Город 1: Kiklaud City (-15..9, -14..15)
         if (gx >= -15 && gx <= 9 && gz >= -14 && gz <= 15) {
             if (Math.abs(gx) <= 3 && Math.abs(gz) <= 3) return 'Kiklaud City';
             if (gx <= -7 && gz >= 5) return 'Oakwood Villas';
@@ -836,21 +827,13 @@ function buildCityEnvironment(scene, renderer) {
             if (gz >= 6) return 'ЖК Южный';
             return 'Chrome Valley';
         }
-        // Город 2: Novograd Bay (13..34, -15..16)
         if (gx >= 13 && gx <= 34 && gz >= -15 && gz <= 16) {
             if (gx <= 22 && Math.abs(gz) <= 5) return 'Novograd Bay';
             if (gz <= -6) return 'Pine Creek';
             return 'Cyber Docks';
         }
-        // Город 3: Severny Grad (-24..-4, -38..-18)
-        if (gx >= -24 && gx <= -4 && gz >= -38 && gz <= -18) {
-            return 'Severny Grad';
-        }
-        // Город 4: Yuzhny Port (-14..10, 22..38)
-        if (gx >= -14 && gx <= 10 && gz >= 22 && gz <= 38) {
-            return 'Yuzhny Port';
-        }
-        // Загородная природа и леса
+        if (gx >= -24 && gx <= -4 && gz >= -38 && gz <= -18) return 'Severny Grad';
+        if (gx >= -14 && gx <= 10 && gz >= 22 && gz <= 38) return 'Yuzhny Port';
         return 'Emerald Hills';
     }
 
@@ -862,7 +845,6 @@ function buildCityEnvironment(scene, renderer) {
         buildingFootprints.push({ x, z, w, d, isPark: false });
     }
 
-    // ЗАСТРОЙКА ДО САМЫХ ГРАНИЦ GRID_RADIUS (НИКАКИХ ПУСТЫХ РАВНИН НА ГОРИЗОНТЕ!)
     const BUILD_RADIUS = GRID_RADIUS - 1;
     for (let gx = -BUILD_RADIUS; gx <= BUILD_RADIUS; gx++) {
         for (let gz = -BUILD_RADIUS; gz <= BUILD_RADIUS; gz++) {
@@ -898,10 +880,8 @@ function buildCityEnvironment(scene, renderer) {
             }
 
             if (gx === RIVER_GX) continue;
-
             const hash = Math.abs(gx * 17 + gz * 23);
 
-            // Загородные холмы и леса: зелёные лужайки, густые хвойные леса и редкие загородные коттеджи
             if (isNature) {
                 lawnList.push({ x: cx, z: cz });
                 if (hash % 2 === 0) {
