@@ -34,7 +34,7 @@ function initGameLoop() {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.24;
+    renderer.toneMappingExposure = 1.26;
 
     const scene = new THREE.Scene();
 
@@ -50,7 +50,7 @@ function initGameLoop() {
 
     const skyPresets = new Array(
         { top: '#1e3a8a', mid: '#60a5fa', bot: '#fde68a', fog: 0x93c5fd, sunCol: 0xfff7ed, sunInt: 2.0, hemiInt: 1.2 },
-        { top: '#020617', mid: '#0f172a', bot: '#1e293b', fog: 0x091124, sunCol: 0x7dd3fc, sunInt: 0.68, hemiInt: 0.52 },
+        { top: '#020617', mid: '#0f172a', bot: '#1e293b', fog: 0x091124, sunCol: 0x7dd3fc, sunInt: 0.72, hemiInt: 0.55 },
         { top: '#0f172a', mid: '#334155', bot: '#ea580c', fog: 0x475569, sunCol: 0xfdba74, sunInt: 1.65, hemiInt: 0.92 }
     );
 
@@ -115,53 +115,89 @@ function initGameLoop() {
     const chassisPivot = new THREE.Group();
     carGroup.add(chassisPivot);
 
-    const lowerShape = new THREE.Shape();
-    lowerShape.moveTo(-2.36, 0.26);
-    lowerShape.lineTo(-2.40, 0.56);
-    lowerShape.quadraticCurveTo(-2.34, 0.96, -1.78, 0.99);
-    lowerShape.lineTo(1.14, 0.97);
-    lowerShape.quadraticCurveTo(2.02, 0.89, 2.36, 0.68);
-    lowerShape.quadraticCurveTo(2.44, 0.44, 2.34, 0.25);
-    lowerShape.closePath();
+    // ГЕОМЕТРИИ РЕАЛЬНЫХ КУЗОВОВ (СЕДАН, ЛИФТБЕК, СПОРТ-КУПЕ, ВНЕДОРОЖНИК G63)
+    const sedanLowerShape = new THREE.Shape();
+    sedanLowerShape.moveTo(-2.36, 0.26);
+    sedanLowerShape.lineTo(-2.40, 0.56);
+    sedanLowerShape.quadraticCurveTo(-2.34, 0.96, -1.78, 0.99);
+    sedanLowerShape.lineTo(1.14, 0.97);
+    sedanLowerShape.quadraticCurveTo(2.02, 0.89, 2.36, 0.68);
+    sedanLowerShape.quadraticCurveTo(2.44, 0.44, 2.34, 0.25);
+    sedanLowerShape.closePath();
 
-    const lowerGeo = new THREE.ExtrudeGeometry(lowerShape, {
+    const sedanLowerGeo = new THREE.ExtrudeGeometry(sedanLowerShape, {
         depth: 1.74, bevelEnabled: true, bevelSegments: 5, steps: 1, bevelSize: 0.14, bevelThickness: 0.14
     });
-    lowerGeo.translate(0, 0, -0.87);
-    lowerGeo.rotateY(-Math.PI / 2);
+    sedanLowerGeo.translate(0, 0, -0.87);
+    sedanLowerGeo.rotateY(-Math.PI / 2);
+
+    const sedanCabinShape = new THREE.Shape();
+    sedanCabinShape.moveTo(-1.72, 0.94);
+    sedanCabinShape.quadraticCurveTo(-1.26, 1.44, -0.58, 1.48);
+    sedanCabinShape.lineTo(0.26, 1.48);
+    sedanCabinShape.quadraticCurveTo(0.84, 1.24, 1.24, 0.94);
+    sedanCabinShape.closePath();
+
+    const sedanCabinGeo = new THREE.ExtrudeGeometry(sedanCabinShape, {
+        depth: 1.44, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.08, bevelThickness: 0.08
+    });
+    sedanCabinGeo.translate(0, 0, -0.72);
+    sedanCabinGeo.rotateY(-Math.PI / 2);
+
+    // Кузов Geländewagen G63 AMG (высокий квадратный внедорожник)
+    const suvLowerShape = new THREE.Shape();
+    suvLowerShape.moveTo(-2.22, 0.36);
+    suvLowerShape.lineTo(-2.26, 1.15);
+    suvLowerShape.lineTo(1.10, 1.15);
+    suvLowerShape.lineTo(2.26, 1.05);
+    suvLowerShape.lineTo(2.30, 0.36);
+    suvLowerShape.closePath();
+    const suvLowerGeo = new THREE.ExtrudeGeometry(suvLowerShape, {
+        depth: 1.84, bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: 0.08, bevelThickness: 0.08
+    });
+    suvLowerGeo.translate(0, 0, -0.92);
+    suvLowerGeo.rotateY(-Math.PI / 2);
+
+    const suvCabinShape = new THREE.Shape();
+    suvCabinShape.moveTo(-2.14, 1.12);
+    suvCabinShape.lineTo(-2.08, 1.88);
+    suvCabinShape.lineTo(0.62, 1.88);
+    suvCabinShape.lineTo(1.12, 1.12);
+    suvCabinShape.closePath();
+    const suvCabinGeo = new THREE.ExtrudeGeometry(suvCabinShape, {
+        depth: 1.66, bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: 0.05, bevelThickness: 0.05
+    });
+    suvCabinGeo.translate(0, 0, -0.83);
+    suvCabinGeo.rotateY(-Math.PI / 2);
 
     const initCar = CARS_DB.find(c => c.id === activeCarId) || CARS_DB[0];
-    const bodyMat = new THREE.MeshStandardMaterial({ color: initCar.color, metalness: 0.74, roughness: 0.13 });
-    const chassis = new THREE.Mesh(lowerGeo, bodyMat);
+    // Автомобильный лак с зеркальными отражениями среды
+    const bodyMat = new THREE.MeshPhysicalMaterial({
+        color: initCar.color,
+        metalness: 0.72,
+        roughness: 0.14,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.08,
+        envMapIntensity: 1.7
+    });
+
+    const chassis = new THREE.Mesh(sedanLowerGeo, bodyMat);
     chassis.castShadow = true;
     chassisPivot.add(chassis);
 
-    const cabinShape = new THREE.Shape();
-    cabinShape.moveTo(-1.72, 0.94);
-    cabinShape.quadraticCurveTo(-1.26, 1.44, -0.58, 1.48);
-    cabinShape.lineTo(0.26, 1.48);
-    cabinShape.quadraticCurveTo(0.84, 1.24, 1.24, 0.94);
-    cabinShape.closePath();
-
-    const cabinGeo = new THREE.ExtrudeGeometry(cabinShape, {
-        depth: 1.44, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.08, bevelThickness: 0.08
-    });
-    cabinGeo.translate(0, 0, -0.72);
-    cabinGeo.rotateY(-Math.PI / 2);
-
     const glassMat = new THREE.MeshStandardMaterial({
-        color: 0x090d16, metalness: 0.92, roughness: 0.05, transparent: true, opacity: 0.58
+        color: 0x090d16, metalness: 0.94, roughness: 0.04, transparent: true, opacity: 0.62, envMapIntensity: 1.8
     });
-    const cabinGlass = new THREE.Mesh(cabinGeo, glassMat);
+    const cabinGlass = new THREE.Mesh(sedanCabinGeo, glassMat);
     chassisPivot.add(cabinGlass);
 
     const roofPanel = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.05, 1.15), bodyMat);
     roofPanel.position.set(0, 1.54, -0.22);
     chassisPivot.add(roofPanel);
 
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.48 });
     const leatherMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45 });
-    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.94, roughness: 0.1 });
+    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.96, roughness: 0.08, envMapIntensity: 1.8 });
     const caliperMat = new THREE.MeshStandardMaterial({ color: 0xef4444, metalness: 0.6, roughness: 0.3 });
 
     const spoilerGroup = new THREE.Group();
@@ -215,20 +251,56 @@ function initGameLoop() {
     function applyBrandBodyKit(car) {
         while (brandKitGroup.children.length > 0) brandKitGroup.remove(brandKitGroup.children[0]);
         bodyMat.color.setHex(car.color);
+        const isSuv = car.bodyType === 'suv';
+        const isCoupe = car.bodyType === 'coupe';
+
+        chassis.geometry = isSuv ? suvLowerGeo : sedanLowerGeo;
+        cabinGlass.geometry = isSuv ? suvCabinGeo : sedanCabinGeo;
+        chassisPivot.scale.set(isSuv ? 1.05 : 1.0, isCoupe ? 0.90 : (isSuv ? 1.04 : 1.0), isCoupe ? 1.03 : 0.98);
+        roofPanel.position.set(0, isSuv ? 1.92 : 1.54, isSuv ? -0.72 : -0.22);
+        roofPanel.scale.set(isSuv ? 1.15 : 1.0, 1, isSuv ? 2.2 : 1.0);
+
         const isLuxury = car.tariff === 'Бизнес' || car.tariff === 'Премиум';
         sideDecals.forEach(d => { d.visible = !isLuxury; });
-        taxiSign.visible = !isLuxury;
+        taxiSign.visible = !isLuxury && camMode !== 1;
+        taxiSign.position.set(0, isSuv ? 2.02 : 1.65, -0.18);
 
         const tune = getCarTuning(car.id);
-        spoilerGroup.visible = !!tune.spoiler;
+        spoilerGroup.visible = !!tune.spoiler && !isSuv;
         neonMesh.visible = !!tune.neon;
-        glassMat.opacity = tune.tint ? 0.88 : 0.58;
+        glassMat.opacity = tune.tint ? 0.88 : 0.62;
 
-        const frame = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.26, 0.07), chromeMat);
-        frame.position.set(0, 0.56, 2.445);
-        const core = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.21, 0.08), trimMat);
-        core.position.set(0, 0.56, 2.45);
-        brandKitGroup.add(frame, core);
+        if (isSuv) {
+            // Запасное колесо в кофре на задней двери Geländewagen G63 + кенгурятник
+            const spareTire = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.24, 18).rotateX(Math.PI / 2), trimMat);
+            spareTire.position.set(0, 1.05, -2.36);
+            const spareCover = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.26, 18).rotateX(Math.PI / 2), chromeMat);
+            spareCover.position.set(0, 1.05, -2.37);
+            const bullBar = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.45, 0.12), chromeMat);
+            bullBar.position.set(0, 0.62, 2.38);
+            brandKitGroup.add(spareTire, spareCover, bullBar);
+        } else if (car.grill === 'bmw') {
+            new Array(-0.22, 0.22).forEach(kx => {
+                const rim = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.25, 0.08), chromeMat); rim.position.set(kx, 0.56, 2.45);
+                const core = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.20, 0.09), trimMat); core.position.set(kx, 0.56, 2.455);
+                brandKitGroup.add(rim, core);
+            });
+        } else if (car.grill === 'mercedes') {
+            const frame = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.28, 0.07), chromeMat); frame.position.set(0, 0.56, 2.445);
+            const core = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.23, 0.08), trimMat); core.position.set(0, 0.56, 2.45);
+            const starRing = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.01, 8, 16), chromeMat); starRing.position.set(0, 0.86, 2.20);
+            brandKitGroup.add(frame, core, starRing);
+        } else if (car.grill === 'lada') {
+            // Фирменный X-фейс Lada Granta FL
+            const core = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.24, 0.07), trimMat); core.position.set(0, 0.56, 2.445);
+            const xL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.34, 0.08), chromeMat); xL.position.set(-0.48, 0.56, 2.45); xL.rotation.z = -0.25;
+            const xR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.34, 0.08), chromeMat); xR.position.set(0.48, 0.56, 2.45); xR.rotation.z = 0.25;
+            brandKitGroup.add(core, xL, xR);
+        } else {
+            const frame = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.26, 0.07), chromeMat); frame.position.set(0, 0.56, 2.445);
+            const core = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.21, 0.08), trimMat); core.position.set(0, 0.56, 2.45);
+            brandKitGroup.add(frame, core);
+        }
     }
 
     const plateFront = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.11, 0.04), new THREE.MeshBasicMaterial({ color: 0xffffff }));
@@ -243,12 +315,9 @@ function initGameLoop() {
     const rightTurnMat = new THREE.MeshBasicMaterial({ color: 0x451a03 });
 
     new Array(-0.68, 0.68).forEach(lx => {
-        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.13, 0.12), headLightMat);
-        hl.position.set(lx, 0.64, 2.40);
-        const drl = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.03, 0.13), drlMat);
-        drl.position.set(lx, 0.56, 2.40);
-        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.14, 0.1), brakeLightMat);
-        tl.position.set(lx, 0.78, -2.45);
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.13, 0.12), headLightMat); hl.position.set(lx, 0.64, 2.40);
+        const drl = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.03, 0.13), drlMat); drl.position.set(lx, 0.56, 2.40);
+        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.14, 0.1), brakeLightMat); tl.position.set(lx, 0.78, -2.45);
         chassisPivot.add(hl, drl, tl);
     });
 
@@ -270,13 +339,11 @@ function initGameLoop() {
     const taxiSignTex = createRoofSignTexture();
     const taxiSign = new THREE.Mesh(
         new THREE.BoxGeometry(0.76, 0.20, 0.28),
-        new THREE.MeshStandardMaterial({ map: taxiSignTex, emissive: 0xfacc15, emissiveMap: taxiSignTex, emissiveIntensity: 0.65 })
+        new THREE.MeshStandardMaterial({ map: taxiSignTex, emissive: 0xfacc15, emissiveMap: taxiSignTex, emissiveIntensity: 0.75 })
     );
     taxiSign.position.set(0, 1.65, -0.18);
     chassisPivot.add(taxiSign);
-    applyBrandBodyKit(initCar);
 
-    // 3D-САЛОН С ЖИВЫМ СПИДОМЕТРОМ, РУЛЁМ И СМАРТФОНОМ
     const cockpitGroup = new THREE.Group();
     const dashBase = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.22, 0.44), trimMat);
     dashBase.position.set(0, 0.86, 0.82);
@@ -323,7 +390,9 @@ function initGameLoop() {
 
     let phoneLiftProgress = 0;
     let isPhoneOpen = false;
+    let camMode = 0;
     chassisPivot.add(cockpitGroup);
+    applyBrandBodyKit(initCar);
 // --- КОНЕЦ БЛОКА 1/3 ---
     const wheels = new Array();
     const tireGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.30, 22).rotateZ(Math.PI / 2);
@@ -432,10 +501,13 @@ function initGameLoop() {
     const pedestrians = new Array();
     const tColors = new Array(0x64748b, 0x1d4ed8, 0xb91c1c, 0xe2e8f0, 0x0f766e, 0xd97706, 0x334155, 0x0f172a, 0xf8fafc);
 
-    function createTrafficCarMesh(colorHex) {
+    function createTrafficCarMesh(colorHex, isSuvModel) {
         const tGroup = new THREE.Group();
-        const tBody = new THREE.Mesh(lowerGeo, new THREE.MeshStandardMaterial({ color: colorHex, metalness: 0.65, roughness: 0.18 }));
-        const tCabin = new THREE.Mesh(cabinGeo, glassMat);
+        const tBody = new THREE.Mesh(
+            isSuvModel ? suvLowerGeo : sedanLowerGeo,
+            new THREE.MeshPhysicalMaterial({ color: colorHex, metalness: 0.7, roughness: 0.16, clearcoat: 0.9, envMapIntensity: 1.5 })
+        );
+        const tCabin = new THREE.Mesh(isSuvModel ? suvCabinGeo : sedanCabinGeo, glassMat);
         tGroup.add(tBody, tCabin);
         const tBrakeMat = new THREE.MeshBasicMaterial({ color: 0x7f1d1d });
         const tTail = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.14, 0.08), tBrakeMat); tTail.position.set(0, 0.78, -2.44);
@@ -454,8 +526,8 @@ function initGameLoop() {
         return { tGroup, tBrakeMat, tWheels };
     }
 
-    for (let i = 0; i < 40; i++) {
-        const { tGroup, tBrakeMat, tWheels } = createTrafficCarMesh(tColors[i % tColors.length]);
+    for (let i = 0; i < 42; i++) {
+        const { tGroup, tBrakeMat, tWheels } = createTrafficCarMesh(tColors[i % tColors.length], i % 4 === 0);
         if (i < 10) {
             const ang = (i / 10) * Math.PI * 2;
             const laneR = RING_RADIUS + 5.5;
@@ -507,7 +579,7 @@ function initGameLoop() {
     };
     window.setTrafficDensity(trafficCount);
 
-    // --- 5. A* НАВИГАТОР ПО ДОРОГАМ + РЕАЛЬНЫЕ РАССТОЯНИЯ (1 МЕТР = 1 МЕТР) ---
+    // --- 5. A* НАВИГАТОР ПО ДОРОГАМ ---
     const markerGeo = new THREE.RingGeometry(2.3, 3.6, 28).rotateX(-Math.PI / 2);
     const markerMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide });
     const targetMarker = new THREE.Mesh(markerGeo, markerMat);
@@ -650,7 +722,6 @@ function initGameLoop() {
         if (curRank >= 4) allowedTariffs.push('Бизнес');
         if (curRank >= 5) allowedTariffs.push('Премиум');
 
-        // Подбираем пассажира рядом с игроком (в пределах 550 м)
         let nearNodes = roadNodes.filter(n => Math.hypot(n.x - carGroup.position.x, n.z - carGroup.position.z) < 550);
         if (nearNodes.length === 0) nearNodes = roadNodes;
         const pNode = nearNodes[Math.floor(Math.random() * nearNodes.length)];
@@ -891,7 +962,7 @@ function initGameLoop() {
         `;
     }
 
-    // --- 8. ИСПРАВЛЕННЫЙ BATTLE PASS И ПОКУПКА КВАРТИР / БИЗНЕСОВ В ДОМАХ ---
+    // --- 8. BATTLE PASS И ПОКУПКА КВАРТИР / БИЗНЕСОВ ---
     window.buyBattlePassPremium = function() {
         if (bpPremium) return;
         const costCoins = 250;
@@ -1391,14 +1462,14 @@ function initGameLoop() {
         dirLight.color.setHex(sp.sunCol); dirLight.intensity = sp.sunInt; hemiLight.intensity = sp.hemiInt;
     };
 
-    let camMode = 0;
     window.cycleCamera = function() {
         camMode = (camMode + 1) % 3;
-        // При виде от первого лица скрываем внешнюю оболочку кузова, оставляя чистый 3D-салон и дорогу!
         chassis.visible = (camMode !== 1);
         cabinGlass.visible = (camMode !== 1);
         roofPanel.visible = (camMode !== 1);
-        taxiSign.visible = (camMode !== 1);
+        const curCar = CARS_DB.find(c => c.id === activeCarId) || CARS_DB[0];
+        const isLuxury = curCar.tariff === 'Бизнес' || curCar.tariff === 'Премиум';
+        taxiSign.visible = !isLuxury && (camMode !== 1);
     };
 
     // БОЛЬШАЯ ИНТЕРАКТИВНАЯ КАРТА
@@ -1590,7 +1661,6 @@ function initGameLoop() {
             return;
         }
 
-        // Автоматическая подача заказов на линии как в Яндекс Про
         if (isOnDuty && !activeOrder) {
             if (!incomingOffer) {
                 nextOfferCountdown -= dt;
@@ -1718,7 +1788,6 @@ function initGameLoop() {
         steeringGroup.rotation.z = -steerAngle * 2.6;
         wheels.forEach((w, idx) => { w.rotation.x += speed * dt * 2.2; if (idx < 2) w.rotation.y = steerAngle * 0.5; });
 
-        // Настоящая скорость в км/ч (1 м/с = 3.6 км/ч)
         const kmh = Math.round(Math.abs(speed) * 3.6);
         const gearTxt = !hasFuel ? 'N' : (speed < -0.2 ? 'R' : (kmh === 0 ? 'P' : 'D'));
         document.getElementById('speed-val').textContent = kmh;
@@ -1742,7 +1811,6 @@ function initGameLoop() {
             }
         });
 
-        // Покупка квартир и бизнесов прямо у подъездов домов на карте!
         estateMarkers.forEach(em => {
             if (Math.hypot(carGroup.position.x - em.x, carGroup.position.z - em.z) < 4.5 && kmh < 4 && now - lastEstatePopupTime > 9000) {
                 lastEstatePopupTime = now;
@@ -1849,10 +1917,10 @@ function initGameLoop() {
             camera.position.lerp(new THREE.Vector3(idealX, 3.4, idealZ), Math.min(1, dt * 8));
             camera.lookAt(carGroup.position.x + Math.sin(heading) * 6, 1.2, carGroup.position.z + Math.cos(heading) * 6);
         } else if (camMode === 1) {
-            // Чистый вид от первого лица без капота и крыши
             const dX = Math.cos(heading) * 0.40 + Math.sin(heading) * 0.35;
             const dZ = -Math.sin(heading) * 0.40 + Math.cos(heading) * 0.35;
             camera.position.set(carGroup.position.x + dX, 1.38, carGroup.position.z + dZ);
+            camera.lookAt(carGroup.position.x + dX + Math.sin(heading) * 25, 1
             camera.lookAt(carGroup.position.x + dX + Math.sin(heading) * 25, 1.18, carGroup.position.z + dZ + Math.cos(heading) * 25);
         } else {
             const idealX = carGroup.position.x - Math.sin(heading) * 14.5, idealZ = carGroup.position.z - Math.cos(heading) * 14.5;
@@ -1860,6 +1928,7 @@ function initGameLoop() {
             camera.lookAt(carGroup.position.x, 1.0, carGroup.position.z);
         }
 
+        // МИНИ-КАРТА
         mctx.clearRect(0, 0, 132, 132);
         mctx.fillStyle = '#121820'; mctx.fillRect(0, 0, 132, 132);
         mctx.save(); mctx.translate(66, 66); mctx.rotate(heading - Math.PI);
@@ -1914,6 +1983,5 @@ function initGameLoop() {
     window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
     requestAnimationFrame(animate);
 }
-
 
     
