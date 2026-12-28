@@ -1,10 +1,15 @@
 let isPlaying = false;
-let money = 2500;
+let money = 15000;
 let coins = 100;
 let playerXP = 0;
 let bpPremium = false;
 let bpClaimedFree = [];
 let bpClaimedPrem = [];
+
+// Эксклюзивные предметы за монеты KC
+let kcShopOwned = []; // ['gold_wrap', 'vip_tax', 'eco_chip', 'jesko']
+let rentedCarId = null;
+let rentTimerSec = 0;
 
 let bankDebt = 0;
 let fuel = 100.0;
@@ -12,9 +17,9 @@ let driverName = 'Водитель #01';
 let driverRating = 5.0;
 let completedTrips = 0;
 let driverReviews = [
-    { author: 'Анна', stars: 5, text: 'Очень чистый салон и плавный ход без рывков!', tag: 'Комфорт' },
-    { author: 'Дмитрий', stars: 5, text: 'Приехал за 2 минуты, отлично знает оба города.', tag: 'Быстрая подача' },
-    { author: 'Елена', stars: 5, text: 'Приятная поездка и вежливый водитель, спасибо!', tag: 'Вежливость' }
+    { author: 'Анна', stars: 5, text: 'Доехали аккуратно, хоть машина и старенькая.', tag: 'Аккуратность' },
+    { author: 'Дмитрий', stars: 5, text: 'Приехал быстро, отлично знает оба города.', tag: 'Быстрая подача' },
+    { author: 'Елена', stars: 5, text: 'Вежливый водитель, спасибо за поездку!', tag: 'Вежливость' }
 ];
 
 let isOnDuty = false;
@@ -36,48 +41,58 @@ let showFps = false;
 let currentGfxPreset = 'high';
 let currentSteerType = 'buttons';
 
+// СТАРТОВАЯ МАШИНА (ВАЗ-2107 1998 г.) + РЕАЛИСТИЧНЫЕ ЦЕНЫ НА АВТО
 const CARS_DB = [
-    { id: 'granta',   name: 'Lada Granta FL',          tariff: 'Эконом',   price: 0,     maxSpd: 39, accel: 23, color: 0xfacc15, bodyType: 'sedan',    grill: 'lada',     owned: true },
-    { id: 'rio',      name: 'Kia Rio X-Line',          tariff: 'Эконом',   price: 2200,  maxSpd: 42, accel: 25, color: 0xf8fafc, bodyType: 'sedan',    grill: 'kia',      owned: false },
-    { id: 'solaris',  name: 'Hyundai Solaris II',      tariff: 'Эконом',   price: 3200,  maxSpd: 43, accel: 26, color: 0xfacc15, bodyType: 'sedan',    grill: 'hyundai',  owned: false },
-    { id: 'octavia',  name: 'Skoda Octavia A8',        tariff: 'Комфорт',  price: 5800,  maxSpd: 49, accel: 30, color: 0xf8fafc, bodyType: 'liftback', grill: 'skoda',    owned: false },
-    { id: 'camry',    name: 'Toyota Camry XV70 3.5',   tariff: 'Комфорт+', price: 9500,  maxSpd: 55, accel: 34, color: 0x0f172a, bodyType: 'sedan',    grill: 'toyota',   owned: false },
-    { id: 'bmw5',     name: 'BMW M5 F90 Competition',  tariff: 'Бизнес',   price: 17500, maxSpd: 63, accel: 41, color: 0x1d4ed8, bodyType: 'sport',    grill: 'bmw',      owned: false },
-    { id: 'eclass',   name: 'Mercedes-AMG E63 S',      tariff: 'Бизнес',   price: 21500, maxSpd: 64, accel: 42, color: 0x090d16, bodyType: 'sport',    grill: 'mercedes', owned: false },
-    { id: 'taycan',   name: 'Porsche Taycan Turbo S',  tariff: 'Премиум',  price: 29000, maxSpd: 68, accel: 48, color: 0xe2e8f0, bodyType: 'coupe',    grill: 'porsche',  owned: false },
-    { id: 'maybach',  name: 'Mercedes-Maybach S580',   tariff: 'Премиум',  price: 36000, maxSpd: 66, accel: 43, color: 0x05070c, bodyType: 'sedan',    grill: 'mercedes', owned: false },
-    { id: 'g63',      name: 'Mercedes-AMG G63',        tariff: 'Премиум',  price: 44000, maxSpd: 64, accel: 44, color: 0x111827, bodyType: 'suv',      grill: 'mercedes', owned: false }
+    { id: 'vaz2107',  name: 'ВАЗ-2107 Классика (1998)', tariff: 'Эконом-',  price: 0,        rentPerMin: 0,    maxSpd: 29, accel: 13, fuelRate: 1.55, color: 0xb45309, bodyType: 'sedan',    grill: 'lada',     owned: true },
+    { id: 'granta',   name: 'Lada Granta FL',           tariff: 'Эконом',   price: 980000,   rentPerMin: 350,  maxSpd: 40, accel: 24, fuelRate: 1.00, color: 0xfacc15, bodyType: 'sedan',    grill: 'lada',     owned: false },
+    { id: 'rio',      name: 'Kia Rio X-Line',           tariff: 'Эконом',   price: 1650000,  rentPerMin: 520,  maxSpd: 43, accel: 26, fuelRate: 0.95, color: 0xf8fafc, bodyType: 'sedan',    grill: 'kia',      owned: false },
+    { id: 'solaris',  name: 'Hyundai Solaris II',       tariff: 'Эконом',   price: 1790000,  rentPerMin: 560,  maxSpd: 44, accel: 27, fuelRate: 0.95, color: 0xfacc15, bodyType: 'sedan',    grill: 'hyundai',  owned: false },
+    { id: 'octavia',  name: 'Skoda Octavia A8',         tariff: 'Комфорт',  price: 2850000,  rentPerMin: 890,  maxSpd: 50, accel: 31, fuelRate: 0.90, color: 0xf8fafc, bodyType: 'liftback', grill: 'skoda',    owned: false },
+    { id: 'camry',    name: 'Toyota Camry XV70 3.5',    tariff: 'Комфорт+', price: 4400000,  rentPerMin: 1350, maxSpd: 56, accel: 35, fuelRate: 1.15, color: 0x0f172a, bodyType: 'sedan',    grill: 'toyota',   owned: false },
+    { id: 'bmw5',     name: 'BMW M5 F90 Competition',   tariff: 'Бизнес',   price: 11500000, rentPerMin: 2800, maxSpd: 64, accel: 42, fuelRate: 1.35, color: 0x1d4ed8, bodyType: 'sport',    grill: 'bmw',      owned: false },
+    { id: 'eclass',   name: 'Mercedes-AMG E63 S',       tariff: 'Бизнес',   price: 13200000, rentPerMin: 3100, maxSpd: 65, accel: 43, fuelRate: 1.35, color: 0x090d16, bodyType: 'sport',    grill: 'mercedes', owned: false },
+    { id: 'taycan',   name: 'Porsche Taycan Turbo S',   tariff: 'Премиум',  price: 18500000, rentPerMin: 4200, maxSpd: 69, accel: 49, fuelRate: 0.70, color: 0xe2e8f0, bodyType: 'coupe',    grill: 'porsche',  owned: false },
+    { id: 'maybach',  name: 'Mercedes-Maybach S580',    tariff: 'Премиум',  price: 24000000, rentPerMin: 5200, maxSpd: 67, accel: 44, fuelRate: 1.40, color: 0x05070c, bodyType: 'sedan',    grill: 'mercedes', owned: false },
+    { id: 'g63',      name: 'Mercedes-AMG G63',         tariff: 'Премиум',  price: 27500000, rentPerMin: 5800, maxSpd: 65, accel: 45, fuelRate: 1.50, color: 0x111827, bodyType: 'suv',      grill: 'mercedes', owned: false },
+    { id: 'jesko',    name: 'Koenigsegg Jesko [KC]',    tariff: 'Премиум',  price: 0,        rentPerMin: 0,    maxSpd: 78, accel: 56, fuelRate: 1.10, color: 0xfacc15, bodyType: 'coupe',    grill: 'porsche',  owned: false, kcOnly: true }
 ];
-let activeCarId = 'granta';
+let activeCarId = 'vaz2107';
+
+const KC_SHOP_DB = [
+    { id: 'gold_wrap', name: 'Эксклюзивный золотой винил',  cost: 180, desc: 'Зеркальный золотой хром-покрас для любого вашего авто' },
+    { id: 'vip_tax',   name: 'VIP-Лицензия перевозчика',    cost: 300, desc: '+25% к оплате всех заказов и гарантированные чаевые' },
+    { id: 'eco_chip',  name: 'Эко-чип нулевого расхода',    cost: 420, desc: 'Снижает расход топлива на 65% на всех автомобилях' },
+    { id: 'jesko',     name: 'Гиперкар Koenigsegg Jesko',   cost: 750, desc: 'Эксклюзивный гиперкар (280 км/ч), недоступный за рубли' }
+];
 
 const ESTATE_DB = [
-    { id: 'house_south',  type: 'Квартира', name: 'Кв. №14 · Sunset Heights',        price: 4500,  income: 220,  gx: -2,  gz: 8,   desc: '2-комн. квартира в 5-этажной сталинке у южной набережной' },
-    { id: 'biz_coffee',   type: 'Бизнес',   name: 'Кофейня «Neon Bean» (1 этаж)',    price: 7500,  income: 480,  gx: -4,  gz: -2,  desc: 'Уютная кофейня на 1 этаже в Chrome Valley' },
-    { id: 'house_villa',  type: 'Дом',      name: 'Коттедж №7 · Oakwood Villas',     price: 11500, income: 650,  gx: -11, gz: 8,   desc: 'Частный дом с зелёным газоном и забором в тихом секторе' },
-    { id: 'house_park',   type: 'Квартира', name: 'Кв. №48 · Emerald Park',          price: 14000, income: 820,  gx: -3,  gz: -9,  desc: 'Просторная квартира с видом на хвойный парк' },
-    { id: 'biz_wash',     type: 'Бизнес',   name: 'Детейлинг «Crystal Wash»',        price: 16500, income: 1050, gx: 5,   gz: 5,   desc: 'Автомойка и детейлинг-бокс в Vortex Industrial' },
-    { id: 'house_novo',   type: 'Дом',      name: 'Вилла №3 · Pine Creek (Novograd)',price: 21000, income: 1400, gx: 15,  gz: -6,  desc: 'Загородный коттедж с участком во втором городе' },
-    { id: 'biz_market',   type: 'Бизнес',   name: 'Маркет «Kiklaud 24/7»',           price: 25000, income: 1750, gx: 3,   gz: -4,  desc: 'Круглосуточный супермаркет в Skyline Ridge' },
-    { id: 'house_city',   type: 'Квартира', name: 'Пентхаус · Kiklaud Tower',        price: 38000, income: 2500, gx: 1,   gz: 2,   desc: 'Видовые апартаменты в сердце Kiklaud City' },
-    { id: 'biz_taxipark', type: 'Бизнес',   name: 'Филиал таксопарка · Novograd',    price: 55000, income: 4200, gx: 13,  gz: 4,   desc: 'Крупный таксопарк в городе Novograd за рекой' }
+    { id: 'house_south',  type: 'Квартира', name: '1-комн. кв. · Sunset Heights',       price: 3800000,  income: 1200,  gx: -2,  gz: 8,   desc: 'Уютная квартира в 5-этажной сталинке у южной набережной' },
+    { id: 'biz_coffee',   type: 'Бизнес',   name: 'Кофейня «Neon Bean» (1 этаж)',       price: 6500000,  income: 2600,  gx: -4,  gz: -2,  desc: 'Популярная кофейня на 1 этаже в Chrome Valley' },
+    { id: 'house_villa',  type: 'Дом',      name: 'Коттедж №7 · Oakwood Villas',        price: 9200000,  income: 3800,  gx: -11, gz: 8,   desc: 'Частный дом с зелёным газоном и забором в тихом секторе' },
+    { id: 'house_park',   type: 'Квартира', name: '3-комн. кв. · Emerald Park',         price: 12500000, income: 5200,  gx: -3,  gz: -9,  desc: 'Просторная квартира с видом на хвойный парк' },
+    { id: 'biz_wash',     type: 'Бизнес',   name: 'Детейлинг «Crystal Wash»',           price: 16000000, income: 7500,  gx: 5,   gz: 5,   desc: 'Автомойка и детейлинг-центр в Vortex Industrial' },
+    { id: 'house_novo',   type: 'Дом',      name: 'Вилла №3 · Pine Creek (Novograd)',   price: 21000000, income: 10500, gx: 15,  gz: -6,  desc: 'Загородный коттедж с участком во втором городе' },
+    { id: 'biz_market',   type: 'Бизнес',   name: 'Супермаркет «Kiklaud 24/7»',         price: 28000000, income: 14500, gx: 3,   gz: -4,  desc: 'Круглосуточный супермаркет в Skyline Ridge' },
+    { id: 'house_city',   type: 'Квартира', name: 'Пентхаус · Kiklaud Tower',           price: 36000000, income: 19000, gx: 1,   gz: 2,   desc: 'Видовые апартаменты в сердце Kiklaud City' },
+    { id: 'biz_taxipark', type: 'Бизнес',   name: 'Таксопарк · Novograd Fleet',         price: 48000000, income: 28000, gx: 13,  gz: 4,   desc: 'Крупный таксопарк во втором городе за рекой' }
 ];
 
 const BATTLEPASS_DB = [
-    { lvl: 1,  freeType: 'money', freeVal: 800,       freeLabel: '800 ₽',            premType: 'coins', premVal: 60,        premLabel: '60 KC' },
-    { lvl: 2,  freeType: 'coins', freeVal: 40,        freeLabel: '40 KC',            premType: 'money', premVal: 2500,      premLabel: '2 500 ₽' },
-    { lvl: 3,  freeType: 'money', freeVal: 1500,      freeLabel: '1 500 ₽',          premType: 'tune',  premVal: 'tint',    premLabel: 'Тонировка 95%' },
-    { lvl: 4,  freeType: 'coins', freeVal: 60,        freeLabel: '60 KC',            premType: 'money', premVal: 4000,      premLabel: '4 000 ₽' },
-    { lvl: 5,  freeType: 'money', freeVal: 2500,      freeLabel: '2 500 ₽',          premType: 'tune',  premVal: 'neon',    premLabel: 'Неон днища' },
-    { lvl: 6,  freeType: 'coins', freeVal: 80,        freeLabel: '80 KC',            premType: 'money', premVal: 5500,      premLabel: '5 500 ₽' },
-    { lvl: 7,  freeType: 'money', freeVal: 3500,      freeLabel: '3 500 ₽',          premType: 'tune',  premVal: 'spoiler', premLabel: 'Карбон-спойлер' },
-    { lvl: 8,  freeType: 'coins', freeVal: 100,       freeLabel: '100 KC',           premType: 'money', premVal: 7500,      premLabel: '7 500 ₽' },
-    { lvl: 9,  freeType: 'money', freeVal: 5000,      freeLabel: '5 000 ₽',          premType: 'coins', premVal: 180,       premLabel: '180 KC' },
-    { lvl: 10, freeType: 'car',   freeVal: 'rio',     freeLabel: 'Kia Rio X-Line',   premType: 'car',   premVal: 'camry',   premLabel: 'Toyota Camry XV70' },
-    { lvl: 11, freeType: 'coins', freeVal: 120,       freeLabel: '120 KC',           premType: 'money', premVal: 10000,     premLabel: '10 000 ₽' },
-    { lvl: 12, freeType: 'money', freeVal: 7000,      freeLabel: '7 000 ₽',          premType: 'coins', premVal: 250,       premLabel: '250 KC' },
-    { lvl: 13, freeType: 'coins', freeVal: 150,       freeLabel: '150 KC',           premType: 'money', premVal: 14000,     premLabel: '14 000 ₽' },
-    { lvl: 14, freeType: 'money', freeVal: 10000,     freeLabel: '10 000 ₽',         premType: 'coins', premVal: 350,       premLabel: '350 KC' },
-    { lvl: 15, freeType: 'car',   freeVal: 'octavia', freeLabel: 'Skoda Octavia A8', premType: 'car',   premVal: 'bmw5',    premLabel: 'BMW M5 F90' }
+    { lvl: 1,  freeType: 'money', freeVal: 12000,     freeLabel: '12 000 ₽',         premType: 'coins', premVal: 80,        premLabel: '80 KC' },
+    { lvl: 2,  freeType: 'coins', freeVal: 50,        freeLabel: '50 KC',            premType: 'money', premVal: 45000,     premLabel: '45 000 ₽' },
+    { lvl: 3,  freeType: 'money', freeVal: 25000,     freeLabel: '25 000 ₽',         premType: 'tune',  premVal: 'tint',    premLabel: 'Тонировка 95%' },
+    { lvl: 4,  freeType: 'coins', freeVal: 70,        freeLabel: '70 KC',            premType: 'money', premVal: 80000,     premLabel: '80 000 ₽' },
+    { lvl: 5,  freeType: 'money', freeVal: 40000,     freeLabel: '40 000 ₽',         premType: 'tune',  premVal: 'neon',    premLabel: 'Неон днища' },
+    { lvl: 6,  freeType: 'coins', freeVal: 90,        freeLabel: '90 KC',            premType: 'money', premVal: 120000,    premLabel: '120 000 ₽' },
+    { lvl: 7,  freeType: 'money', freeVal: 65000,     freeLabel: '65 000 ₽',         premType: 'tune',  premVal: 'spoiler', premLabel: 'Карбон-спойлер' },
+    { lvl: 8,  freeType: 'coins', freeVal: 120,       freeLabel: '120 KC',           premType: 'money', premVal: 180000,    premLabel: '180 000 ₽' },
+    { lvl: 9,  freeType: 'money', freeVal: 95000,     freeLabel: '95 000 ₽',         premType: 'coins', premVal: 220,       premLabel: '220 KC' },
+    { lvl: 10, freeType: 'car',   freeVal: 'granta',  freeLabel: 'Lada Granta FL',   premType: 'car',   premVal: 'octavia', premLabel: 'Skoda Octavia A8' },
+    { lvl: 11, freeType: 'coins', freeVal: 150,       freeLabel: '150 KC',           premType: 'money', premVal: 250000,    premLabel: '250 000 ₽' },
+    { lvl: 12, freeType: 'money', freeVal: 150000,    freeLabel: '150 000 ₽',        premType: 'coins', premVal: 300,       premLabel: '300 KC' },
+    { lvl: 13, freeType: 'coins', freeVal: 200,       freeLabel: '200 KC',           premType: 'money', premVal: 350000,    premLabel: '350 000 ₽' },
+    { lvl: 14, freeType: 'money', freeVal: 250000,    freeLabel: '250 000 ₽',        premType: 'coins', premVal: 450,       premLabel: '450 KC' },
+    { lvl: 15, freeType: 'car',   freeVal: 'rio',     freeLabel: 'Kia Rio X-Line',   premType: 'car',   premVal: 'camry',   premLabel: 'Toyota Camry XV70' }
 ];
 
 function getPlayerLevelInfo() {
@@ -96,7 +111,7 @@ function getCarTuning(carId) {
     return carTuningMap[carId];
 }
 
-const SAVE_KEY = 'kiklaud_rp_v15';
+const SAVE_KEY = 'kiklaud_rp_v16';
 
 function saveGameProgress() {
     try {
@@ -107,6 +122,7 @@ function saveGameProgress() {
             driverName, money, coins, playerXP, bpPremium,
             bpClaimedFree: bpClaimedFree.map(Number),
             bpClaimedPrem: bpClaimedPrem.map(Number),
+            kcShopOwned, rentedCarId,
             ownedEstateIds, pendingPassiveIncome, yandexMusicUrl, spotifyMusicUrl,
             bankDebt, fuel: Math.round(fuel * 10) / 10,
             driverRating, completedTrips, driverReviews: driverReviews.slice(0, 20),
@@ -132,6 +148,8 @@ function loadGameProgress() {
         if (typeof data.bpPremium === 'boolean') bpPremium = data.bpPremium;
         if (Array.isArray(data.bpClaimedFree)) bpClaimedFree = data.bpClaimedFree.map(Number);
         if (Array.isArray(data.bpClaimedPrem)) bpClaimedPrem = data.bpClaimedPrem.map(Number);
+        if (Array.isArray(data.kcShopOwned)) kcShopOwned = data.kcShopOwned;
+        if (typeof data.rentedCarId === 'string') rentedCarId = data.rentedCarId;
         if (Array.isArray(data.ownedEstateIds)) ownedEstateIds = data.ownedEstateIds;
         if (typeof data.pendingPassiveIncome === 'number') pendingPassiveIncome = data.pendingPassiveIncome;
         if (typeof data.yandexMusicUrl === 'string') yandexMusicUrl = data.yandexMusicUrl;
@@ -143,12 +161,12 @@ function loadGameProgress() {
         if (Array.isArray(data.driverReviews) && data.driverReviews.length > 0) driverReviews = data.driverReviews.slice(0, 20);
         if (data.carTuningMap && typeof data.carTuningMap === 'object') carTuningMap = data.carTuningMap;
         if (Array.isArray(data.ownedIds)) {
-            CARS_DB.forEach(c => { c.owned = data.ownedIds.includes(c.id) || c.id === 'granta'; });
+            CARS_DB.forEach(c => { c.owned = data.ownedIds.includes(c.id) || c.id === 'vaz2107'; });
         }
         if (data.carColors) {
             CARS_DB.forEach(c => { if (typeof data.carColors[c.id] === 'number') c.color = data.carColors[c.id]; });
         }
-        if (typeof data.activeCarId === 'string' && CARS_DB.some(c => c.id === data.activeCarId && c.owned)) {
+        if (typeof data.activeCarId === 'string' && CARS_DB.some(c => c.id === data.activeCarId && (c.owned || c.id === rentedCarId))) {
             activeCarId = data.activeCarId;
         }
         if (data.savedActiveOrder && typeof data.savedActiveOrder === 'object') {
@@ -293,12 +311,11 @@ function showToast(text, isGood = false) {
 // --- END WORLD PART 1 ---
 function buildCityEnvironment(scene, renderer) {
     const BLOCK_SIZE = 68;
-    const GRID_RADIUS = 19; // Расширенный мир 39 x 39 кварталов (2 города + пригород)
+    const GRID_RADIUS = 19;
     const CELLS = GRID_RADIUS * 2 + 1;
     const CITY_SPAN = BLOCK_SIZE * CELLS;
     const HALF_CITY = CITY_SPAN / 2;
 
-    // 1. ПРОЦЕДУРНЫЙ АСФАЛЬТ ДЛЯ 2-ПОЛОСНЫХ РАЙОННЫХ ДОРОГ (1024x1024)
     const c = document.createElement('canvas');
     c.width = 1024; c.height = 1024;
     const ctx = c.getContext('2d');
@@ -312,7 +329,6 @@ function buildCityEnvironment(scene, renderer) {
     rctx.fillStyle = '#888888';
     rctx.fillRect(0, 0, 1024, 1024);
 
-    // Мелкое реалистичное зерно битума
     for (let i = 0; i < 42000; i++) {
         const gx = Math.random() * 1024;
         const gy = Math.random() * 1024;
@@ -321,7 +337,6 @@ function buildCityEnvironment(scene, renderer) {
         ctx.fillRect(gx, gy, 1.2, 1.2);
     }
 
-    // Тонкие трещины
     for (let cr = 0; cr < 20; cr++) {
         let cx0 = Math.random() * 1024;
         let cy0 = Math.random() * 1024;
@@ -342,7 +357,6 @@ function buildCityEnvironment(scene, renderer) {
         ctx.stroke(); rctx.stroke();
     }
 
-    // Осевая прерывистая разметка 2-полосной дороги и пешеходные переходы
     const roadHalf = 148;
     ctx.fillStyle = 'rgba(248, 250, 252, 0.88)';
     for (let s = roadHalf + 48; s < 1024 - roadHalf - 48; s += 44) {
@@ -352,13 +366,11 @@ function buildCityEnvironment(scene, renderer) {
         ctx.fillRect(1020, s, 4, 22);
     }
 
-    // Стоп-линии
     ctx.fillRect(roadHalf + 42, 4, 4, roadHalf - 10);
     ctx.fillRect(1024 - roadHalf - 46, 4, 4, roadHalf - 10);
     ctx.fillRect(roadHalf + 42, 1024 - roadHalf + 6, 4, roadHalf - 10);
     ctx.fillRect(1024 - roadHalf - 46, 1024 - roadHalf + 6, 4, roadHalf - 10);
 
-    // Зебра
     for (let z = 12; z < roadHalf - 10; z += 22) {
         ctx.fillRect(roadHalf + 8, z, 30, 10);
         ctx.fillRect(1024 - roadHalf - 38, z, 30, 10);
@@ -380,18 +392,12 @@ function buildCityEnvironment(scene, renderer) {
 
     const ground = new THREE.Mesh(
         new THREE.PlaneGeometry(CITY_SPAN, CITY_SPAN),
-        new THREE.MeshStandardMaterial({
-            map: groundTex,
-            roughnessMap: roughTex,
-            roughness: 0.48,
-            metalness: 0.36
-        })
+        new THREE.MeshStandardMaterial({ map: groundTex, roughnessMap: roughTex, roughness: 0.48, metalness: 0.36 })
     );
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     scene.add(ground);
 
-    // 2. ТРОТУАРНАЯ ПЛИТКА И ГРАНИТНЫЕ БОРДЮРЫ
     const tileCanvas = document.createElement('canvas');
     tileCanvas.width = 128; tileCanvas.height = 128;
     const tctx = tileCanvas.getContext('2d');
@@ -412,7 +418,6 @@ function buildCityEnvironment(scene, renderer) {
     const graniteCurbMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.55, metalness: 0.25 });
     const portalSteelMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.22 });
 
-    // 3. ГЛАВНОЕ МЕЖДУГОРОДНЕЕ ШОССЕ (KIKLAUD CITY <-> NOVOGRAD CENTER) ПО ОСИ Z = BLOCK_SIZE / 2
     const HIGHWAY_GZ = 0;
     const HIGHWAY_Z = HIGHWAY_GZ * BLOCK_SIZE + BLOCK_SIZE / 2;
     const hwyOverlay = new THREE.Mesh(
@@ -423,18 +428,13 @@ function buildCityEnvironment(scene, renderer) {
     hwyOverlay.position.set(0, 0.025, HIGHWAY_Z);
     scene.add(hwyOverlay);
 
-    // Двойная жёлтая сплошная по центру главного шоссе
     [-0.25, 0.25].forEach(offZ => {
-        const dblLine = new THREE.Mesh(
-            new THREE.PlaneGeometry(CITY_SPAN - 40, 0.18),
-            new THREE.MeshBasicMaterial({ color: 0xfacc15 })
-        );
+        const dblLine = new THREE.Mesh(new THREE.PlaneGeometry(CITY_SPAN - 40, 0.18), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
         dblLine.rotation.x = -Math.PI / 2;
         dblLine.position.set(0, 0.04, HIGHWAY_Z + offZ);
         scene.add(dblLine);
     });
 
-    // 4. РЕКА МЕЖДУ ДВУМЯ ГОРОДАМИ И 6 МОСТОВ
     const RIVER_GX = 7;
     const RIVER_X = RIVER_GX * BLOCK_SIZE;
     const RIVER_WIDTH = 42;
@@ -476,7 +476,7 @@ function buildCityEnvironment(scene, renderer) {
 
     const salonDarkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.7, roughness: 0.25 });
 
-    // 5. БАЗА ТАКСОПАРКА «KIKLAUD TAXI BASE» (СТАРТОВАЯ ТОЧКА ИГРОКА)
+    // БАЗА ТАКСОПАРКА (СТАРТ)
     const TAXI_BASE_GX = -2, TAXI_BASE_GZ = 2;
     const taxiBaseCenter = {
         x: TAXI_BASE_GX * BLOCK_SIZE,
@@ -498,7 +498,6 @@ function buildCityEnvironment(scene, renderer) {
     tbSign.position.set(taxiBaseCenter.x, 10.2, taxiBaseCenter.z - 4.8);
     scene.add(tbLot, tbOffice, tbRoofStripe, tbSign);
 
-    // Парковочные места с разметкой на территории таксопарка
     for (let slot = -14; slot <= 14; slot += 7) {
         const line = new THREE.Mesh(new THREE.PlaneGeometry(0.25, 8), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
         line.rotation.x = -Math.PI / 2;
@@ -506,7 +505,29 @@ function buildCityEnvironment(scene, renderer) {
         scene.add(line);
     }
 
-    // 6. ГЛАВНЫЙ АВТОСАЛОН «KIKLAUD MOTORS» В ЦЕНТРЕ KIKLAUD CITY
+    // ЗДАНИЕ КАРШЕРИНГА «KIKLAUD DRIVE» (ПОМИНУТНАЯ АРЕНДА АВТО ПОД ТАКСИ)
+    const CS_GX = -3, CS_GZ = 2;
+    const carsharingCenter = {
+        x: CS_GX * BLOCK_SIZE,
+        z: CS_GZ * BLOCK_SIZE,
+        name: 'Каршеринг Kiklaud Drive'
+    };
+    const csLot = new THREE.Mesh(new THREE.BoxGeometry(44, 0.24, 44), new THREE.MeshStandardMaterial({ color: 0x1e1b2e, roughness: 0.6 }));
+    csLot.position.set(carsharingCenter.x, 0.12, carsharingCenter.z);
+    const csOffice = new THREE.Mesh(new THREE.BoxGeometry(28, 8.0, 16), salonDarkMat);
+    csOffice.position.set(carsharingCenter.x, 4.0, carsharingCenter.z - 10);
+    const csNeon = new THREE.Mesh(new THREE.BoxGeometry(28.6, 0.45, 16.6), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
+    csNeon.position.set(carsharingCenter.x, 8.1, carsharingCenter.z - 10);
+    const csSign = new THREE.Mesh(
+        new THREE.PlaneGeometry(23, 5.0),
+        new THREE.MeshBasicMaterial({ map: createSignBoardTex('#4c0519', '#fb7185', 'KIKLAUD DRIVE', 'КАРШЕРИНГ И АРЕНДА ТАКСИ') })
+    );
+    csSign.position.set(carsharingCenter.x, 10.8, carsharingCenter.z - 1.8);
+    const csZoneRing = new THREE.Mesh(new THREE.RingGeometry(4.2, 5.5, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xf43f5e, side: THREE.DoubleSide }));
+    csZoneRing.position.set(carsharingCenter.x, 0.28, carsharingCenter.z + 16.0);
+    scene.add(csLot, csOffice, csNeon, csSign, csZoneRing);
+
+    // ГЛАВНЫЙ АВТОСАЛОН «KIKLAUD MOTORS»
     const SALON_GX = -1, SALON_GZ = -1;
     const salonCenter = { x: SALON_GX * BLOCK_SIZE, z: SALON_GZ * BLOCK_SIZE, name: 'Автосалон Kiklaud Motors' };
     const salonGlassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.85, roughness: 0.08, transparent: true, opacity: 0.52 });
@@ -524,7 +545,7 @@ function buildCityEnvironment(scene, renderer) {
     salonZoneRing.position.set(salonCenter.x, 0.28, salonCenter.z + 18.0);
     scene.add(salonBase, salonHall, salonRoof, salonNeonTrim, salonSignMesh, salonZoneRing);
 
-    // 7. ГЛАВНОЕ АГЕНТСТВО НЕДВИЖИМОСТИ «KIKLAUD ESTATE» В ЦЕНТРЕ KIKLAUD CITY
+    // АГЕНТСТВО НЕДВИЖИМОСТИ «KIKLAUD ESTATE»
     const ESTATE_HUB_GX = 1, ESTATE_HUB_GZ = -1;
     const estateCenter = { x: ESTATE_HUB_GX * BLOCK_SIZE, z: ESTATE_HUB_GZ * BLOCK_SIZE, name: 'Агентство недвижимости Kiklaud Estate' };
     const estTower = new THREE.Mesh(new THREE.BoxGeometry(28, 42, 26), new THREE.MeshStandardMaterial({ color: 0x064e3b, metalness: 0.78, roughness: 0.18 }));
@@ -542,7 +563,7 @@ function buildCityEnvironment(scene, renderer) {
     estZoneRing.position.set(estateCenter.x, 0.28, estateCenter.z + 18.0);
     scene.add(estTower, estPodium, estNeon, estSignMesh, estZoneRing);
 
-    // 8. АЗС И БОКСЫ СТО (В ОБОИХ ГОРОДАХ)
+    // АЗС И СТО
     const gasStations = [
         { x: -BLOCK_SIZE, z: BLOCK_SIZE, name: 'АЗС Kiklaud City' },
         { x: -8 * BLOCK_SIZE, z: -8 * BLOCK_SIZE, name: 'АЗС Emerald Park' },
@@ -560,7 +581,7 @@ function buildCityEnvironment(scene, renderer) {
     ];
 
     const roofOrangeMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.35, metalness: 0.4 });
-    const gasSignTex = createSignBoardTex('#431407', '#fb923c', 'KIKLAUD FUEL', 'АИ-95 · АИ-100 · ДТ');
+    const gasSignTex = createSignBoardTex('#431407', '#fb923c', 'KIKLAUD FUEL', 'АИ-95 · АИ-100 · ДТ (65 ₽/Л)');
     const stoSignTex = createSignBoardTex('#082f49', '#38bdf8', 'TUNING GARAGE', 'ЧИП-ТЮНИНГ · ПОДВЕСКА · СТАЙЛИНГ');
 
     gasStations.forEach(gs => {
@@ -606,8 +627,7 @@ function buildCityEnvironment(scene, renderer) {
         scene.add(ring, pillar);
         estateMarkers.push({ id: est.id, x: ex, z: ez, item: est });
     });
-// --- END WORLD PART 2 ---
-    // 9. ФАСАДЫ ДОМОВ (НЕБОСКРЁБЫ, СТАЛИНКИ, 9-ЭТАЖКИ, ЧАСТНЫЕ ДОМА, СТРОЙКА)
+
     function makeFacadeWithGlow(baseColor, glassDark, glassLit, frameColor) {
         const fc = document.createElement('canvas'); fc.width = 256; fc.height = 512;
         const fctx = fc.getContext('2d');
@@ -715,7 +735,6 @@ function buildCityEnvironment(scene, renderer) {
     const buildingFootprints = [];
     const roadWorks = [];
 
-    // 10. 15 УНИКАЛЬНЫХ РАЙОНОВ В ДВУХ ГОРОДАХ (KIKLAUD И NOVOGRAD)
     function getDistrictName(gx, gz) {
         if (gx > RIVER_GX) {
             if (gx <= 13 && Math.abs(gz) <= 4) return 'Novograd Center';
@@ -745,7 +764,6 @@ function buildCityEnvironment(scene, renderer) {
         buildingFootprints.push({ x, z, w, d, isPark: false });
     }
 
-    // УЧАСТКИ ДОРОЖНЫХ РАБОТ (РЕМОНТ ДОРОГИ С КОНУСАМИ И БЛОКАМИ)
     const workSpots = [
         { gx: -3, gz: -1, laneOffset: 3.4 },
         { gx: 2,  gz: 3,  laneOffset: -3.4 },
@@ -795,7 +813,6 @@ function buildCityEnvironment(scene, renderer) {
                     area: areaName, gx, gz
                 });
 
-                // 3-СЕКЦИОННЫЕ СВЕТОФОРЫ (ВЕРХ КРАСНЫЙ, СЕРЕДИНА ЖЁЛТЫЙ, НИЗ ЗЕЛЁНЫЙ) НА КЛЮЧЕВЫХ ПЕРЕКРЁСТКАХ
                 const needLight = (Math.abs(gx) <= 5 && Math.abs(gz) <= 5 && (gx + gz) % 2 === 0) || (gz === HIGHWAY_GZ && gx % 2 === 0) || (gx >= 9 && gx <= 14 && Math.abs(gz) <= 4 && (gx + gz) % 2 === 0);
                 if (needLight && Math.abs(rx - RIVER_X) > 18) {
                     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 5.2, 6), portalSteelMat);
@@ -836,9 +853,13 @@ function buildCityEnvironment(scene, renderer) {
             if ((gx + gz) % 2 === 0) sign60List.push({ x: cx + 24.2, z: cz + 23.5 });
             else signPedList.push({ x: cx + 24.2, z: cz + 23.5 });
 
-            // Пропускаем кварталы с уникальными зданиями
             if (gx === TAXI_BASE_GX && gz === TAXI_BASE_GZ) {
                 colliders.push({ minX: cx - 14, maxX: cx + 14, minZ: cz - 19, maxZ: cz - 5 });
+                buildingFootprints.push({ x: cx, z: cz, w: 44, d: 44, isPark: false });
+                continue;
+            }
+            if (gx === CS_GX && gz === CS_GZ) {
+                colliders.push({ minX: cx - 14, maxX: cx + 14, minZ: cz - 18, maxZ: cz - 2 });
                 buildingFootprints.push({ x: cx, z: cz, w: 44, d: 44, isPark: false });
                 continue;
             }
@@ -858,14 +879,12 @@ function buildCityEnvironment(scene, renderer) {
             const hash = Math.abs(gx * 17 + gz * 23);
             const hasEstateHere = ESTATE_DB.some(e => e.gx === gx && e.gz === gz);
 
-            // АВТОБУСНЫЕ ОСТАНОВКИ ВДОЛЬ УЛИЦ
             if (hash % 4 === 1 && !isPrivateSector) {
                 busStopList.push({ x: cx, z: cz + 23.2 });
                 benchList.push({ x: cx, z: cz + 23.4 });
                 binList.push({ x: cx + 3.2, z: cz + 23.4 });
             }
 
-            // ЗАБОРЫ ВОКРУГ ДВОРОВ И ЧАСТНЫХ УЧАСТКОВ (С ПРОЁМОМ ДЛЯ ВЪЕЗДА)
             if (!hasEstateHere && (isPrivateSector || hash % 3 === 0)) {
                 fenceHList.push({ x: cx, z: cz - 23.5, w: 46 });
                 fenceHList.push({ x: cx - 14, z: cz + 23.5, w: 18 });
@@ -875,7 +894,6 @@ function buildCityEnvironment(scene, renderer) {
             }
 
             if (isPrivateSector) {
-                // ЧАСТНЫЕ ДОМА С СОБСТВЕННЫМИ ГАЗОНАМИ, ЁЛКАМИ И СКАМЕЙКАМИ
                 buildingFootprints.push({ x: cx, z: cz, w: 46, d: 46, isPark: true });
                 queueBuilding(cx - 8, cz - 6, 13, 12, 7.5 + (hash % 3), 4, true);
                 queueBuilding(cx + 9, cz + 7, 12, 11, 7.0 + (hash % 3), 4, true);
@@ -884,14 +902,13 @@ function buildCityEnvironment(scene, renderer) {
                 pineTier2List.push({ x: cx + 11, z: cz - 11 }, { x: cx - 12, z: cz + 11 });
                 benchList.push({ x: cx - 2, z: cz + 12 });
             } else if (areaName === 'Kiklaud City' || areaName === 'Novograd Center' || areaName === 'Skyline Ridge') {
-                // ДЕЛОВОЙ ЦЕНТР + СТРОЯЩИЕСЯ НЕБОСКРЁБЫ
                 if (!hasEstateHere && hash % 6 === 0) {
                     buildingFootprints.push({ x: cx, z: cz, w: 46, d: 46, isPark: true });
                     pineTrunkList.push({ x: cx - 10, z: cz - 10 }, { x: cx + 10, z: cz + 10 });
                     pineTier1List.push({ x: cx - 10, z: cz - 10 }, { x: cx + 10, z: cz + 10 });
                     pineTier2List.push({ x: cx - 10, z: cz - 10 }, { x: cx + 10, z: cz + 10 });
                 } else if (hash % 5 === 2 && !hasEstateHere) {
-                    queueBuilding(cx, cz - 2, 22, 22, 54 + (hash % 24), 5, false); // Стройка с башенным краном
+                    queueBuilding(cx, cz - 2, 22, 22, 54 + (hash % 24), 5, false);
                 } else if (hash % 3 === 0) {
                     queueBuilding(cx, cz - 2, 24, 24, 76 + (hash % 46), 0, false);
                     queueBuilding(cx + 13, cz + 11, 14, 14, 34 + (hash % 18), 0, false);
@@ -900,7 +917,6 @@ function buildCityEnvironment(scene, renderer) {
                     queueBuilding(cx + 11, cz - 2, 18, 22, 42 + (hash % 22), 3, false);
                 }
             } else {
-                // СПАЛЬНЫЕ РАЙОНЫ: 5-ЭТАЖКИ СТАЛИНКИ, 9-ЭТАЖКИ, ДВОРОВЫЕ ЛАВОЧКИ, УРНЫ, МУСОРНЫЕ БАКИ И СТРОЙКИ
                 if (!hasEstateHere && hash % 5 === 0) {
                     buildingFootprints.push({ x: cx, z: cz, w: 46, d: 46, isPark: true });
                     for (let tx = -1; tx <= 1; tx += 2) for (let tz = -1; tz <= 1; tz += 2) {
@@ -916,17 +932,16 @@ function buildCityEnvironment(scene, renderer) {
                     benchList.push({ x: cx, z: cz });
                     binList.push({ x: cx + 2.2, z: cz });
                 } else if (hash % 7 === 3 && !hasEstateHere) {
-                    queueBuilding(cx - 4, cz - 4, 22, 18, 28 + (hash % 14), 5, false); // Строящийся жилой дом
+                    queueBuilding(cx - 4, cz - 4, 22, 18, 28 + (hash % 14), 5, false);
                 } else {
                     const isStalinka = (areaName === 'Old Brickyard' || areaName === 'Sunset Heights' || hash % 2 === 0);
-                    const h1 = isStalinka ? (15 + (hash % 4)) : (27 + (hash % 6)); // 5 этажей (~16м) или 9 этажей (~29м)
+                    const h1 = isStalinka ? (15 + (hash % 4)) : (27 + (hash % 6));
                     const h2 = isStalinka ? (15 + ((hash + 1) % 4)) : (26 + ((hash + 1) % 6));
                     const st1 = isStalinka ? 1 : 2;
                     const st2 = isStalinka ? 3 : 2;
                     queueBuilding(cx - 10, cz - 8, 21, 14, h1, st1, isStalinka);
                     queueBuilding(cx + 10, cz + 7, 20, 14, h2, st2, isStalinka);
 
-                    // Дворовые скамейки, урны и мусорные баки около подъездов
                     benchList.push({ x: cx - 10, z: cz + 1.2 }, { x: cx + 10, z: cz - 1.5 });
                     binList.push({ x: cx - 7.8, z: cz + 1.2 }, { x: cx + 12.2, z: cz - 1.5 });
                     dumpsterList.push({ x: cx + 17.5, z: cz - 17.5 }, { x: cx + 19.2, z: cz - 17.5 });
@@ -1000,7 +1015,6 @@ function buildCityEnvironment(scene, renderer) {
         scene.add(rm);
     }
 
-    // Деревья и Ёлки
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3e2723 });
     if (treeTrunkList.length > 0) {
         const tm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.25, 0.38, 3.0, 6), trunkMat, treeTrunkList.length);
@@ -1020,11 +1034,10 @@ function buildCityEnvironment(scene, renderer) {
             dummy.position.set(t.x, 1.3, t.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); ptm.setMatrixAt(idx, dummy.matrix);
             dummy.position.set(t.x, 3.6, t.z); dummy.updateMatrix(); pt1.setMatrixAt(idx, dummy.matrix);
             dummy.position.set(t.x, 5.5, t.z); dummy.updateMatrix(); pt2.setMatrixAt(idx, dummy.matrix);
-        });
+            });
         scene.add(ptm, pt1, pt2);
     }
 
-    // Скамейки, урны, мусорные баки и автобусные остановки
     if (benchList.length > 0) {
         const bm = new THREE.InstancedMesh(new THREE.BoxGeometry(2.1, 0.52, 0.65), new THREE.MeshStandardMaterial({ color: 0x92400e }), benchList.length);
         benchList.forEach((b, idx) => { dummy.position.set(b.x, 0.48, b.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); bm.setMatrixAt(idx, dummy.matrix); });
@@ -1074,5 +1087,7 @@ function buildCityEnvironment(scene, renderer) {
         scene.add(sped);
     }
 
-    return { BLOCK_SIZE, GRID_RADIUS, HALF_CITY, RIVER_GX, RIVER_X, RIVER_WIDTH, BRIDGE_GZ_LIST, HIGHWAY_Z, taxiBaseCenter, salonCenter, estateCenter, gasStations, tuningStations, estateMarkers, roadWorks, colliders, roadNodes, trafficLights, buildingFootprints };
+    return { BLOCK_SIZE, GRID_RADIUS, HALF_CITY, RIVER_GX, RIVER_X, RIVER_WIDTH, BRIDGE_GZ_LIST, HIGHWAY_Z, taxiBaseCenter, carsharingCenter, salonCenter, estateCenter, gasStations, tuningStations, estateMarkers, roadWorks, colliders, roadNodes, trafficLights, buildingFootprints };
 }
+
+    
