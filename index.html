@@ -344,7 +344,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #070b14; f
 .fmap-btn.sto { background: #0284c7; border-color: #7dd3fc; }
 .fullmap-workspace { flex: 1; display: flex; gap: 12px; min-height: 0; }
 .map-legend-sidebar {
-    width: 225px; background: rgba(15, 23, 42, 0.94); border: 1px solid rgba(255,255,255,0.16);
+    width: 235px; background: rgba(15, 23, 42, 0.94); border: 1px solid rgba(255,255,255,0.16);
     border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto;
 }
 .legend-title { font-size: 11px; font-weight: 900; color: #facc15; letter-spacing: 0.6px; border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 6px; }
@@ -454,7 +454,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #070b14; f
 <div id="fullmap-modal">
     <div class="fullmap-header">
         <div>
-            <strong style="color:#facc15; font-size:14px;">НАВИГАТОР KIKLAUD RP · 10 РАЙОНОВ</strong>
+            <strong style="color:#facc15; font-size:14px;">НАВИГАТОР KIKLAUD RP · 2 ГОРОДА И 15 РАЙОНОВ</strong>
             <div style="font-size:11px; color:#94a3b8;">Нажмите на объект в списке слева или на любую дорогу на карте</div>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
@@ -467,24 +467,31 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #070b14; f
     <div class="fullmap-workspace">
         <div class="map-legend-sidebar">
             <div class="legend-title">ОБОЗНАЧЕНИЯ НА КАРТЕ</div>
+            <div class="legend-row" onclick="routeToTaxiBase()"><span class="leg-dot" style="background:#eab308;"></span><span>База Таксопарка (Старт)</span></div>
             <div class="legend-row" onclick="routeToSalonBuilding()"><span class="leg-dot" style="background:#a855f7;"></span><span>Автосалон Kiklaud Motors</span></div>
             <div class="legend-row" onclick="routeToNearestEstateCenter()"><span class="leg-dot" style="background:#22c55e;"></span><span>Агентство недвижимости</span></div>
             <div class="legend-row" onclick="routeToNearestTuning()"><span class="leg-dot" style="background:#0284c7;"></span><span>Боксы СТО (Тюнинг авто)</span></div>
             <div class="legend-row" onclick="routeToNearestGas()"><span class="leg-dot" style="background:#f97316;"></span><span>Автозаправки (АЗС)</span></div>
-            <div class="legend-row"><span class="leg-dot" style="background:#facc15;"></span><span>Покупаемые бизнесы</span></div>
             <div class="legend-row"><span class="leg-dot" style="background:#38bdf8;"></span><span>Ваш автомобиль</span></div>
-            <div class="legend-title" style="margin-top:6px;">РАЙОНЫ ГОРОДА</div>
-            <div style="font-size:10px; color:#94a3b8; line-height:1.55;">
+            <div class="legend-title" style="margin-top:6px;">РАЙОНЫ И ГОРОДА (15)</div>
+            <div style="font-size:10px; color:#94a3b8; line-height:1.5;">
+                <strong style="color:#facc15;">ГОРОД KIKLAUD:</strong><br>
                 • <strong style="color:#fff;">Kiklaud City</strong> — Центр<br>
-                • <strong style="color:#fff;">Neon Hills</strong> — Северные холмы<br>
-                • <strong style="color:#fff;">Cyber Docks</strong> — Речной порт<br>
-                • <strong style="color:#fff;">Emerald Park</strong> — Парковый район<br>
+                • <strong style="color:#fff;">Emerald Park</strong> — Парк и ёлки<br>
+                • <strong style="color:#fff;">Neon Hills</strong> — Северные высотки<br>
+                • <strong style="color:#fff;">Skyline Ridge</strong> — Деловой хребет<br>
+                • <strong style="color:#fff;">Old Brickyard</strong> — 5-этажки сталинки<br>
+                • <strong style="color:#fff;">Chrome Valley</strong> — 9-этажки и дворы<br>
+                • <strong style="color:#fff;">Oakwood Villas</strong> — Частные дома<br>
                 • <strong style="color:#fff;">Sunset Heights</strong> — Южный берег<br>
-                • <strong style="color:#fff;">Old Brickyard</strong> — Старый квартал<br>
-                • <strong style="color:#fff;">Chrome Valley</strong> — Западная долина<br>
                 • <strong style="color:#fff;">Vortex Industrial</strong> — Промзона<br>
                 • <strong style="color:#fff;">Crystal Bay</strong> — Набережная<br>
-                • <strong style="color:#fff;">Skyline Ridge</strong> — Высотный хребет
+                <strong style="color:#38bdf8;">ГОРОД NOVOGRAD (ЗА РЕКОЙ):</strong><br>
+                • <strong style="color:#fff;">Novograd Center</strong> — Центр<br>
+                • <strong style="color:#fff;">Cyber Docks</strong> — Порт и склады<br>
+                • <strong style="color:#fff;">Pine Creek</strong> — Коттеджи и хвойный лес<br>
+                • <strong style="color:#fff;">Amber Quarters</strong> — Жилые кварталы<br>
+                • <strong style="color:#fff;">North Horizon</strong> — Северный выезд
             </div>
         </div>
         <div class="fullmap-canvas-box">
@@ -513,7 +520,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #070b14; f
                 <div><strong>КАРЬЕРА В КИКЛАУД ПРО</strong><div style="font-size:11px; color:#94a3b8;">Заказы на линии, Battle Pass, недвижимость и бизнесы</div></div>
             </div>
             <div class="opt-card" id="mode-freeroam" onclick="setGameMode('freeroam')">
-                <div><strong>СВОБОДНАЯ ЕЗДА</strong><div style="font-size:11px; color:#94a3b8;">Огромный мегаполис с 10 районами и развязками</div></div>
+                <div><strong>СВОБОДНАЯ ЕЗДА</strong><div style="font-size:11px; color:#94a3b8;">Два города, шоссе, 15 районов и частный сектор</div></div>
             </div>
             <div class="opt-card" id="mode-timeattack" onclick="setGameMode('timeattack')">
                 <div><strong>ЧЕКПОИНТЫ НА ВРЕМЯ</strong><div style="font-size:11px; color:#94a3b8;">Скоростные заезды по точкам города</div></div>
@@ -553,7 +560,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #070b14; f
                 <div><strong>УЛЬТРА</strong><div style="font-size:11px; color:#94a3b8;">Максимальное разрешение, тени и дальность</div></div>
             </div>
             <div class="opt-card selected" data-preset="high" onclick="applyGraphicsPreset('high')">
-                <div><strong>СТАРШЕ</strong><div style="font-size:11px; color:#94a3b8;">Мягкие тени, реалистичный свет</div></div>
+                <div><strong>ВЫСОКОЕ</strong><div style="font-size:11px; color:#94a3b8;">Мягкие тени, реалистичный свет</div></div>
             </div>
             <div class="opt-card" data-preset="medium" onclick="applyGraphicsPreset('medium')">
                 <div><strong>СРЕДНЕЕ</strong><div style="font-size:11px; color:#94a3b8;">Оптимизированное освещение без теней</div></div>
@@ -604,7 +611,7 @@ window.addEventListener('error', function(e) {
     box.textContent += 'ОШИБКА: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')\n';
 });
 </script>
-<script src="world.js?v=14"></script>
-<script src="game.js?v=14"></script>
+<script src="world.js?v=15"></script>
+<script src="game.js?v=15"></script>
 </body>
 </html>
