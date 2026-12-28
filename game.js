@@ -49,10 +49,10 @@ function initGameLoop() {
     }
 
     const skyPresets = [
-        { top: '#1e3a8a', mid: '#60a5fa', bot: '#fde68a', fog: 0x93c5fd, sunCol: 0xfff7ed, sunInt: 2.0, hemiInt: 1.2 },   // 0: День
-        { top: '#0f172a', mid: '#334155', bot: '#ea580c', fog: 0x475569, sunCol: 0xfdba74, sunInt: 1.55, hemiInt: 0.88 }, // 1: Вечер / Закат
-        { top: '#020617', mid: '#0f172a', bot: '#1e293b', fog: 0x091124, sunCol: 0x7dd3fc, sunInt: 0.72, hemiInt: 0.55 }, // 2: Ночь
-        { top: '#1e1b4b', mid: '#4f46e5', bot: '#fb923c', fog: 0x64748b, sunCol: 0xfed7aa, sunInt: 1.45, hemiInt: 0.85 }  // 3: Рассвет
+        { top: '#1e3a8a', mid: '#60a5fa', bot: '#fde68a', fog: 0x93c5fd, sunCol: 0xfff7ed, sunInt: 2.0, hemiInt: 1.2 },
+        { top: '#0f172a', mid: '#334155', bot: '#ea580c', fog: 0x475569, sunCol: 0xfdba74, sunInt: 1.55, hemiInt: 0.88 },
+        { top: '#020617', mid: '#0f172a', bot: '#1e293b', fog: 0x091124, sunCol: 0x7dd3fc, sunInt: 0.72, hemiInt: 0.55 },
+        { top: '#1e1b4b', mid: '#4f46e5', bot: '#fb923c', fog: 0x64748b, sunCol: 0xfed7aa, sunInt: 1.45, hemiInt: 0.85 }
     ];
 
     scene.background = new THREE.Color(skyPresets[0].fog);
@@ -61,7 +61,7 @@ function initGameLoop() {
         new THREE.MeshBasicMaterial({ map: createSkyTexture(skyPresets[0].top, skyPresets[0].mid, skyPresets[0].bot), side: THREE.BackSide, depthWrite: false, fog: false })
     );
     scene.add(skyDome);
-    scene.fog = new THREE.FogExp2(skyPresets[0].fog, 0.00075);
+    scene.fog = new THREE.FogExp2(skyPresets[0].fog, 0.00065);
 
     const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 2900);
 
@@ -78,7 +78,6 @@ function initGameLoop() {
     dirLight.shadow.camera.top = d; dirLight.shadow.camera.bottom = -d;
     scene.add(dirLight);
 
-    // АВТОМАТИЧЕСКИЕ ИГРОВЫЕ ЧАСЫ (СТАРТ В 08:00 УТРА, 1 ИГРОВОЙ ЧАС = 45 СЕК РЕАЛЬНОГО ВРЕМЕНИ)
     let gameMinutes = 8 * 60;
     let lastSkyPhase = -1;
 
@@ -89,10 +88,11 @@ function initGameLoop() {
         const clockEl = document.getElementById('hud-clock');
         if (clockEl) clockEl.textContent = String(hrs).padStart(2, '0') + ':' + String(mins).padStart(2, '0');
 
-        let phaseIdx = 0; // День (08:00 - 17:59)
-        if (hrs >= 18 && hrs < 21) phaseIdx = 1;      // Вечер (18:00 - 20:59)
-        else if (hrs >= 21 || hrs < 5) phaseIdx = 2;  // Ночь (21:00 - 04:59)
-        else if (hrs >= 5 && hrs < 8) phaseIdx = 3;   // Рассвет (05:00 - 07:59)
+        if (activeInterior) return;
+        let phaseIdx = 0;
+        if (hrs >= 18 && hrs < 21) phaseIdx = 1;
+        else if (hrs >= 21 || hrs < 5) phaseIdx = 2;
+        else if (hrs >= 5 && hrs < 8) phaseIdx = 3;
 
         if (phaseIdx !== lastSkyPhase) {
             lastSkyPhase = phaseIdx;
@@ -108,7 +108,12 @@ function initGameLoop() {
     }
 
     const world = buildCityEnvironment(scene, renderer);
-    const { BLOCK_SIZE, GRID_RADIUS, HALF_CITY, RIVER_GX, RIVER_X, RIVER_WIDTH, BRIDGE_GZ_LIST, HIGHWAY_Z, taxiBaseCenter, carsharingCenter, salonCenter, estateCenter, gasStations, tuningStations, estateMarkers, roadWorks, colliders, roadNodes, trafficLights, buildingFootprints } = world;
+    const {
+        BLOCK_SIZE, GRID_RADIUS, HALF_CITY, RIVER_GX, RIVER_X, RIVER_WIDTH, BRIDGE_GZ_LIST,
+        HIGHWAY_Z, NORTH_HWY_X, INTERIOR_Y, interiorRoomGroup, interiorDoors,
+        taxiBaseCenter, cityHallDoor, carsharingDoor, salonDoor, estateDoor, hospitalDoor, schoolDoor, collegeDoor, logisticsDoor,
+        gasStations, tuningStations, colliders, roadNodes, trafficLights, buildingFootprints
+    } = world;
 
     function createSideCheckersTexture() {
         const c = document.createElement('canvas'); c.width = 256; c.height = 64;
@@ -360,8 +365,8 @@ function initGameLoop() {
         roofPanel.scale.set(isSuv ? 1.15 : 1.0, 1, isSuv ? 2.2 : 1.0);
 
         const isLuxury = car.tariff === 'Бизнес' || car.tariff === 'Премиум';
-        sideDecals.forEach(d => { d.visible = !isLuxury; });
-        taxiSign.visible = !isLuxury;
+        sideDecals.forEach(d => { d.visible = !isLuxury && currentJobId === 'taxi'; });
+        taxiSign.visible = !isLuxury && currentJobId === 'taxi';
         taxiSign.position.set(0, isSuv ? 2.02 : 1.65, -0.18);
 
         const tune = getCarTuning(car.id);
@@ -537,15 +542,186 @@ function initGameLoop() {
         return person;
     }
 
+    // МОДЕЛЬ ПЕРСОНАЖА ИГРОКА ДЛЯ ПЕШЕГО РЕЖИМА И ИНТЕРЬЕРОВ
+    const playerPedMesh = createHumanMesh(0x0284c7, 0x0f172a, 0x271c19, false);
+    playerPedMesh.visible = false;
+    scene.add(playerPedMesh);
+
+    let isOnFoot = false;
+    let playerHeading = 0;
+    let activeInterior = null;
+    let savedOutdoorPos = { x: 0, y: 0.22, z: 0 };
+
+    window.toggleVehicleOnFoot = function() {
+        if (activeInterior) { showToast('СНАЧАЛА ВЫЙДИТЕ ИЗ ЗДАНИЯ НА УЛИЦУ'); return; }
+        if (!isOnFoot) {
+            if (Math.abs(speed) > 1.5) { showToast('ОСТАНОВИТЕ АВТОМОБИЛЬ ПЕРЕД ВЫХОДОМ'); return; }
+            speed = 0;
+            isOnFoot = true;
+            playerHeading = heading;
+            playerPedMesh.position.set(carGroup.position.x - Math.cos(heading) * 2.1, 0.22, carGroup.position.z + Math.sin(heading) * 2.1);
+            playerPedMesh.rotation.y = playerHeading;
+            playerPedMesh.visible = true;
+            exteriorBodyGroup.visible = true;
+            document.getElementById('btn-toggle-vehicle').textContent = '🚘 СЕСТЬ В АВТО [F]';
+            document.getElementById('blinker-bar').style.display = 'none';
+            document.getElementById('speedo-sub-lbl').innerHTML = 'ПЕШКОМ · <span id="gear-val">WALK</span>';
+            showToast('ВЫ ВЫШЛИ ИЗ МАШИНЫ · ПОДОЙДИТЕ К ДВЕРИ ЗДАНИЯ', true);
+        } else {
+            const distToCar = Math.hypot(playerPedMesh.position.x - carGroup.position.x, playerPedMesh.position.z - carGroup.position.z);
+            if (distToCar > 8.5) { showToast('ПОДОЙДИТЕ БЛИЖЕ К СВОЕМУ АВТОМОБИЛЮ'); return; }
+            isOnFoot = false;
+            playerPedMesh.visible = false;
+            document.getElementById('btn-toggle-vehicle').textContent = '🚶 ВЫЙТИ ИЗ АВТО [F]';
+            document.getElementById('blinker-bar').style.display = 'flex';
+            document.getElementById('speedo-sub-lbl').innerHTML = 'KM/H · <span id="gear-val">P</span>';
+            document.getElementById('btn-enter-interior').style.display = 'none';
+        }
+    };
+
+    window.enterNearbyInterior = function() {
+        if (!isOnFoot || activeInterior) return;
+        let nearDoor = null;
+        for (let i = 0; i < interiorDoors.length; i++) {
+            const d = interiorDoors[i];
+            if (Math.hypot(playerPedMesh.position.x - d.x, playerPedMesh.position.z - d.z) < 4.5) {
+                nearDoor = d; break;
+            }
+        }
+        if (!nearDoor) return;
+
+        activeInterior = nearDoor;
+        savedOutdoorPos = { x: playerPedMesh.position.x, y: 0.22, z: playerPedMesh.position.z };
+        interiorRoomGroup.visible = true;
+        playerPedMesh.position.set(0, INTERIOR_Y, 8.2);
+        playerHeading = Math.PI;
+        playerPedMesh.rotation.y = playerHeading;
+
+        questProgress.interiorsVisited = (questProgress.interiorsVisited || 0) + 1;
+        saveGameProgress();
+
+        document.getElementById('btn-enter-interior').style.display = 'none';
+        document.getElementById('btn-exit-interior').style.display = 'block';
+        document.getElementById('btn-toggle-vehicle').style.display = 'none';
+        showToast(`ВЫ ВОШЛИ В: ${nearDoor.title.toUpperCase()}`, true);
+        openInteriorTerminal(nearDoor);
+    };
+
+    window.exitCurrentInterior = function() {
+        if (!activeInterior) return;
+        interiorRoomGroup.visible = false;
+        playerPedMesh.position.set(savedOutdoorPos.x, 0.22, savedOutdoorPos.z);
+        activeInterior = null;
+        closeGameModal();
+        document.getElementById('btn-exit-interior').style.display = 'none';
+        document.getElementById('btn-toggle-vehicle').style.display = 'block';
+        showToast('ВЫ ВЫШЛИ НА УЛИЦУ');
+    };
+
+    function openInteriorTerminal(door) {
+        if (door.type === 'salon') { openGameModal('garage'); return; }
+        if (door.type === 'carsharing') { openGameModal('carsharing'); return; }
+        if (door.type === 'estate') { openGameModal('estate'); return; }
+
+        document.getElementById('main-modal').classList.add('open');
+        document.getElementById('main-menu-tabs').style.display = 'none';
+        document.getElementById('modal-main-title').textContent = door.title;
+        document.querySelectorAll('.m-sec').forEach(el => el.style.display = 'none');
+        const box = document.getElementById('msec-interior');
+        box.style.display = 'block';
+
+        if (door.type === 'cityhall') {
+            box.innerHTML = `
+                <div class="job-item" style="border-color:#a855f7;">
+                    <div style="font-size:12px; font-weight:900; color:#c084fc;">МЭРИЯ KIKLAUD RP · ОФИЦИАЛЬНАЯ БИРЖА ТРУДА</div>
+                    <div style="font-size:11px; color:#cbd5e1; margin-top:3px;">Выберите профессию для работы в открытом мире:</div>
+                </div>
+                ${JOBS_DB.map(j => `
+                    <div class="opt-card ${currentJobId === j.id ? 'selected' : ''}" onclick="selectProfession('${j.id}')">
+                        <div>
+                            <strong>${j.name}</strong>
+                            <div style="font-size:11px; color:#4ade80; font-weight:800;">${j.payInfo}</div>
+                            <div style="font-size:11px; color:#94a3b8; margin-top:2px;">${j.desc}</div>
+                        </div>
+                        <div style="font-weight:900; color:${currentJobId === j.id ? '#facc15' : '#38bdf8'}; white-space:nowrap;">
+                            ${currentJobId === j.id ? 'УСТРОЕН ✓' : 'УСТРОИТЬСЯ'}
+                        </div>
+                    </div>
+                `).join('')}
+            `;
+        } else if (door.type === 'apartment_int' || door.type === 'business_int') {
+            const est = ESTATE_DB.find(e => e.id === door.estateId) || ESTATE_DB[0];
+            const owned = ownedEstateIds.includes(est.id);
+            const leased = leasedOutEstateIds.includes(est.id);
+            box.innerHTML = `
+                <div class="job-item" style="border-color:#22c55e;">
+                    <div style="font-size:12px; font-weight:900; color:#4ade80;">ИНТЕРЬЕР ОБЪЕКТА: ${est.name.toUpperCase()}</div>
+                    <div style="font-size:12px; color:#e2e8f0; margin:6px 0;">${est.desc}</div>
+                    <div style="font-size:12px; color:#facc15; font-weight:900;">Рыночная стоимость: ${est.price.toLocaleString('ru-RU')} ₽ · Доход: +${est.income.toLocaleString('ru-RU')} ₽/мин</div>
+                    ${owned
+                        ? `<div style="margin-top:10px; color:#4ade80; font-weight:900;">✓ ВЫ ВЛАДЕЛЕЦ ЭТОГО ОБЪЕКТА</div>
+                           <button type="button" class="bank-btn" style="margin-top:8px;" onclick="toggleLeaseEstate('${est.id}'); openInteriorTerminal(activeInterior);">
+                               ${leased ? 'Снять со сдачи в аренду (сейчас сдаётся +50%)' : 'Сдать жильцам в аренду (+50% к доходу)'}
+                           </button>`
+                        : `<button type="button" class="job-btn" onclick="buyEstateItem('${est.id}'); openInteriorTerminal(activeInterior);">КУПИТЬ В СОБСТВЕННОСТЬ ЗА ${est.price.toLocaleString('ru-RU')} ₽</button>`}
+                </div>
+            `;
+        } else if (door.type === 'hospital') {
+            box.innerHTML = `
+                <div class="job-item" style="border-color:#ef4444;">
+                    <div style="font-size:13px; font-weight:900; color:#f87171;">ГОРОДСКАЯ БОЛЬНИЦА KIKLAUD</div>
+                    <div style="font-size:11px; color:#cbd5e1; margin:6px 0;">Приёмное отделение скорой помощи и медкомиссия для водителей.</div>
+                    <button type="button" class="job-btn" style="background:#ef4444; color:#fff;" onclick="selectProfession('medic'); closeGameModal();">Устроиться водителем Скорой помощи</button>
+                </div>
+            `;
+        } else if (door.type === 'school') {
+            box.innerHTML = `
+                <div class="job-item" style="border-color:#38bdf8;">
+                    <div style="font-size:13px; font-weight:900; color:#38bdf8;">${door.title.toUpperCase()}</div>
+                    <div style="font-size:11px; color:#cbd5e1; margin:6px 0;">Учебный корпус с аудиториями. Прохождение курсов повышения квалификации даёт +120 XP к сезонному пропуску!</div>
+                    <button type="button" class="job-btn" onclick="playerXP += 120; saveGameProgress(); showToast('ЛЕКЦИЯ ПРОЙДЕНА: +120 XP!', true); closeGameModal();">Пройти курс повышения квалификации (+120 XP)</button>
+                </div>
+            `;
+        } else {
+            box.innerHTML = `
+                <div class="job-item" style="border-color:#f59e0b;">
+                    <div style="font-size:13px; font-weight:900; color:#fbbf24;">${door.title.toUpperCase()}</div>
+                    <div style="font-size:11px; color:#cbd5e1; margin:6px 0;">Логистический хаб и строительный участок.</div>
+                    <div style="display:flex; gap:8px;">
+                        <button type="button" class="job-btn" style="flex:1;" onclick="selectProfession('logistics'); closeGameModal();">Логист (рейсы)</button>
+                        <button type="button" class="job-btn" style="flex:1; background:#f97316; color:#fff;" onclick="doBuilderShift()">Смена строителя (+1 800 ₽)</button>
+                    </div>
+                </div>
+            `;
+        }
+    }
+
+    window.selectProfession = function(jobId) {
+        currentJobId = jobId;
+        activeOrder = null; incomingOffer = null; isOnDuty = false;
+        const curCar = CARS_DB.find(c => c.id === activeCarId) || CARS_DB[0];
+        applyBrandBodyKit(curCar);
+        saveGameProgress();
+        const jObj = JOBS_DB.find(j => j.id === jobId);
+        showToast(`НОВАЯ ПРОФЕССИЯ: ${jObj ? jObj.name.toUpperCase() : jobId}`, true);
+        if (activeInterior) openInteriorTerminal(activeInterior);
+        renderProApp();
+    };
+
+    window.doBuilderShift = function() {
+        money += 1800; playerXP += 65; coins += 10;
+        questProgress.trips++; questProgress.earnedMoney += 1800;
+        syncAllWalletUI(); saveGameProgress(); playCashSound();
+        showToast('СМЕНА НА СТРОЙКЕ ЗАВЕРШЕНА: +1 800 ₽ · +10 KC', true);
+    };
+
     const PASSENGERS_DB = [
         { name: "Алексей",   shirt: 0x3b82f6, pants: 0x1e293b, hair: 0x271c19, hat: false },
         { name: "Мария",     shirt: 0xec4899, pants: 0x0f172a, hair: 0x78350f, hat: false },
         { name: "Дмитрий",   shirt: 0x10b981, pants: 0x334155, hair: 0x111827, hat: true  },
         { name: "Елена",     shirt: 0xf59e0b, pants: 0x1e293b, hair: 0xfde047, hat: false },
         { name: "Артём",     shirt: 0x6366f1, pants: 0x0f172a, hair: 0x451a03, hat: true  },
-        { name: "София",     shirt: 0xef4444, pants: 0x1e293b, hair: 0x090d16, hat: false },
-        { name: "Максим",    shirt: 0x0ea5e9, pants: 0x334155, hair: 0x57534e, hat: false },
-        { name: "Виктория",  shirt: 0xa855f7, pants: 0x0f172a, hair: 0x92400e, hat: false }
+        { name: "София",     shirt: 0xef4444, pants: 0x1e293b, hair: 0x090d16, hat: false }
     ];
 
     const passengerGroup = createHumanMesh(0x38bdf8, 0x1e293b, 0x271c19, false);
@@ -560,6 +736,7 @@ function initGameLoop() {
         passengerGroup.userData.hat.visible = !!pData.hat;
     }
 
+    // ОЖИВЛЁННЫЙ ТРАФИК (ДО 90 АВТОМОБИЛЕЙ + 50 ПЕШЕХОДОВ)
     const trafficCars = [];
     const pedestrians = [];
     const tColors = [0x64748b, 0x1d4ed8, 0xb91c1c, 0xe2e8f0, 0x0f766e, 0xd97706, 0x334155, 0x0f172a, 0xf8fafc];
@@ -567,19 +744,13 @@ function initGameLoop() {
     function createTrafficCarMesh(colorHex, isSuvModel) {
         const tGroup = new THREE.Group();
         const tMat = new THREE.MeshStandardMaterial({ color: colorHex, metalness: 0.7, roughness: 0.18 });
-        if (isSuvModel) {
-            tGroup.add(new THREE.Mesh(CAR_GEOS.suvLower, tMat), new THREE.Mesh(CAR_GEOS.suvCabin, glassMat));
-        } else {
-            tGroup.add(new THREE.Mesh(CAR_GEOS.core, tMat), new THREE.Mesh(CAR_GEOS.hood, tMat), new THREE.Mesh(CAR_GEOS.trunk, tMat), new THREE.Mesh(CAR_GEOS.fBumper, tMat), new THREE.Mesh(CAR_GEOS.rBumper, tMat), new THREE.Mesh(CAR_GEOS.sedanCabin, glassMat));
-        }
+        if (isSuvModel) tGroup.add(new THREE.Mesh(CAR_GEOS.suvLower, tMat), new THREE.Mesh(CAR_GEOS.suvCabin, glassMat));
+        else tGroup.add(new THREE.Mesh(CAR_GEOS.core, tMat), new THREE.Mesh(CAR_GEOS.hood, tMat), new THREE.Mesh(CAR_GEOS.trunk, tMat), new THREE.Mesh(CAR_GEOS.fBumper, tMat), new THREE.Mesh(CAR_GEOS.rBumper, tMat), new THREE.Mesh(CAR_GEOS.sedanCabin, glassMat));
         const tBrakeMat = new THREE.MeshBasicMaterial({ color: 0x7f1d1d });
         const tTail = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.14, 0.08), tBrakeMat); tTail.position.set(0, 0.78, -2.44);
         tGroup.add(tTail);
         const tWheels = [];
-        [
-            [-0.98, 0.42, 1.40], [0.98, 0.42, 1.40],
-            [-0.98, 0.42, -1.40], [0.98, 0.42, -1.40]
-        ].forEach(wp => {
+        [[-0.98, 0.42, 1.40], [0.98, 0.42, 1.40], [-0.98, 0.42, -1.40], [0.98, 0.42, -1.40]].forEach(wp => {
             const wg = new THREE.Group();
             wg.add(new THREE.Mesh(tireGeo, tireMat), new THREE.Mesh(rimBarrelGeo, chromeMat));
             wg.position.set(wp[0], wp[1], wp[2]);
@@ -589,27 +760,31 @@ function initGameLoop() {
         return { tGroup, tBrakeMat, tWheels };
     }
 
-    for (let i = 0; i < 36; i++) {
+    for (let i = 0; i < 86; i++) {
         const { tGroup, tBrakeMat, tWheels } = createTrafficCarMesh(tColors[i % tColors.length], i % 4 === 0);
         const axis = i % 2 === 0 ? 'x' : 'z';
         const dir = i % 4 < 2 ? 1 : -1;
-        let roadIndex = ((i % 35) - 17) * BLOCK_SIZE + BLOCK_SIZE / 2;
+        let roadIndex = ((i % 45) - 22) * BLOCK_SIZE + BLOCK_SIZE / 2;
         if (axis === 'x') {
-            const bGz = BRIDGE_GZ_LIST[i % BRIDGE_GZ_LIST.length];
-            roadIndex = bGz * BLOCK_SIZE + BLOCK_SIZE / 2;
-            tGroup.position.set(-1000 + ((i * 131) % 2000), 0, roadIndex + dir * 3.6);
+            if (i % 5 === 0) roadIndex = HIGHWAY_Z;
+            else {
+                const bGz = BRIDGE_GZ_LIST[i % BRIDGE_GZ_LIST.length];
+                roadIndex = bGz * BLOCK_SIZE + BLOCK_SIZE / 2;
+            }
+            tGroup.position.set(-1400 + ((i * 173) % 2800), 0, roadIndex + dir * 3.6);
             tGroup.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
         } else {
-            if (Math.abs(roadIndex - RIVER_X) < RIVER_WIDTH) roadIndex = (RIVER_GX - 2) * BLOCK_SIZE + BLOCK_SIZE / 2;
-            tGroup.position.set(roadIndex - dir * 3.6, 0, -1000 + ((i * 149) % 2000));
+            if (i % 6 === 0) roadIndex = NORTH_HWY_X;
+            else if (Math.abs(roadIndex - RIVER_X) < RIVER_WIDTH) roadIndex = (RIVER_GX - 2) * BLOCK_SIZE + BLOCK_SIZE / 2;
+            tGroup.position.set(roadIndex - dir * 3.6, 0, -1600 + ((i * 191) % 3200));
             tGroup.rotation.y = dir > 0 ? 0 : Math.PI;
         }
         scene.add(tGroup);
-        trafficCars.push({ mesh: tGroup, brakeMat: tBrakeMat, wheels: tWheels, axis, dir, roadIndex, baseSpd: (roadIndex === HIGHWAY_Z ? 18 : 13) + (i % 4), curSpd: 13 });
+        trafficCars.push({ mesh: tGroup, brakeMat: tBrakeMat, wheels: tWheels, axis, dir, roadIndex, baseSpd: (roadIndex === HIGHWAY_Z || roadIndex === NORTH_HWY_X ? 21 : 14) + (i % 5), curSpd: 14 });
     }
 
     const pedShirtColors = [0xef4444, 0x3b82f6, 0x10b981, 0xf59e0b, 0xa855f7, 0xec4899, 0x06b6d4, 0xf8fafc];
-    for (let p = 0; p < 44; p++) {
+    for (let p = 0; p < 54; p++) {
         const ped = createHumanMesh(pedShirtColors[p % pedShirtColors.length], 0x1e293b, 0x271c19, p % 5 === 0);
         let gx = ((p % 35) - 17);
         if (gx === RIVER_GX) gx = RIVER_GX - 1;
@@ -625,7 +800,7 @@ function initGameLoop() {
 
     window.setTrafficDensity = function(val) {
         trafficCount = parseInt(val, 10) || 0;
-        const carLimit = Math.min(trafficCars.length, Math.ceil(trafficCount * 0.4));
+        const carLimit = Math.min(trafficCars.length, Math.ceil(trafficCount * 0.62));
         const pedLimit = Math.min(pedestrians.length, Math.max(0, trafficCount - carLimit));
         trafficCars.forEach((t, idx) => { t.mesh.visible = idx < carLimit; });
         pedestrians.forEach((p, idx) => { p.mesh.visible = trafficCount > 0 && idx < pedLimit; });
@@ -670,7 +845,7 @@ function initGameLoop() {
         gScore[startNode.gx + ',' + startNode.gz] = 0;
 
         let foundKey = null, safety = 0;
-        while (openSet.length > 0 && safety < 2800) {
+        while (openSet.length > 0 && safety < 4200) {
             safety++;
             openSet.sort((a, b) => a.f - b.f);
             const cur = openSet.shift();
@@ -745,86 +920,97 @@ function initGameLoop() {
         saveGameProgress(); drawFullMapCanvas();
     };
 
-    window.routeToTaxiBase = function() {
-        closeFullMap();
-        setCustomWaypoint(taxiBaseCenter.spawnX, taxiBaseCenter.spawnZ + 14.0, taxiBaseCenter.name);
-        showToast('МАРШРУТ: БАЗА ТАКСОПАРКА KIKLAUD', true);
-    };
-
-    window.routeToCarsharingBuilding = function() {
-        closeFullMap();
-        setCustomWaypoint(carsharingCenter.x, carsharingCenter.z + 16.0, carsharingCenter.name);
-        showToast('МАРШРУТ: КАРШЕРИНГ KIKLAUD DRIVE', true);
-    };
-
-    window.routeToSalonBuilding = function() {
-        closeFullMap();
-        setCustomWaypoint(salonCenter.x, salonCenter.z + 18.0, salonCenter.name);
-        showToast('МАРШРУТ: АВТОСАЛОН KIKLAUD MOTORS', true);
-    };
-
-    window.routeToNearestEstateCenter = function() {
-        closeFullMap();
-        setCustomWaypoint(estateCenter.x, estateCenter.z + 18.0, estateCenter.name);
-        showToast('МАРШРУТ: АГЕНТСТВО НЕДВИЖИМОСТИ KIKLAUD ESTATE', true);
-    };
+    window.routeToCityHall = function() { closeFullMap(); setCustomWaypoint(cityHallDoor.x, cityHallDoor.z + 5.0, 'Мэрия и Биржа труда'); };
+    window.routeToTaxiBase = function() { closeFullMap(); setCustomWaypoint(taxiBaseCenter.spawnX, taxiBaseCenter.spawnZ + 12.0, taxiBaseCenter.name); };
+    window.routeToCarsharingBuilding = function() { closeFullMap(); setCustomWaypoint(carsharingDoor.x, carsharingDoor.z + 5.0, 'Каршеринг Kiklaud Drive'); };
+    window.routeToSalonBuilding = function() { closeFullMap(); setCustomWaypoint(salonDoor.x, salonDoor.z + 5.0, 'Автосалон Kiklaud Motors'); };
+    window.routeToNearestEstateCenter = function() { closeFullMap(); setCustomWaypoint(estateDoor.x, estateDoor.z + 5.0, 'Агентство Kiklaud Estate'); };
+    window.routeToHospital = function() { closeFullMap(); setCustomWaypoint(hospitalDoor.x, hospitalDoor.z + 5.0, 'Городская Больница'); };
+    window.routeToSchool = function() { closeFullMap(); setCustomWaypoint(schoolDoor.x, schoolDoor.z + 5.0, 'Школа №1 Kiklaud'); };
+    window.routeToLogistics = function() { closeFullMap(); setCustomWaypoint(logisticsDoor.x, logisticsDoor.z + 5.0, 'Kiklaud Logistics'); };
 
     window.routeToNearestGas = function() {
         let nearest = gasStations[0], bestDist = Infinity;
         gasStations.forEach(gs => { const d = Math.hypot(gs.x - carGroup.position.x, gs.z - carGroup.position.z); if (d < bestDist) { bestDist = d; nearest = gs; } });
-        closeFullMap();
-        setCustomWaypoint(nearest.x, nearest.z + 8.5, nearest.name);
-        showToast(`МАРШРУТ: ${nearest.name}`, true);
+        closeFullMap(); setCustomWaypoint(nearest.x, nearest.z + 8.5, nearest.name);
     };
 
     window.routeToNearestTuning = function() {
         let nearest = tuningStations[0], bestDist = Infinity;
         tuningStations.forEach(ts => { const d = Math.hypot(ts.x - carGroup.position.x, ts.z - carGroup.position.z); if (d < bestDist) { bestDist = d; nearest = ts; } });
-        closeFullMap();
-        setCustomWaypoint(nearest.x, nearest.z + 8.5, nearest.name);
-        showToast(`МАРШРУТ: ${nearest.name}`, true);
+        closeFullMap(); setCustomWaypoint(nearest.x, nearest.z + 8.5, nearest.name);
     };
 
     window.routeToEstate = function(id) {
         const est = ESTATE_DB.find(e => e.id === id);
         if (!est) return;
         closeGameModal();
-        setCustomWaypoint(est.gx * BLOCK_SIZE, est.gz * BLOCK_SIZE + 25.0, est.name);
+        setCustomWaypoint(est.gx * BLOCK_SIZE, est.gz * BLOCK_SIZE + 26.0, est.name);
         showToast(`МАРШРУТ ДО ОБЪЕКТА: ${est.name}`, true);
     };
-
+// --- END GAME PART 2 ---
+    // --- 7. ЗАКАЗЫ ПО ПРОФЕССИЯМ, KIKLAUD MARKET И БАНК ---
     function createSingleOrder() {
         if (!roadNodes || roadNodes.length === 0) return null;
+        if (currentJobId === 'builder') {
+            showToast('ДЛЯ РАБОТЫ СТРОИТЕЛЕМ ЗАЙДИТЕ В ЗДАНИЕ KIKLAUD LOGISTICS');
+            isOnDuty = false;
+            return null;
+        }
+
         const curCar = CARS_DB.find(c => c.id === activeCarId) || CARS_DB[0];
         const rankMap = { 'Эконом-': 0, 'Эконом': 1, 'Комфорт': 2, 'Комфорт+': 3, 'Бизнес': 4, 'Премиум': 5 };
         const curRank = rankMap[curCar.tariff] || 0;
-        const allowedTariffs = ['Эконом'];
-        if (curRank >= 2) allowedTariffs.push('Комфорт');
-        if (curRank >= 4) allowedTariffs.push('Бизнес');
-        if (curRank >= 5) allowedTariffs.push('Премиум');
 
         const validNodes = roadNodes.filter(n => Math.abs(n.curbX - RIVER_X) > RIVER_WIDTH / 2 + 4);
-        let nearNodes = validNodes.filter(n => Math.hypot(n.curbX - carGroup.position.x, n.curbZ - carGroup.position.z) < 620);
+        let nearNodes = validNodes.filter(n => Math.hypot(n.curbX - carGroup.position.x, n.curbZ - carGroup.position.z) < 950);
         if (nearNodes.length === 0) nearNodes = validNodes;
         const pNode = nearNodes[Math.floor(Math.random() * nearNodes.length)];
 
         let dNode;
         do { dNode = validNodes[Math.floor(Math.random() * validNodes.length)]; }
-        while (Math.hypot(dNode.curbX - pNode.curbX, dNode.curbZ - pNode.curbZ) < 280);
+        while (Math.hypot(dNode.curbX - pNode.curbX, dNode.curbZ - pNode.curbZ) < (currentJobId === 'logistics' ? 850 : 320));
 
         const distMeters = Math.round(Math.hypot(dNode.curbX - pNode.curbX, dNode.curbZ - pNode.curbZ));
         const pickupMeters = Math.round(Math.hypot(pNode.curbX - carGroup.position.x, pNode.curbZ - carGroup.position.z));
-        const tariff = allowedTariffs[Math.floor(Math.random() * allowedTariffs.length)];
 
-        // Старый ВАЗ-2107 (Эконом-) получает урезанную ставку 0.65x
-        const carPenalty = curRank === 0 ? 0.65 : 1.0;
         const vipBonus = kcShopOwned.includes('vip_tax') ? 1.25 : 1.0;
-        const mult = tariff === 'Премиум' ? 3.2 : (tariff === 'Бизнес' ? 2.2 : (tariff === 'Комфорт' ? 1.5 : 1.0));
-        const reward = Math.round((250 + distMeters * 0.55) * mult * carPenalty * vipBonus);
-        const pProfile = PASSENGERS_DB[Math.floor(Math.random() * PASSENGERS_DB.length)];
+        let tariff = 'Эконом';
+        let reward = 500;
+        let clientLabel = 'Пассажир';
 
+        if (currentJobId === 'taxi') {
+            const allowed = ['Эконом'];
+            if (curRank >= 2) allowed.push('Комфорт');
+            if (curRank >= 4) allowed.push('Бизнес');
+            if (curRank >= 5) allowed.push('Премиум');
+            tariff = allowed[Math.floor(Math.random() * allowed.length)];
+            const carPenalty = curRank === 0 ? 0.65 : 1.0;
+            const mult = tariff === 'Премиум' ? 3.2 : (tariff === 'Бизнес' ? 2.2 : (tariff === 'Комфорт' ? 1.5 : 1.0));
+            reward = Math.round((280 + distMeters * 0.58) * mult * carPenalty * vipBonus);
+            const pProfile = PASSENGERS_DB[Math.floor(Math.random() * PASSENGERS_DB.length)];
+            return {
+                jobType: 'taxi', client: pProfile.name, profile: pProfile,
+                tariff: curRank === 0 ? 'Эконом (Старое авто)' : tariff,
+                pickup: pNode, dropoff: dNode, dist: distMeters, pickupDist: pickupMeters, reward
+            };
+        } else if (currentJobId === 'logistics') {
+            tariff = 'Межгород · Груз';
+            clientLabel = 'Склад логистики #' + (10 + Math.floor(Math.random() * 89));
+            reward = Math.round((1600 + distMeters * 1.45) * vipBonus);
+        } else if (currentJobId === 'cash') {
+            tariff = 'Инкассация Банка';
+            clientLabel = 'Терминал Киклауд Банк #' + (1 + Math.floor(Math.random() * 45));
+            reward = Math.round((2400 + distMeters * 1.75) * vipBonus);
+        } else if (currentJobId === 'medic') {
+            tariff = 'Срочный вызов 103';
+            clientLabel = 'Пациент · ' + PASSENGERS_DB[Math.floor(Math.random() * PASSENGERS_DB.length)].name;
+            reward = Math.round((2100 + distMeters * 1.65) * vipBonus);
+        }
+
+        const pProfile = PASSENGERS_DB[Math.floor(Math.random() * PASSENGERS_DB.length)];
         return {
-            client: pProfile.name, profile: pProfile, tariff: curRank === 0 ? 'Эконом (Старое авто)' : tariff,
+            jobType: currentJobId, client: clientLabel, profile: pProfile, tariff,
             pickup: pNode, dropoff: dNode, dist: distMeters, pickupDist: pickupMeters, reward
         };
     }
@@ -848,11 +1034,11 @@ function initGameLoop() {
         isOnDuty = !isOnDuty;
         incomingOffer = null;
         if (isOnDuty) {
-            showToast('ВЫ ВЫШЛИ НА ЛИНИЮ · ИЩЕМ ЗАКАЗЫ У ТРОТУАРОВ...', true);
-            setNavBanner('КИКЛАУД ПРО: ПОИСК ЗАКАЗОВ НА ЛИНИИ...');
-            nextOfferCountdown = 3.0;
+            showToast('ВЫ ВЫШЛИ НА СМЕНУ · ОЖИДАНИЕ ДИСПЕТЧЕРА...', true);
+            setNavBanner('ДИСПЕТЧЕРСКАЯ: ПОИСК ЗАКАЗА НА СМЕНЕ...');
+            nextOfferCountdown = 2.5;
         } else {
-            showToast('ВЫ УШЛИ С ЛИНИИ');
+            showToast('ВЫ ЗАВЕРШИЛИ СМЕНУ');
             if (!activeOrder && !savedWaypoint) setNavBanner('');
         }
         renderProApp();
@@ -870,19 +1056,19 @@ function initGameLoop() {
         stylePassengerMesh(activeOrder.profile);
         passengerGroup.position.set(activeOrder.pickup.pedX, 0.22, activeOrder.pickup.pedZ);
         passengerGroup.visible = true;
-        setNavBanner(`ПОДАЧА К ТРОТУАРУ (${activeOrder.pickupDist} М): ${activeOrder.client.toUpperCase()}`);
+        setNavBanner(`ПОДАЧА (${activeOrder.pickupDist} М): ${activeOrder.client.toUpperCase()}`);
         isPhoneOpen = false; document.getElementById('driver-phone').classList.remove('open');
         saveGameProgress(); renderProApp();
     };
 
     window.declineIncomingOffer = function() {
         incomingOffer = null;
-        nextOfferCountdown = 4.0;
-        if (isOnDuty) setNavBanner('КИКЛАУД ПРО: ПОИСК СЛЕДУЮЩЕГО ЗАКАЗА...');
+        nextOfferCountdown = 3.5;
+        if (isOnDuty) setNavBanner('ДИСПЕТЧЕРСКАЯ: ПОИСК СЛЕДУЮЩЕГО ЗАКАЗА...');
         renderProApp();
     };
 
-    let nextOfferCountdown = 3.0;
+    let nextOfferCountdown = 2.5;
 
     window.callTowTruck = function() {
         let nearest = gasStations[0], bestDist = Infinity;
@@ -895,86 +1081,163 @@ function initGameLoop() {
         document.getElementById('tow-truck-btn').style.display = 'none';
         isPhoneOpen = false; document.getElementById('driver-phone').classList.remove('open');
         saveGameProgress();
-        showToast(`ЭВАКУАТОР ДОСТАВИЛ НА АЗС (-${towFee} ₽, +35% ТОПЛИВА)`, true);
+        showToast(`ЭВАКУАТОР ДОСТАВИЛ НА АЗС (-${towFee.toLocaleString('ru-RU')} ₽, +35% ТОПЛИВА)`, true);
     };
 
-    let radioAudio = null, activeRadioIdx = -1;
-    const RADIO_STATIONS = [
-        { name: 'Kiklaud Synthwave FM', url: 'https://nightride.fm', genre: 'Ночной драйв · Synthwave' },
-        { name: 'Lo-Fi Chill & Taxi',   url: 'https://nightride.fm', genre: 'Спокойный ритм · Lo-Fi' },
-        { name: 'Phonk & Street Drift', url: 'https://nightride.fm', genre: 'Бас и скорость · Electronic' },
-        { name: 'Record Deep House',    url: 'https://hostingradio.ru', genre: 'Клубный вайб · Deep' }
-    ];
+    // --- KIKLAUD MARKET (Б/У АВТО ОТ ИГРОКОВ, СДАЧА КВАРТИР/МАШИН В АРЕНДУ И ИНТЕГРАЦИЯ С САЙТОМ) ---
+    let activeMarketTab = 'used';
+    window.switchMarketTab = function(t) {
+        activeMarketTab = t;
+        document.querySelectorAll('#app-view-market .pro-tab').forEach(b => b.classList.remove('active'));
+        document.getElementById('mtab-' + t).classList.add('active');
+        renderMarketApp();
+    };
 
-    window.playRadioStation = function(idx) {
-        if (!radioAudio) { radioAudio = new Audio(); radioAudio.crossOrigin = 'anonymous'; radioAudio.volume = 0.45; }
-        if (activeRadioIdx === idx) {
-            radioAudio.pause(); activeRadioIdx = -1;
-            document.getElementById('radio-status-lbl').textContent = 'ВЫКЛ';
-            renderRadioApp(); return;
+    window.buyUsedMarketCar = function(lotId) {
+        if (boughtUsedCarIds.includes(lotId)) return;
+        const lot = USED_CARS_MARKET_DB.find(u => u.id === lotId);
+        if (!lot) return;
+        if (money < lot.price) { showToast(`НУЖНО ${lot.price.toLocaleString('ru-RU')} ₽ ДЛЯ ПОКУПКИ Б/У АВТО`); return; }
+        money -= lot.price;
+        boughtUsedCarIds.push(lotId);
+        const car = CARS_DB.find(c => c.id === lot.carId);
+        if (car) { car.owned = true; rentedCarId = null; activeCarId = car.id; applyBrandBodyKit(car); }
+        syncAllWalletUI(); saveGameProgress(); playCashSound();
+        showToast(`КУПЛЕНО Б/У АВТО: ${lot.title}!`, true);
+        renderMarketApp();
+    };
+
+    window.toggleLeaseEstate = function(estId) {
+        if (!ownedEstateIds.includes(estId)) return;
+        const idx = leasedOutEstateIds.indexOf(estId);
+        if (idx >= 0) {
+            leasedOutEstateIds.splice(idx, 1);
+            showToast('НЕДВИЖИМОСТЬ СНЯТА СО СДАЧИ В АРЕНДУ');
+        } else {
+            leasedOutEstateIds.push(estId);
+            showToast('НЕДВИЖИМОСТЬ СДАНА В АРЕНДУ (+50% К ПАССИВНОМУ ДОХОДУ)!', true);
         }
-        activeRadioIdx = idx;
-        radioAudio.src = RADIO_STATIONS[idx].url;
-        radioAudio.play().catch(() => { showToast('НАЖМИТЕ ЕЩЁ РАЗ ДЛЯ ЗАПУСКА ЭФИРА'); });
-        document.getElementById('radio-status-lbl').textContent = 'В ЭФИРЕ';
-        renderRadioApp();
+        saveGameProgress(); renderMarketApp();
     };
 
-    window.saveMusicLinks = function() {
-        const yEl = document.getElementById('ym-link-input'), sEl = document.getElementById('sp-link-input');
-        if (yEl && yEl.value.trim()) yandexMusicUrl = yEl.value.trim();
-        if (sEl && sEl.value.trim()) spotifyMusicUrl = sEl.value.trim();
-        saveGameProgress();
-        showToast('ССЫЛКИ НА ПЛЕЙЛИСТЫ ПРИВЯЗАНЫ!', true);
+    window.toggleLeaseCar = function(carId) {
+        if (carId === 'vaz2107' || carId === activeCarId) { showToast('НЕЛЬЗЯ СДАТЬ ТЕКУЩУЮ МАШИНУ, КОТОРАЯ СЕЙЧАС НА ЛИНИИ'); return; }
+        const idx = leasedOutCarIds.indexOf(carId);
+        if (idx >= 0) {
+            leasedOutCarIds.splice(idx, 1);
+            showToast('АВТОМОБИЛЬ ВОЗВРАЩЁН ИЗ АРЕНДЫ');
+        } else {
+            leasedOutCarIds.push(carId);
+            showToast('АВТОМОБИЛЬ СДАН В АРЕНДУ ТАКСИСТАМ (+900 ₽/МИН)!', true);
+        }
+        saveGameProgress(); renderMarketApp();
     };
 
-    function renderRadioApp() {
-        const box = document.getElementById('radio-sec-body');
+    window.syncWebMarketPromo = function() {
+        const inp = document.getElementById('web-market-url-inp');
+        if (inp && inp.value.trim()) marketSiteUrl = inp.value.trim();
+        const codeInp = document.getElementById('web-promo-inp');
+        const code = (codeInp ? codeInp.value.trim().toUpperCase() : '');
+        if (code === 'KIKLAUD2026' || code === 'MARKET') {
+            if (!kcShopOwned.includes('web_bonus')) {
+                kcShopOwned.push('web_bonus');
+                money += 25000; coins += 50;
+                syncAllWalletUI(); saveGameProgress(); playCashSound();
+                showToast('СИНХРОНИЗАЦИЯ С САЙТОМ: +25 000 ₽ И +50 KC!', true);
+            } else {
+                showToast('ЭТОТ КОД С САЙТА УЖЕ АКТИВИРОВАН');
+            }
+        } else {
+            saveGameProgress();
+            showToast('ССЫЛКА НА ВЕБ-МАГАЗИН СОХРАНЕНА', true);
+        }
+        renderMarketApp();
+    };
+
+    function renderMarketApp() {
+        const box = document.getElementById('market-sec-body');
         if (!box) return;
-        box.innerHTML = `
-            <div style="font-size:11px; font-weight:900; color:#f472b6; margin-bottom:6px;">ВСТРОЕННЫЕ РАДИОСТАНЦИИ АВТО:</div>
-            ${RADIO_STATIONS.map((st, idx) => `
-                <div class="job-item" style="border-color:${activeRadioIdx === idx ? '#ec4899' : 'rgba(255,255,255,0.1)'};">
-                    <div style="display:flex; justify-content:space-between; align-items:center;">
-                        <div><strong style="font-size:13px;">${st.name}</strong><div style="font-size:10px; color:#94a3b8;">${st.genre}</div></div>
-                        <button class="fmap-btn" style="background:${activeRadioIdx === idx ? '#ef4444' : '#ec4899'}; border:none;" onclick="playRadioStation(${idx})">
-                            ${activeRadioIdx === idx ? '■ СТОП' : '▶ ЭФИР'}
-                        </button>
-                    </div>
+
+        if (activeMarketTab === 'used') {
+            box.innerHTML = `
+                <div style="font-size:11px; color:#38bdf8; font-weight:800; margin-bottom:6px;">АВТОРЫНОК Б/У МАШИН (ДЕШЕВЛЕ АВТОСАЛОНА):</div>
+                ${USED_CARS_MARKET_DB.map(u => {
+                    const sold = boughtUsedCarIds.includes(u.id);
+                    return `
+                        <div class="job-item" style="border-color:${sold ? '#334155' : '#38bdf8'}; opacity:${sold ? '0.6' : '1'};">
+                            <strong style="font-size:12px;">${u.title}</strong>
+                            <div style="font-size:10px; color:#94a3b8; margin:2px 0;">Продавец: ${u.seller} · ${u.note}</div>
+                            <div style="font-weight:900; color:#4ade80; font-size:13px;">${u.price.toLocaleString('ru-RU')} ₽</div>
+                            ${sold ? '<div style="font-size:10px; color:#94a3b8; margin-top:4px;">ПРОДАНО</div>' : `<button type="button" class="job-btn" style="background:#38bdf8;" onclick="buyUsedMarketCar('${u.id}')">Купить Б/У авто</button>`}
+                        </div>
+                    `;
+                }).join('')}
+            `;
+        } else if (activeMarketTab === 'rentout') {
+            const myEstates = ESTATE_DB.filter(e => ownedEstateIds.includes(e.id));
+            const myCars = CARS_DB.filter(c => c.owned && c.id !== 'vaz2107');
+            box.innerHTML = `
+                <div style="font-size:11px; color:#4ade80; font-weight:800; margin-bottom:6px;">СДАЧА ВАШЕЙ НЕДВИЖИМОСТИ В АРЕНДУ:</div>
+                ${myEstates.length === 0 ? '<div class="job-item" style="font-size:11px; color:#94a3b8;">У вас пока нет купленных квартир или домов. Купите их пешком внутри зданий!</div>' : myEstates.map(e => {
+                    const leased = leasedOutEstateIds.includes(e.id);
+                    return `
+                        <div class="job-item" style="border-color:${leased ? '#22c55e' : 'rgba(255,255,255,0.12)'};">
+                            <strong>${e.name}</strong>
+                            <div style="font-size:11px; color:#4ade80;">Доход: ${leased ? Math.round(e.income * 1.5).toLocaleString('ru-RU') : e.income.toLocaleString('ru-RU')} ₽/мин</div>
+                            <button type="button" class="bank-btn" onclick="toggleLeaseEstate('${e.id}')">${leased ? 'Забрать из аренды' : 'Сдать жильцам (+50%)'}</button>
+                        </div>
+                    `;
+                }).join('')}
+                <div style="font-size:11px; color:#facc15; font-weight:800; margin:8px 0 6px;">СДАЧА ВАШИХ МАШИН В АРЕНДУ:</div>
+                ${myCars.length === 0 ? '<div class="job-item" style="font-size:11px; color:#94a3b8;">Купите второй автомобиль в автосалоне или на Б/У рынке, чтобы сдавать его в аренду.</div>' : myCars.map(c => {
+                    const leased = leasedOutCarIds.includes(c.id);
+                    return `
+                        <div class="job-item">
+                            <strong>${c.name}</strong>
+                            <div style="font-size:11px; color:#facc15;">Аренда водителям: +900 ₽/мин</div>
+                            <button type="button" class="bank-btn" onclick="toggleLeaseCar('${c.id}')">${leased ? 'Снять с аренды' : 'Сдать авто в аренду'}</button>
+                        </div>
+                    `;
+                }).join('')}
+            `;
+        } else {
+            box.innerHTML = `
+                <div class="job-item" style="border-color:#c084fc;">
+                    <strong style="font-size:12px; color:#e879f9;">ИНТЕГРАЦИЯ С ВЕБ-МАГАЗИНОМ KIKLAUD</strong>
+                    <div style="font-size:11px; color:#cbd5e1; margin:4px 0;">Подключите ваш внешний сайт-магазин Б/У авто и недвижимости или введите код синхронизации с сайта (например: <strong>KIKLAUD2026</strong>).</div>
+                    <input type="text" class="cpm-input" id="web-market-url-inp" style="width:100%; font-size:11px; margin-bottom:6px;" value="${marketSiteUrl}">
+                    <a href="${marketSiteUrl}" target="_blank" style="display:block; text-align:center; background:#38bdf8; color:#090d16; font-weight:900; font-size:11px; padding:8px; border-radius:8px; text-decoration:none; margin-bottom:8px;">ОТКРЫТЬ САЙТ МАГАЗИНА ↗</a>
+                    <input type="text" class="cpm-input" id="web-promo-inp" style="width:100%; font-size:11px; margin-bottom:6px;" placeholder="Код синхронизации с сайта (KIKLAUD2026)">
+                    <button type="button" class="bank-btn" onclick="syncWebMarketPromo()">Синхронизировать с аккаунтом</button>
                 </div>
-            `).join('')}
-            <div class="job-item" style="margin-top:10px; border-color:#facc15;">
-                <div style="font-weight:900; font-size:12px; color:#facc15; margin-bottom:4px;">ЯНДЕКС МУЗЫКА И SPOTIFY</div>
-                <input type="text" class="cpm-input" id="ym-link-input" style="width:100%; margin-bottom:5px; font-size:11px;" value="${yandexMusicUrl}">
-                <a href="${yandexMusicUrl}" target="_blank" style="display:block; text-align:center; background:#facc15; color:#090d16; font-weight:900; font-size:11px; padding:7px; border-radius:8px; text-decoration:none; margin-bottom:8px;">ОТКРЫТЬ ЯНДЕКС МУЗЫКУ ↗</a>
-                <input type="text" class="cpm-input" id="sp-link-input" style="width:100%; margin-bottom:5px; font-size:11px;" value="${spotifyMusicUrl}">
-                <a href="${spotifyMusicUrl}" target="_blank" style="display:block; text-align:center; background:#1db954; color:#052e16; font-weight:900; font-size:11px; padding:7px; border-radius:8px; text-decoration:none; margin-bottom:6px;">ОТКРЫТЬ SPOTIFY ↗</a>
-                <button class="bank-btn" onclick="saveMusicLinks()">Сохранить привязку</button>
-            </div>
-        `;
+            `;
+        }
     }
 
     window.goPhoneHome = function() {
         document.getElementById('phone-home-screen').style.display = 'flex';
         document.getElementById('app-view-pro').style.display = 'none';
+        document.getElementById('app-view-market').style.display = 'none';
         document.getElementById('app-view-bank').style.display = 'none';
-        document.getElementById('app-view-radio').style.display = 'none';
         updatePhoneHomeWidget();
     };
 
     window.openPhoneApp = function(app, subTab) {
         document.getElementById('phone-home-screen').style.display = 'none';
         document.getElementById('app-view-pro').style.display = app === 'pro' ? 'flex' : 'none';
+        document.getElementById('app-view-market').style.display = app === 'market' ? 'flex' : 'none';
         document.getElementById('app-view-bank').style.display = app === 'bank' ? 'flex' : 'none';
-        document.getElementById('app-view-radio').style.display = app === 'radio' ? 'flex' : 'none';
         if (app === 'bank') renderBankApp();
-        else if (app === 'radio') renderRadioApp();
+        else if (app === 'market') renderMarketApp();
         else { renderProApp(); if (subTab) window.switchProTab(subTab); }
     };
 
     function updatePhoneHomeWidget() {
         const elName = document.getElementById('phone-home-driver');
         if (elName) elName.textContent = driverName;
+        const jObj = JOBS_DB.find(j => j.id === currentJobId);
+        const elJob = document.getElementById('phone-home-job');
+        if (elJob) elJob.textContent = 'Профессия: ' + (jObj ? jObj.name : 'Таксист');
         const elMoney = document.getElementById('phone-home-money');
         if (elMoney) elMoney.textContent = money.toLocaleString('ru-RU') + ' ₽';
         const elCoins = document.getElementById('phone-home-coins');
@@ -987,24 +1250,7 @@ function initGameLoop() {
         const totalWithInterest = Math.round(amount * 1.25);
         money += amount; bankDebt += totalWithInterest;
         syncAllWalletUI(); saveGameProgress(); playCashSound();
-        showToast(`КРЕДИТ ОДОБРЕН: +${amount.toLocaleString('ru-RU')} ₽ (ВОЗВРАТ ${totalWithInterest.toLocaleString('ru-RU')} ₽)`, true);
-        renderBankApp(); updatePhoneHomeWidget();
-    };
-
-    window.buyCarInstallment = function(carId) {
-        if (completedTrips < 5) { showToast('АВТОКРЕДИТ ДОСТУПЕН ПОСЛЕ 5 ПОЕЗДОК В ТАКСИ'); return; }
-        if (bankDebt > 0) { showToast('СНАЧАЛА ЗАКРОЙТЕ ТЕКУЩИЙ ДОЛГ В БАНКЕ'); return; }
-        const car = CARS_DB.find(c => c.id === carId && !c.kcOnly);
-        if (!car || car.owned) return;
-        const downPayment = Math.round(car.price * 0.30);
-        if (money < downPayment) { showToast(`НУЖЕН ПЕРВЫЙ ВЗНОС 30% (${downPayment.toLocaleString('ru-RU')} ₽)`); return; }
-        money -= downPayment;
-        bankDebt += Math.round((car.price - downPayment) * 1.18);
-        car.owned = true; rentedCarId = null; activeCarId = car.id;
-        showcaseIdx = CARS_DB.findIndex(c => c.id === car.id);
-        applyBrandBodyKit(car);
-        syncAllWalletUI(); saveGameProgress(); playCashSound();
-        showToast(`${car.name} ОФОРМЛЕН В АВТОКРЕДИТ!`, true);
+        showToast(`КРЕДИТ ОДОБРЕН: +${amount.toLocaleString('ru-RU')} ₽`, true);
         renderBankApp(); updatePhoneHomeWidget();
     };
 
@@ -1014,39 +1260,37 @@ function initGameLoop() {
         if (pay <= 0) { showToast('НЕДОСТАТОЧНО СРЕДСТВ НА БАЛАНСЕ'); return; }
         money -= pay; bankDebt -= pay;
         syncAllWalletUI(); saveGameProgress();
-        showToast(`ПОГАШЕНО ${pay.toLocaleString('ru-RU')} ₽ · ОСТАТОК ДОЛГА: ${bankDebt.toLocaleString('ru-RU')} ₽`, true);
+        showToast(`ПОГАШЕНО ${pay.toLocaleString('ru-RU')} ₽ · ДОЛГ: ${bankDebt.toLocaleString('ru-RU')} ₽`, true);
         renderBankApp(); updatePhoneHomeWidget();
     };
 
     function renderBankApp() {
         const box = document.getElementById('bank-sec-body');
         if (!box) return;
-        const lockedCars = CARS_DB.filter(c => !c.owned && !c.kcOnly);
         box.innerHTML = `
             <div class="job-item" style="border-color:#10b981;">
-                <div style="font-size:11px; color:#94a3b8;">ТЕКУЩИЙ БАЛАНС · ПОЕЗДОК: ${completedTrips}</div>
+                <div style="font-size:11px; color:#94a3b8;">РАСЧЁТНЫЙ СЧЁТ ГРАЖДАНИНА</div>
                 <div style="font-size:20px; font-weight:900; color:#4ade80;">${money.toLocaleString('ru-RU')} ₽</div>
-                <div style="font-size:12px; color:${bankDebt > 0 ? '#f87171' : '#94a3b8'}; margin-top:4px; font-weight:800;">Задолженность: ${bankDebt.toLocaleString('ru-RU')} ₽</div>
+                <div style="font-size:12px; color:${bankDebt > 0 ? '#f87171' : '#94a3b8'}; margin-top:4px; font-weight:800;">Кредитный долг: ${bankDebt.toLocaleString('ru-RU')} ₽</div>
                 ${bankDebt > 0 ? `<button class="bank-btn" onclick="repayBankDebt(50000)">Погасить 50 000 ₽</button>` : ''}
             </div>
             <div class="job-item">
                 <div style="font-weight:900; font-size:13px; color:#10b981;">ПОТРЕБИТЕЛЬСКИЙ КРЕДИТ ПОД 25%</div>
+                <div style="font-size:11px; color:#94a3b8; margin-top:2px;">Доступен после 3 выполненных рабочих рейсов</div>
                 <div style="display:flex; gap:6px;">
                     <button class="bank-btn" onclick="takeBankLoan(100000)">+100 000 ₽</button>
                     <button class="bank-btn" onclick="takeBankLoan(500000)">+500 000 ₽</button>
                 </div>
             </div>
-            ${lockedCars.map(c => `
-                <div class="job-item">
-                    <strong>${c.name}</strong> <span style="color:#facc15; font-size:11px;">[${c.tariff}]</span>
-                    <div style="font-size:11px; color:#94a3b8;">Цена: ${c.price.toLocaleString('ru-RU')} ₽ · Взнос 30%: ${Math.round(c.price * 0.3).toLocaleString('ru-RU')} ₽</div>
-                    <button class="bank-btn" onclick="buyCarInstallment('${c.id}')">Оформить автокредит</button>
-                </div>
-            `).join('')}
         `;
     }
-// --- END GAME PART 2 ---
-    // --- 8. BATTLE PASS, МАГАЗИН ЗА МОНЕТЫ KC, КАРШЕРИНГ, НЕДВИЖИМОСТЬ И АВТОСАЛОН ---
+
+    // --- 8. BATTLE PASS С 4 РАЗДЕЛЬНЫМИ ВКЛАДКАМИ (ГЛАВНАЯ, НАГРАДЫ, ЗАДАНИЯ, МАГАЗИН KC) ---
+    window.switchBpSubTab = function(sub) {
+        bpActiveSubTab = sub;
+        renderBattlePass();
+    };
+
     window.buyBattlePassPremium = function() {
         if (bpPremium) return;
         const costCoins = 250;
@@ -1054,6 +1298,20 @@ function initGameLoop() {
         coins -= costCoins; bpPremium = true;
         syncAllWalletUI(); saveGameProgress(); playCashSound();
         showToast('PREMIUM BATTLE PASS АКТИВИРОВАН!', true);
+        renderBattlePass();
+    };
+
+    window.claimQuestReward = function(qId) {
+        if (claimedQuests.includes(qId)) return;
+        const q = BP_QUESTS_DB.find(x => x.id === qId);
+        if (!q) return;
+        const curVal = Math.floor(questProgress[q.key] || 0);
+        if (curVal < q.target) { showToast('ЗАДАНИЕ ЕЩЁ НЕ ВЫПОЛНЕНО'); return; }
+        claimedQuests.push(qId);
+        playerXP += q.xp;
+        coins += q.coins;
+        syncAllWalletUI(); saveGameProgress(); playCashSound();
+        showToast(`ЗАДАНИЕ ВЫПОЛНЕНО: +${q.xp} XP И +${q.coins} KC!`, true);
         renderBattlePass();
     };
 
@@ -1071,14 +1329,14 @@ function initGameLoop() {
         const curCar = CARS_DB.find(c => c.id === activeCarId) || CARS_DB[0];
         applyBrandBodyKit(curCar);
         syncAllWalletUI(); saveGameProgress(); playCashSound();
-        showToast(`КУПЛЕНО ЗА МОНЕТЫ: ${item.name}!`, true);
+        showToast(`КУПЛЕНО В МАГАЗИНЕ KC: ${item.name}!`, true);
         renderBattlePass();
     };
 
     window.claimBpReward = function(lvlNum, isPrem) {
         const lvl = Number(lvlNum);
         const lvlInfo = getPlayerLevelInfo();
-        if (lvlInfo.lvl < lvl) { showToast(`НАБЕРИТЕ БОЛЬШЕ ОПЫТА В ПОЕЗДКАХ ДЛЯ ЭТОГО ЭТАПА`); return; }
+        if (lvlInfo.lvl < lvl) { showToast('НАБЕРИТЕ БОЛЬШЕ ОПЫТА ДЛЯ ЭТОГО ЭТАПА'); return; }
         if (isPrem && !bpPremium) { showToast('ТРЕБУЕТСЯ PREMIUM BATTLE PASS'); return; }
         const list = isPrem ? bpClaimedPrem : bpClaimedFree;
         if (list.includes(lvl)) { showToast('ЭТА НАГРАДА УЖЕ ПОЛУЧЕНА'); return; }
@@ -1110,42 +1368,84 @@ function initGameLoop() {
         const box = document.getElementById('msec-battlepass');
         if (!box) return;
         const lvlInfo = getPlayerLevelInfo();
-        box.innerHTML = `
-            <div class="job-item" style="border-color:#c084fc; background:linear-gradient(135deg,rgba(88,28,135,0.45),rgba(30,27,75,0.65));">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                    <div>
-                        <div style="font-size:12px; color:#e879f9; font-weight:900;">ЭКСКЛЮЗИВНЫЙ МАГАЗИН ЗА МОНЕТЫ KC</div>
-                        <div style="font-size:11px; color:#cbd5e1;">Ваши монеты: <strong style="color:#c084fc;">${coins} KC</strong></div>
+
+        const navHtml = `
+            <div style="display:flex; gap:5px; margin-bottom:10px; background:#090d16; padding:5px; border-radius:12px; border:1px solid rgba(255,255,255,0.12);">
+                <button type="button" class="t-btn ${bpActiveSubTab === 'main' ? 'active' : ''}" onclick="switchBpSubTab('main')">Главная</button>
+                <button type="button" class="t-btn ${bpActiveSubTab === 'rewards' ? 'active' : ''}" onclick="switchBpSubTab('rewards')">Награды БП</button>
+                <button type="button" class="t-btn ${bpActiveSubTab === 'quests' ? 'active' : ''}" onclick="switchBpSubTab('quests')">Задания</button>
+                <button type="button" class="t-btn ${bpActiveSubTab === 'shop' ? 'active' : ''}" onclick="switchBpSubTab('shop')">Магазин KC</button>
+            </div>
+        `;
+
+        if (bpActiveSubTab === 'main') {
+            box.innerHTML = navHtml + `
+                <div class="job-item" style="border-color:#a855f7; background:linear-gradient(135deg,rgba(88,28,135,0.5),rgba(15,23,42,0.85)); padding:14px;">
+                    <div style="font-size:11px; color:#e879f9; font-weight:900; letter-spacing:1px;">СЕЗОН 1 · «НОВЫЕ ГОРИЗОНТЫ»</div>
+                    <div style="font-size:20px; font-weight:900; margin:4px 0;">Этап ${lvlInfo.lvl} из 15</div>
+                    <div style="font-size:12px; color:#cbd5e1;">Прогресс текущего этапа: <strong>${lvlInfo.curLvlXp} / ${lvlInfo.xpPerLvl} XP</strong></div>
+                    <div style="width:100%; height:8px; background:rgba(255,255,255,0.12); border-radius:99px; overflow:hidden; margin:8px 0 12px;">
+                        <div style="width:${lvlInfo.pct}%; height:100%; background:linear-gradient(90deg,#38bdf8,#c084fc);"></div>
+                    </div>
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <span style="font-size:13px; font-weight:900; color:#c084fc;">Ваши монеты: ${coins} KC</span>
+                        ${bpPremium
+                            ? '<span style="background:#facc15; color:#090d16; padding:6px 12px; border-radius:8px; font-weight:900; font-size:11px;">PREMIUM АКТИВЕН ★</span>'
+                            : '<button type="button" class="job-btn" style="width:auto; margin:0; padding:8px 14px;" onclick="buyBattlePassPremium()">Активировать Premium (250 KC)</button>'}
                     </div>
                 </div>
+                <div class="job-item">
+                    <strong style="font-size:12px; color:#facc15;">КАК ПРОКАЧИВАТЬ BATTLE PASS:</strong>
+                    <div style="font-size:11px; color:#cbd5e1; margin-top:4px; line-height:1.45;">
+                        • Выполняйте задания во вкладке <strong>«Задания»</strong> и забирайте XP и монеты KC.<br>
+                        • Работайте таксистом, логистом, инкассатором или медиком.<br>
+                        • Обменивайте монеты KC на эксклюзивные товары во вкладке <strong>«Магазин KC»</strong>.
+                    </div>
+                </div>
+            `;
+        } else if (bpActiveSubTab === 'quests') {
+            box.innerHTML = navHtml + BP_QUESTS_DB.map(q => {
+                const cur = Math.min(q.target, Math.floor(questProgress[q.key] || 0));
+                const done = cur >= q.target;
+                const got = claimedQuests.includes(q.id);
+                return `
+                    <div class="job-item" style="border-color:${got ? '#334155' : (done ? '#22c55e' : 'rgba(255,255,255,0.14)')};">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <strong style="font-size:13px;">${q.title}</strong>
+                            <span style="font-size:11px; font-weight:900; color:#c084fc;">+${q.xp} XP · +${q.coins} KC</span>
+                        </div>
+                        <div style="font-size:11px; color:#94a3b8; margin:3px 0;">${q.desc}</div>
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px;">
+                            <span style="font-size:11px; font-weight:800; color:#38bdf8;">Прогресс: ${cur} / ${q.target}</span>
+                            <button type="button" class="fmap-btn" style="background:${got ? '#334155' : (done ? '#22c55e' : '#1e293b')}; border:none;" onclick="claimQuestReward('${q.id}')">
+                                ${got ? 'ВЫПОЛНЕНО ✓' : (done ? 'ЗАБРАТЬ НАГРАДУ' : 'В ПРОЦЕССЕ')}
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        } else if (bpActiveSubTab === 'shop') {
+            box.innerHTML = navHtml + `
+                <div style="font-size:11px; color:#c084fc; font-weight:900; margin-bottom:8px;">МАГАЗИН ЭКСКЛЮЗИВОВ ЗА МОНЕТЫ KC · БАЛАНС: ${coins} KC</div>
                 ${KC_SHOP_DB.map(ex => {
                     const has = kcShopOwned.includes(ex.id);
                     return `
-                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:rgba(15,23,42,0.75); padding:8px; border-radius:8px; margin-bottom:6px; border:1px solid ${has ? '#22c55e' : 'rgba(255,255,255,0.12)'};">
-                            <div>
-                                <strong style="font-size:12px; color:#facc15;">${ex.name}</strong>
-                                <div style="font-size:10px; color:#94a3b8;">${ex.desc}</div>
+                        <div class="job-item" style="border-color:${has ? '#22c55e' : '#9333ea'};">
+                            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                                <div>
+                                    <strong style="font-size:13px; color:#facc15;">${ex.name}</strong>
+                                    <div style="font-size:11px; color:#cbd5e1; margin-top:2px;">${ex.desc}</div>
+                                </div>
+                                <button type="button" class="fmap-btn" style="background:${has ? '#166534' : '#9333ea'}; border:none; white-space:nowrap;" onclick="buyKcExclusive('${ex.id}')">
+                                    ${has ? 'КУПЛЕНО ✓' : ex.cost + ' KC'}
+                                </button>
                             </div>
-                            <button type="button" class="fmap-btn" style="background:${has ? '#166534' : '#9333ea'}; border:none; white-space:nowrap;" onclick="buyKcExclusive('${ex.id}')">
-                                ${has ? 'КУПЛЕНО ✓' : ex.cost + ' KC'}
-                            </button>
                         </div>
                     `;
                 }).join('')}
-            </div>
-
-            <div class="job-item" style="border-color:#a855f7;">
-                <div style="display:flex; justify-content:space-between; align-items:center;">
-                    <div>
-                        <div style="font-size:11px; color:#c084fc; font-weight:900;">СЕЗОН 1 · ЭТАП ${lvlInfo.lvl} / 15</div>
-                        <div style="font-size:11px; color:#e2e8f0; margin-top:2px;">Прогресс этапа: ${lvlInfo.curLvlXp} / ${lvlInfo.xpPerLvl} XP</div>
-                    </div>
-                    ${bpPremium
-                        ? '<span style="background:#facc15; color:#090d16; padding:5px 10px; border-radius:8px; font-weight:900; font-size:11px;">PREMIUM ★</span>'
-                        : '<button class="job-btn" style="width:auto; margin:0; padding:8px 12px;" onclick="buyBattlePassPremium()">Premium (250 KC)</button>'}
-                </div>
-            </div>
-            ${BATTLEPASS_DB.map(b => {
+            `;
+        } else {
+            box.innerHTML = navHtml + BATTLEPASS_DB.map(b => {
                 const unlocked = lvlInfo.lvl >= b.lvl;
                 const freeGot = bpClaimedFree.includes(b.lvl);
                 const premGot = bpClaimedPrem.includes(b.lvl);
@@ -1170,15 +1470,15 @@ function initGameLoop() {
                         </div>
                     </div>
                 `;
-            }).join('')}
-        `;
+            }).join('');
+        }
     }
 
-    // КАРШЕРИНГ «KIKLAUD DRIVE» (ОТКРЫВАЕТСЯ ТОЛЬКО ПРИ ЗАЕЗДЕ В ЗДАНИЕ КАРШЕРИНГА)
+    // --- 9. КАРШЕРИНГ, НЕДВИЖИМОСТЬ, АВТОСАЛОН И ТЮНИНГ ---
     window.rentCarsharingCar = function(carId) {
         const car = CARS_DB.find(c => c.id === carId && c.rentPerMin > 0);
         if (!car) return;
-        if (money < car.rentPerMin) { showToast(`НУЖНО МИНИМУМ ${car.rentPerMin} ₽ НА БАЛАНСЕ ДЛЯ АРЕНДЫ`); return; }
+        if (money < car.rentPerMin) { showToast(`НУЖНО МИНИМУМ ${car.rentPerMin} ₽ НА БАЛАНСЕ`); return; }
         money -= car.rentPerMin;
         rentedCarId = car.id;
         activeCarId = car.id;
@@ -1207,10 +1507,8 @@ function initGameLoop() {
         const rentList = CARS_DB.filter(c => c.rentPerMin > 0 && !c.owned && !c.kcOnly);
         box.innerHTML = `
             <div class="job-item" style="border-color:#f43f5e;">
-                <div style="font-size:12px; font-weight:900; color:#fb7185;">КАРШЕРИНГ И АРЕНДА ПОД ТАКСИ «KIKLAUD DRIVE»</div>
-                <div style="font-size:11px; color:#cbd5e1; margin-top:3px;">
-                    Арендуйте современный автомобиль с полным баком для работы в высоких тарифах. Оплата списывается каждую минуту поездки.
-                </div>
+                <div style="font-size:12px; font-weight:900; color:#fb7185;">КАРШЕРИНГ И АРЕНДА «KIKLAUD DRIVE»</div>
+                <div style="font-size:11px; color:#cbd5e1; margin-top:3px;">Поминутная аренда автомобилей с полным баком для работы.</div>
                 ${rentedCarId ? `<button type="button" class="game-action-btn" style="width:100%; margin-top:8px;" onclick="stopCarsharingRent()">Завершить текущую аренду</button>` : ''}
             </div>
             ${rentList.map(c => {
@@ -1219,7 +1517,7 @@ function initGameLoop() {
                     <div class="opt-card ${isCur ? 'selected' : ''}" onclick="rentCarsharingCar('${c.id}')">
                         <div>
                             <strong>${c.name}</strong> <span style="font-size:11px; color:#38bdf8;">[${c.tariff}]</span>
-                            <div style="font-size:11px; color:#94a3b8;">Макс. скорость: ${Math.round(c.maxSpd * 3.6)} км/ч · Полный бак включён</div>
+                            <div style="font-size:11px; color:#94a3b8;">Макс. скорость: ${Math.round(c.maxSpd * 3.6)} км/ч</div>
                         </div>
                         <div style="font-weight:900; color:${isCur ? '#4ade80' : '#fb7185'}; white-space:nowrap;">
                             ${isCur ? 'АРЕНДОВАНО' : c.rentPerMin + ' ₽/мин'}
@@ -1235,7 +1533,7 @@ function initGameLoop() {
         const item = ESTATE_DB.find(e => e.id === id);
         if (!item) return;
         if (money < item.price) { showToast(`НЕДОСТАТОЧНО СРЕДСТВ (НУЖНО ${item.price.toLocaleString('ru-RU')} ₽)`); return; }
-        money -= item.price; ownedEstateIds.push(item.id); playerXP += 120;
+        money -= item.price; ownedEstateIds.push(item.id); playerXP += 150;
         syncAllWalletUI(); saveGameProgress(); playCashSound();
         showToast(`ПРИОБРЕТЕНО: ${item.name}!`, true);
         renderEstateModal();
@@ -1246,7 +1544,7 @@ function initGameLoop() {
         const got = pendingPassiveIncome;
         money += got; pendingPassiveIncome = 0;
         syncAllWalletUI(); saveGameProgress(); playCashSound();
-        showToast(`СОБРАНА ПРИБЫЛЬ С БИЗНЕСОВ: +${got.toLocaleString('ru-RU')} ₽`, true);
+        showToast(`СОБРАНА ПРИБЫЛЬ С ИМУЩЕСТВА И АРЕНДЫ: +${got.toLocaleString('ru-RU')} ₽`, true);
         renderEstateModal();
     };
 
@@ -1254,12 +1552,17 @@ function initGameLoop() {
         const box = document.getElementById('msec-estate');
         if (!box) return;
         let totalHourly = 0;
-        ownedEstateIds.forEach(oid => { const it = ESTATE_DB.find(e => e.id === oid); if (it) totalHourly += it.income; });
+        ownedEstateIds.forEach(oid => {
+            const it = ESTATE_DB.find(e => e.id === oid);
+            if (it) totalHourly += leasedOutEstateIds.includes(oid) ? Math.round(it.income * 1.5) : it.income;
+        });
+        totalHourly += leasedOutCarIds.length * 900;
+
         box.innerHTML = `
             <div class="job-item" style="border-color:#22c55e;">
                 <div style="display:flex; justify-content:space-between; align-items:center;">
                     <div>
-                        <div style="font-size:11px; color:#94a3b8;">ОБЪЕКТОВ В СОБСТВЕННОСТИ: ${ownedEstateIds.length}</div>
+                        <div style="font-size:11px; color:#94a3b8;">ОБЪЕКТОВ: ${ownedEstateIds.length} · СДАНО АВТО: ${leasedOutCarIds.length}</div>
                         <div style="font-size:13px; font-weight:900; color:#4ade80;">Доход: +${totalHourly.toLocaleString('ru-RU')} ₽ / мин · Накоплено: ${pendingPassiveIncome.toLocaleString('ru-RU')} ₽</div>
                     </div>
                     <button type="button" class="bank-btn" style="width:auto; margin:0; padding:8px 12px;" onclick="collectPassiveIncome()">Собрать прибыль</button>
@@ -1280,7 +1583,7 @@ function initGameLoop() {
                             </div>
                         </div>
                         <div style="display:flex; gap:6px; margin-top:8px;">
-                            <button type="button" class="fmap-btn sto" style="flex:1;" onclick="routeToEstate('${e.id}')">📍 Показать у дома</button>
+                            <button type="button" class="fmap-btn sto" style="flex:1;" onclick="routeToEstate('${e.id}')">📍 Показать вход в интерьер</button>
                             ${owned ? '' : `<button type="button" class="bank-btn" style="flex:1; margin:0;" onclick="buyEstateItem('${e.id}')">Купить за ${e.price.toLocaleString('ru-RU')} ₽</button>`}
                         </div>
                     </div>
@@ -1309,8 +1612,10 @@ function initGameLoop() {
 
     function renderProApp() {
         const ratingStr = driverRating.toFixed(2);
+        const jObj = JOBS_DB.find(j => j.id === currentJobId) || JOBS_DB[0];
+        document.getElementById('pro-app-title').textContent = currentJobId === 'taxi' ? 'КИКЛАУД ПРО' : 'РАБОЧАЯ СМЕНА';
         document.getElementById('pro-rating-header').textContent = `★ ${ratingStr}`;
-        document.getElementById('pro-debt-hint').textContent = bankDebt > 0 ? `Долг банку: ${bankDebt.toLocaleString('ru-RU')} ₽` : 'Долг банку: 0 ₽';
+        document.getElementById('pro-debt-hint').textContent = `Профессия: ${jObj.name}`;
         document.getElementById('reviews-count').textContent = driverReviews.length;
         document.getElementById('orders-badge').textContent = incomingOffer ? '!' : (isOnDuty ? '●' : '0');
 
@@ -1318,10 +1623,10 @@ function initGameLoop() {
         if (activeOrder) {
             ordersBox.innerHTML = `
                 <div class="job-item" style="border-color:#facc15;">
-                    <div style="font-size:11px; color:#facc15; font-weight:900;">${activeOrder.tariff.toUpperCase()} · ВЫПОЛНЕНИЕ ЗАКАЗА</div>
+                    <div style="font-size:11px; color:#facc15; font-weight:900;">${activeOrder.tariff.toUpperCase()}</div>
                     <div style="font-weight:900; font-size:15px; margin:4px 0;">${activeOrder.client}</div>
-                    <div style="font-size:11px; color:#cbd5e1;">Подача к тротуару: ${activeOrder.pickup.area}</div>
-                    <div style="font-size:11px; color:#facc15;">Куда: ${activeOrder.dropoff.area} (${activeOrder.dist} м)</div>
+                    <div style="font-size:11px; color:#cbd5e1;">Точка погрузки/подачи: ${activeOrder.pickup.area}</div>
+                    <div style="font-size:11px; color:#facc15;">Пункт назначения: ${activeOrder.dropoff.area} (${activeOrder.dist} м)</div>
                     <div style="font-weight:900; color:#4ade80; font-size:15px; margin-top:6px;">${activeOrder.reward.toLocaleString('ru-RU')} ₽</div>
                     <button type="button" class="job-btn" style="background:#ef4444; color:#fff;" onclick="cancelOrder()">Отменить заказ</button>
                 </div>`;
@@ -1330,15 +1635,15 @@ function initGameLoop() {
             ordersBox.innerHTML = `
                 <div class="job-item" style="border-color:#22c55e; background:rgba(22, 163, 74, 0.22);">
                     <div style="display:flex; justify-content:space-between; align-items:center;">
-                        <span style="font-size:11px; color:#4ade80; font-weight:900;">НОВЫЙ ЗАКАЗ · ${incomingOffer.tariff.toUpperCase()}</span>
+                        <span style="font-size:11px; color:#4ade80; font-weight:900;">НОВЫЙ ВЫЗОВ · ${incomingOffer.tariff.toUpperCase()}</span>
                         <span style="background:#ef4444; color:#fff; padding:2px 7px; border-radius:6px; font-size:11px; font-weight:900;">${secLeft} СЕК</span>
                     </div>
-                    <div style="font-weight:900; font-size:15px; margin:4px 0;">${incomingOffer.client} · Подача ${incomingOffer.pickupDist} м</div>
-                    <div style="font-size:11px; color:#cbd5e1;">Откуда (тротуар): ${incomingOffer.pickup.area}</div>
+                    <div style="font-weight:900; font-size:15px; margin:4px 0;">${incomingOffer.client} · ${incomingOffer.pickupDist} м</div>
+                    <div style="font-size:11px; color:#cbd5e1;">Откуда: ${incomingOffer.pickup.area}</div>
                     <div style="font-size:11px; color:#facc15;">Куда: ${incomingOffer.dropoff.area} (${incomingOffer.dist} м)</div>
                     <div style="font-weight:900; color:#4ade80; font-size:16px; margin-top:6px;">+${incomingOffer.reward.toLocaleString('ru-RU')} ₽</div>
                     <div style="display:flex; gap:6px; margin-top:8px;">
-                        <button type="button" class="job-btn" style="flex:2; margin:0; background:#22c55e;" onclick="acceptIncomingOffer()">ПРИНЯТЬ ЗАКАЗ</button>
+                        <button type="button" class="job-btn" style="flex:2; margin:0; background:#22c55e;" onclick="acceptIncomingOffer()">ПРИНЯТЬ</button>
                         <button type="button" class="job-btn" style="flex:1; margin:0; background:#334155; color:#fff;" onclick="declineIncomingOffer()">Пропустить</button>
                     </div>
                 </div>`;
@@ -1346,13 +1651,13 @@ function initGameLoop() {
             ordersBox.innerHTML = `
                 <div class="job-item" style="text-align:center; padding:16px 10px;">
                     <div style="font-size:13px; font-weight:900; color:${isOnDuty ? '#4ade80' : '#facc15'}; margin-bottom:6px;">
-                        ${isOnDuty ? '● ВЫ НА ЛИНИИ · ИЩЕМ ПАССАЖИРА...' : 'ВЫ НЕ НА ЛИНИИ'}
+                        ${isOnDuty ? '● ВЫ НА СМЕНЕ · ОЖИДАНИЕ ВЫЗОВА...' : 'ВЫ НЕ НА СМЕНЕ'}
                     </div>
                     <div style="font-size:11px; color:#94a3b8; margin-bottom:12px;">
-                        ${isOnDuty ? 'Заказ поступит автоматически через пару секунд' : 'Нажмите кнопку ниже, чтобы выйти на линию и получать заказы'}
+                        Текущая профессия: <strong>${jObj.name}</strong>. Сменить работу можно пешком в здании Мэрии.
                     </div>
                     <button type="button" class="job-btn" style="background:${isOnDuty ? '#ef4444' : '#facc15'}; color:${isOnDuty ? '#fff' : '#090d16'};" onclick="toggleDutyLine()">
-                        ${isOnDuty ? 'УЙТИ С ЛИНИИ' : 'ВЫЙТИ НА ЛИНИЮ ▶'}
+                        ${isOnDuty ? 'ЗАВЕРШИТЬ СМЕНУ' : 'ВЫЙТИ НА СМЕНУ ▶'}
                     </button>
                 </div>`;
         }
@@ -1372,14 +1677,14 @@ function initGameLoop() {
         const curCar = CARS_DB.find(c => c.id === activeCarId) || CARS_DB[0];
         document.getElementById('pro-sec-profile').innerHTML = `
             <div class="job-item">
-                <div style="font-size:11px; color:#94a3b8;">ВОДИТЕЛЬ КИКЛАУД ПРО</div>
-                <div style="font-size:16px; font-weight:900; margin:2px 0;">${driverName}</div>
-                <div style="font-size:12px; color:#facc15; font-weight:800;">Рейтинг: ★ ${ratingStr} · Поездок: ${completedTrips}</div>
+                <div style="font-size:11px; color:#94a3b8;">ТРУДОВАЯ КНИЖКА ГРАЖДАНИНА</div>
+                <div style="font-size:15px; font-weight:900; margin:2px 0;">${driverName}</div>
+                <div style="font-size:12px; color:#38bdf8; font-weight:800;">Должность: ${jObj.name}</div>
+                <div style="font-size:12px; color:#facc15; font-weight:800; margin-top:4px;">Рейтинг: ★ ${ratingStr} · Выполнено рейсов: ${completedTrips}</div>
             </div>
             <div class="job-item">
-                <div style="font-size:11px; color:#94a3b8;">АВТОМОБИЛЬ НА ЛИНИИ</div>
+                <div style="font-size:11px; color:#94a3b8;">ТРАНСПОРТ</div>
                 <div style="font-size:14px; font-weight:800;">${curCar.name} ${rentedCarId ? '(КАРШЕРИНГ)' : ''}</div>
-                <div style="font-size:11px; color:#38bdf8;">Тариф: ${curCar.tariff}</div>
             </div>
         `;
     }
@@ -1388,13 +1693,9 @@ function initGameLoop() {
         const goodTexts = [
             { text: 'Идеальная поездка, подъехали прямо к тротуару!', tag: 'Точная подача' },
             { text: 'Очень плавная подвеска и аккуратное вождение без рывков.', tag: 'Плавное вождение' },
-            { text: 'Отличный водитель и ухоженная машина, заслуженные 5 звёзд!', tag: 'Чистый салон' },
-            { text: 'Быстро доехали по шоссе до Новограда, супер!', tag: 'Быстрая подача' }
+            { text: 'Быстрая междугородняя доставка по шоссе, спасибо!', tag: 'Пунктуальность' }
         ];
-        const badTexts = [
-            { text: 'Водитель нарушил ПДД по дороге, было некомфортно.', tag: 'Нарушение ПДД' },
-            { text: 'Поездка прошла с замечаниями по стилю вождения.', tag: 'Стиль вождения' }
-        ];
+        const badTexts = [{ text: 'Были нарушения ПДД в пути.', tag: 'Нарушение ПДД' }];
         const stars = finesCount === 0 ? 5 : (finesCount === 1 ? 4 : 3);
         const pool = finesCount === 0 ? goodTexts : badTexts;
         const pick = pool[Math.floor(Math.random() * pool.length)];
@@ -1412,27 +1713,27 @@ function initGameLoop() {
         if (type === 'engine') {
             if (tune.engineStage >= 2) return;
             const cost = tune.engineStage === 0 ? 45000 : 120000;
-            if (money < cost) { showToast(`НУЖНО ${cost.toLocaleString('ru-RU')} ₽ ДЛЯ ЧИП-ТЮНИНГА`); return; }
+            if (money < cost) { showToast(`НУЖНО ${cost.toLocaleString('ru-RU')} ₽`); return; }
             money -= cost; tune.engineStage++;
             showToast(`УСТАНОВЛЕН STAGE ${tune.engineStage}!`, true);
         } else if (type === 'susp') {
             if (tune.sportSusp) return;
-            if (money < 38000) { showToast('НУЖНО 38 000 ₽ ДЛЯ СПОРТ-ПОДВЕСКИ'); return; }
+            if (money < 38000) { showToast('НУЖНО 38 000 ₽'); return; }
             money -= 38000; tune.sportSusp = true;
             showToast('УСТАНОВЛЕНА ПНЕВМО-ПОДВЕСКА!', true);
         } else if (type === 'spoiler') {
             if (tune.spoiler) return;
-            if (money < 22000) { showToast('НУЖНО 22 000 ₽ ДЛЯ СПОЙЛЕРА'); return; }
+            if (money < 22000) { showToast('НУЖНО 22 000 ₽'); return; }
             money -= 22000; tune.spoiler = true;
             showToast('УСТАНОВЛЕН КАРБОНОВЫЙ СПОЙЛЕР!', true);
         } else if (type === 'tint') {
             if (tune.tint) return;
-            if (money < 12000) { showToast('НУЖНО 12 000 ₽ ДЛЯ ТОНИРОВКИ'); return; }
+            if (money < 12000) { showToast('НУЖНО 12 000 ₽'); return; }
             money -= 12000; tune.tint = true;
             showToast('УСТАНОВЛЕНА ТОНИРОВКА СТЁКОЛ!', true);
         } else if (type === 'neon') {
             if (tune.neon) return;
-            if (money < 28000) { showToast('НУЖНО 28 000 ₽ ДЛЯ НЕОНА'); return; }
+            if (money < 28000) { showToast('НУЖНО 28 000 ₽'); return; }
             money -= 28000; tune.neon = true;
             showToast('УСТАНОВЛЕН НЕОН ДНИЩА!', true);
         }
@@ -1497,14 +1798,13 @@ function initGameLoop() {
     window.cancelOrder = function() {
         activeOrder = null; missionStage = 'none'; targetMarker.visible = false; passengerGroup.visible = false;
         dynamicRoutePoints = []; document.getElementById('navi-turn-pill').style.display = 'none';
-        setNavBanner(isOnDuty ? 'КИКЛАУД ПРО: ПОИСК ЗАКАЗОВ НА ЛИНИИ...' : '');
+        setNavBanner(isOnDuty ? 'ДИСПЕТЧЕРСКАЯ: ПОИСК ЗАКАЗА НА СМЕНЕ...' : '');
         saveGameProgress(); renderProApp();
     };
 
-    // ОТКРЫТИЕ МЕНЮ ИЛИ ИНТЕРФЕЙСА КОНКРЕТНОГО ЗДАНИЯ НА КАРТЕ
     window.openGameModal = function(tab) {
         document.getElementById('main-modal').classList.add('open');
-        const isBuildingUI = (tab === 'carsharing' || tab === 'estate' || tab === 'garage' || tab === 'tuning');
+        const isBuildingUI = (tab === 'carsharing' || tab === 'estate' || tab === 'garage' || tab === 'tuning' || tab === 'interior');
         document.getElementById('main-menu-tabs').style.display = isBuildingUI ? 'none' : 'flex';
         const titles = {
             carsharing: 'КАРШЕРИНГ «KIKLAUD DRIVE»',
@@ -1512,7 +1812,14 @@ function initGameLoop() {
             garage: 'АВТОСАЛОН «KIKLAUD MOTORS»',
             tuning: 'СТО ТЮНИНГ-АТЕЛЬЕ'
         };
-        document.getElementById('modal-main-title').textContent = titles[tab] || 'KIKLAUD RP';
+        if (titles[tab]) document.getElementById('modal-main-title').textContent = titles[tab];
+        const titles = {
+            carsharing: 'КАРШЕРИНГ «KIKLAUD DRIVE»',
+            estate: 'АГЕНТСТВО «KIKLAUD ESTATE»',
+            garage: 'АВТОСАЛОН «KIKLAUD MOTORS»',
+            tuning: 'СТО ТЮНИНГ-АТЕЛЬЕ'
+        };
+        document.getElementById('modal-main-title').textContent = titles[tab] || 'KIKLAUD RP 2.0';
         switchModalTab(tab || 'modes');
     };
     window.closeGameModal = function() { document.getElementById('main-modal').classList.remove('open'); };
@@ -1577,6 +1884,7 @@ function initGameLoop() {
     }
 
     window.selectOrBuyCar = function(id) {
+        if (leasedOutCarIds.includes(id)) { showToast('ЭТОТ АВТОМОБИЛЬ СЕЙЧАС СДАН В АРЕНДУ НА MARKET'); return; }
         const car = CARS_DB.find(c => c.id === id);
         if (!car) return;
         if (!car.owned) {
@@ -1592,10 +1900,10 @@ function initGameLoop() {
         currentGfxPreset = preset;
         document.querySelectorAll('#msec-settings .opt-card').forEach(b => b.classList.toggle('selected', b.dataset.preset === preset));
         const dpr = window.devicePixelRatio || 1;
-        if (preset === 'ultra') { renderer.setPixelRatio(Math.min(dpr, 2)); renderer.shadowMap.enabled = true; camera.far = 2900; scene.fog.density = 0.00075; }
-        else if (preset === 'high') { renderer.setPixelRatio(Math.min(dpr, 1.5)); renderer.shadowMap.enabled = true; camera.far = 2200; scene.fog.density = 0.00095; }
-        else if (preset === 'medium') { renderer.setPixelRatio(1.0); renderer.shadowMap.enabled = false; camera.far = 1600; scene.fog.density = 0.0013; }
-        else { renderer.setPixelRatio(0.75); renderer.shadowMap.enabled = false; camera.far = 1200; scene.fog.density = 0.0018; }
+        if (preset === 'ultra') { renderer.setPixelRatio(Math.min(dpr, 2)); renderer.shadowMap.enabled = true; camera.far = 2900; scene.fog.density = 0.00065; }
+        else if (preset === 'high') { renderer.setPixelRatio(Math.min(dpr, 1.5)); renderer.shadowMap.enabled = true; camera.far = 2200; scene.fog.density = 0.00085; }
+        else if (preset === 'medium') { renderer.setPixelRatio(1.0); renderer.shadowMap.enabled = false; camera.far = 1600; scene.fog.density = 0.0012; }
+        else { renderer.setPixelRatio(0.75); renderer.shadowMap.enabled = false; camera.far = 1200; scene.fog.density = 0.0017; }
         camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); saveGameProgress();
     };
     applyGraphicsPreset(currentGfxPreset);
@@ -1639,6 +1947,11 @@ function initGameLoop() {
         if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = true;
         if (e.code === 'KeyH') playHorn();
         if (e.code === 'KeyP') togglePhone();
+        if (e.code === 'KeyF' && isPlaying) toggleVehicleOnFoot();
+        if (e.code === 'KeyE' && isPlaying) {
+            if (activeInterior) exitCurrentInterior();
+            else enterNearbyInterior();
+        }
         if (e.code === 'KeyM' && isPlaying) { if (fullMapModal.classList.contains('open')) window.closeFullMap(); else window.openFullMap(); }
     });
     window.addEventListener('keyup', e => {
@@ -1650,7 +1963,7 @@ function initGameLoop() {
 
     window.cycleCamera = function() {
         camMode = (camMode + 1) % 3;
-        exteriorBodyGroup.visible = (camMode !== 1);
+        exteriorBodyGroup.visible = isOnFoot ? true : (camMode !== 1);
     };
 
     const fullMapModal = document.getElementById('fullmap-modal');
@@ -1669,20 +1982,22 @@ function initGameLoop() {
     function drawFullMapCanvas() {
         if (!fullMapModal.classList.contains('open')) return;
         const W = fullMapCanvas.width, H = fullMapCanvas.height, cx = W / 2, cy = H / 2;
-        const scale = Math.min(W, H) / (HALF_CITY * 2.05);
+        const scale = Math.min(W, H) / (HALF_CITY * 1.65);
 
         fmCtx.clearRect(0, 0, W, H);
-        fmCtx.fillStyle = '#0f1622'; fmCtx.fillRect(0, 0, W, H);
+        fmCtx.fillStyle = '#0c1320'; fmCtx.fillRect(0, 0, W, H);
 
-        fmCtx.strokeStyle = '#293548'; fmCtx.lineWidth = Math.max(1.5, 10 * scale);
-        for (let g = -GRID_RADIUS; g < GRID_RADIUS; g++) {
+        fmCtx.strokeStyle = '#253144'; fmCtx.lineWidth = Math.max(1.2, 8 * scale);
+        for (let g = -38; g < 38; g += 2) {
             const rPos = (g * BLOCK_SIZE + BLOCK_SIZE / 2) * scale;
             fmCtx.beginPath(); fmCtx.moveTo(cx + rPos, cy - HALF_CITY * scale); fmCtx.lineTo(cx + rPos, cy + HALF_CITY * scale); fmCtx.stroke();
             fmCtx.beginPath(); fmCtx.moveTo(cx - HALF_CITY * scale, cy + rPos); fmCtx.lineTo(cx + HALF_CITY * scale, cy + rPos); fmCtx.stroke();
         }
 
-        fmCtx.strokeStyle = '#64748b'; fmCtx.lineWidth = Math.max(3, 16 * scale);
+        // Междугородние шоссе
+        fmCtx.strokeStyle = '#64748b'; fmCtx.lineWidth = Math.max(2.5, 16 * scale);
         fmCtx.beginPath(); fmCtx.moveTo(cx - HALF_CITY * scale, cy + HIGHWAY_Z * scale); fmCtx.lineTo(cx + HALF_CITY * scale, cy + HIGHWAY_Z * scale); fmCtx.stroke();
+        fmCtx.beginPath(); fmCtx.moveTo(cx + NORTH_HWY_X * scale, cy - HALF_CITY * scale); fmCtx.lineTo(cx + NORTH_HWY_X * scale, cy + HALF_CITY * scale); fmCtx.stroke();
 
         fmCtx.fillStyle = '#074366';
         fmCtx.fillRect(cx + (RIVER_X - RIVER_WIDTH / 2) * scale, cy - HALF_CITY * scale, RIVER_WIDTH * scale, HALF_CITY * 2 * scale);
@@ -1695,79 +2010,65 @@ function initGameLoop() {
             }
         }
 
-        fmCtx.fillStyle = 'rgba(248, 250, 252, 0.9)';
-        fmCtx.font = '900 9px Arial';
+        fmCtx.fillStyle = 'rgba(248, 250, 252, 0.95)';
+        fmCtx.font = '900 10px Arial';
         fmCtx.textAlign = 'center';
-        const districtLabels = [
-            { name: 'KIKLAUD CITY',      x: -40,  z: 10 },
-            { name: 'EMERALD PARK',      x: -540, z: -780 },
-            { name: 'NEON HILLS',        x: 120,  z: -780 },
-            { name: 'SKYLINE RIDGE',     x: 280,  z: -320 },
-            { name: 'VORTEX INDUSTRIAL', x: 260,  z: 480 },
-            { name: 'SUNSET HEIGHTS',    x: -140, z: 860 },
-            { name: 'OAKWOOD VILLAS',    x: -880, z: 680 },
-            { name: 'CHROME VALLEY',     x: -880, z: 120 },
-            { name: 'OLD BRICKYARD',     x: -880, z: -480 },
-            { name: 'CRYSTAL BAY',       x: 340,  z: -60 },
-            { name: 'NOVOGRAD CENTER',   x: 780,  z: 20 },
-            { name: 'CYBER DOCKS',       x: 780,  z: 680 },
-            { name: 'PINE CREEK',        x: 1060, z: -560 },
-            { name: 'NORTH HORIZON',     x: 780,  z: -860 },
-            { name: 'AMBER QUARTERS',    x: 1060, z: 420 }
+        [
+            { name: 'KIKLAUD CITY',  x: -140,  z: -60 },
+            { name: 'NOVOGRAD BAY',  x: 1120,  z: 20 },
+            { name: 'SEVERNY GRAD',  x: -760,  z: -1750 },
+            { name: 'EMERALD HILLS', x: -1650, z: -650 },
+            { name: 'EMERALD HILLS', x: 2100,  z: -1250 }
+        ].forEach(dl => { fmCtx.fillText(dl.name, cx + dl.x * scale, cy + dl.z * scale); });
+
+        // Значки ключевых зданий
+        const pins = [
+            { x: cityHallDoor.x,   z: cityHallDoor.z,   col: '#a855f7' },
+            { x: taxiBaseCenter.x, z: taxiBaseCenter.z, col: '#eab308' },
+            { x: carsharingDoor.x, z: carsharingDoor.z, col: '#f43f5e' },
+            { x: salonDoor.x,      z: salonDoor.z,      col: '#ec4899' },
+            { x: estateDoor.x,     z: estateDoor.z,     col: '#22c55e' },
+            { x: hospitalDoor.x,   z: hospitalDoor.z,   col: '#ef4444' },
+            { x: schoolDoor.x,     z: schoolDoor.z,     col: '#38bdf8' },
+            { x: collegeDoor.x,    z: collegeDoor.z,    col: '#38bdf8' },
+            { x: logisticsDoor.x,  z: logisticsDoor.z,  col: '#f59e0b' }
         ];
-        districtLabels.forEach(dl => {
-            fmCtx.fillText(dl.name, cx + dl.x * scale, cy + dl.z * scale);
-        });
-
-        fmCtx.fillStyle = '#eab308';
-        fmCtx.beginPath(); fmCtx.arc(cx + taxiBaseCenter.x * scale, cy + taxiBaseCenter.z * scale, 6.5, 0, Math.PI * 2); fmCtx.fill();
-        fmCtx.fillStyle = '#f43f5e';
-        fmCtx.beginPath(); fmCtx.arc(cx + carsharingCenter.x * scale, cy + carsharingCenter.z * scale, 6.5, 0, Math.PI * 2); fmCtx.fill();
-        fmCtx.fillStyle = '#a855f7';
-        fmCtx.beginPath(); fmCtx.arc(cx + salonCenter.x * scale, cy + salonCenter.z * scale, 6.5, 0, Math.PI * 2); fmCtx.fill();
-        fmCtx.fillStyle = '#22c55e';
-        fmCtx.beginPath(); fmCtx.arc(cx + estateCenter.x * scale, cy + estateCenter.z * scale, 6.5, 0, Math.PI * 2); fmCtx.fill();
-
-        gasStations.forEach(gs => { const gx = cx + gs.x * scale, gz = cy + gs.z * scale; fmCtx.fillStyle = '#f97316'; fmCtx.beginPath(); fmCtx.arc(gx, gz, 5.0, 0, Math.PI * 2); fmCtx.fill(); });
-        tuningStations.forEach(ts => { const tx = cx + ts.x * scale, tz = cy + ts.z * scale; fmCtx.fillStyle = '#0284c7'; fmCtx.beginPath(); fmCtx.arc(tx, tz, 5.0, 0, Math.PI * 2); fmCtx.fill(); });
-        estateMarkers.forEach(em => { const ex = cx + em.x * scale, ez = cy + em.z * scale; fmCtx.fillStyle = '#facc15'; fmCtx.beginPath(); fmCtx.arc(ex, ez, 4.0, 0, Math.PI * 2); fmCtx.fill(); });
+        pins.forEach(p => { fmCtx.fillStyle = p.col; fmCtx.beginPath(); fmCtx.arc(cx + p.x * scale, cy + p.z * scale, 5.5, 0, Math.PI * 2); fmCtx.fill(); });
 
         if (targetMarker.visible && dynamicRoutePoints.length > 1) {
             const routeCol = missionStage === 'pickup' ? '#22c55e' : (missionStage === 'custom' ? '#f97316' : '#facc15');
             fmCtx.lineCap = 'round'; fmCtx.lineJoin = 'round';
-            fmCtx.strokeStyle = '#ffffff'; fmCtx.lineWidth = 6;
-            fmCtx.beginPath();
-            dynamicRoutePoints.forEach((pt, idx) => { const rx = cx + pt.x * scale, rz = cy + pt.z * scale; if (idx === 0) fmCtx.moveTo(rx, rz); else fmCtx.lineTo(rx, rz); });
-            fmCtx.stroke();
-
-            fmCtx.strokeStyle = routeCol; fmCtx.lineWidth = 3.8;
+            fmCtx.strokeStyle = routeCol; fmCtx.lineWidth = 3.5;
             fmCtx.beginPath();
             dynamicRoutePoints.forEach((pt, idx) => { const rx = cx + pt.x * scale, rz = cy + pt.z * scale; if (idx === 0) fmCtx.moveTo(rx, rz); else fmCtx.lineTo(rx, rz); });
             fmCtx.stroke();
         }
 
-        const px = cx + carGroup.position.x * scale, pz = cy + carGroup.position.z * scale;
-        fmCtx.save(); fmCtx.translate(px, pz); fmCtx.rotate(-heading + Math.PI);
-        fmCtx.fillStyle = '#38bdf8'; fmCtx.beginPath(); fmCtx.moveTo(0, -9); fmCtx.lineTo(6, 7); fmCtx.lineTo(0, 3); fmCtx.lineTo(-6, 7); fmCtx.closePath(); fmCtx.fill();
+        const actorX = isOnFoot ? playerPedMesh.position.x : carGroup.position.x;
+        const actorZ = isOnFoot ? playerPedMesh.position.z : carGroup.position.z;
+        const px = cx + actorX * scale, pz = cy + actorZ * scale;
+        fmCtx.save(); fmCtx.translate(px, pz); fmCtx.rotate(-(isOnFoot ? playerHeading : heading) + Math.PI);
+        fmCtx.fillStyle = '#38bdf8'; fmCtx.beginPath(); fmCtx.moveTo(0, -8); fmCtx.lineTo(5, 6); fmCtx.lineTo(0, 2); fmCtx.lineTo(-5, 6); fmCtx.closePath(); fmCtx.fill();
         fmCtx.restore();
     }
 
     fullMapCanvas.addEventListener('pointerdown', e => {
         const rect = fullMapCanvas.getBoundingClientRect();
         const W = fullMapCanvas.width, H = fullMapCanvas.height;
-        const scale = Math.min(W, H) / (HALF_CITY * 2.05);
+        const scale = Math.min(W, H) / (HALF_CITY * 1.65);
         const worldX = (e.clientX - rect.left - W / 2) / scale, worldZ = (e.clientY - rect.top - H / 2) / scale;
         const snapped = snapToNearestRoad(worldX, worldZ);
         setCustomWaypoint(snapped.x, snapped.z, 'Точка на карте');
         showToast('МАРШРУТ ПОСТРОЕН ПО ДОРОГАМ', true);
     });
 
-    // --- 9. ГЛАВНЫЙ ЦИКЛ ---
+    // --- 9. ГЛАВНЫЙ ЦИКЛ (ВОЖДЕНИЕ + ХОДЬБА ПЕШКОМ + ИНТЕРЬЕРЫ) ---
     let speed = 0, heading = 0, steerAngle = 0, pitchAngle = 0;
+    let walkPhase = 0, distAccumMeters = 0;
     const mapCanvas = document.getElementById('minimap');
     const mctx = mapCanvas.getContext('2d');
     let lastTime = performance.now(), frames = 0, fpsAcc = 0, prevBlinkOn = false;
-    let passiveTimer = 0, lastStoPopupTime = 0, lastEstatePopupTime = 0, lastSalonPopupTime = 0, lastCsPopupTime = 0;
+    let passiveTimer = 0, lastStoPopupTime = 0;
 
     function issueFine(reason, now) {
         if (now - lastFineTime < 4500) return;
@@ -1791,7 +2092,6 @@ function initGameLoop() {
         const dt = Math.min((now - lastTime) / 1000, 0.05);
         lastTime = now;
 
-        // Автоматическая смена времени суток и игровых часов
         updateAutoTimeOfDay(dt);
 
         if (showFps) {
@@ -1814,21 +2114,18 @@ function initGameLoop() {
         const cycleTime = (now / 1000) % 12;
         trafficLights.forEach((tl, idx) => {
             const localT = (cycleTime + (idx % 2) * 6) % 12;
-            let state = 'green';
-            if (localT < 5) state = 'green';
-            else if (localT < 6.5) state = 'yellow';
-            else if (localT < 11) state = 'red';
-            else state = 'yellow';
+            let state = localT < 5 ? 'green' : (localT < 6.5 ? 'yellow' : (localT < 11 ? 'red' : 'yellow'));
             tl.state = state;
             tl.redMat.color.setHex(state === 'red' ? 0xef4444 : 0x450a0a);
             tl.yelMat.color.setHex(state === 'yellow' ? 0xfacc15 : 0x422006);
             tl.grnMat.color.setHex(state === 'green' ? 0x22c55e : 0x052e16);
         });
 
-        const carLimit = Math.min(trafficCars.length, Math.ceil(trafficCount * 0.4));
+        // Оживлённый трафик
+        const carLimit = Math.min(trafficCars.length, Math.ceil(trafficCount * 0.62));
         const pedLimit = Math.min(pedestrians.length, Math.max(0, trafficCount - carLimit));
 
-        if (trafficCount > 0) {
+        if (trafficCount > 0 && !activeInterior) {
             for (let i = 0; i < carLimit; i++) {
                 const tc = trafficCars[i];
                 let targetSpd = tc.baseSpd;
@@ -1837,21 +2134,11 @@ function initGameLoop() {
                 if (tc.axis === 'x' && Math.abs(dzP) < 3.4 && dxP * tc.dir > 0 && dxP * tc.dir < 17) targetSpd = 0;
                 if (tc.axis === 'z' && Math.abs(dxP) < 3.4 && dzP * tc.dir > 0 && dzP * tc.dir < 17) targetSpd = 0;
 
-                for (let w = 0; w < roadWorks.length; w++) {
-                    const rw = roadWorks[w];
-                    if (Math.hypot(rw.x - tc.mesh.position.x, rw.z - tc.mesh.position.z) < 12) {
-                        tc.dir *= -1;
-                        if (tc.axis === 'x') { tc.mesh.position.z = tc.roadIndex + tc.dir * 3.6; tc.mesh.rotation.y = tc.dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
-                        else { tc.mesh.position.x = tc.roadIndex - tc.dir * 3.6; tc.mesh.rotation.y = tc.dir > 0 ? 0 : Math.PI; }
-                        break;
-                    }
-                }
-
                 tc.curSpd += (targetSpd - tc.curSpd) * Math.min(1, dt * 5);
                 tc.brakeMat.color.setHex(tc.curSpd < tc.baseSpd * 0.5 ? 0xef4444 : 0x7f1d1d);
                 tc.mesh.position[tc.axis] += tc.dir * tc.curSpd * dt;
                 if (tc.wheels) tc.wheels.forEach(w => { w.rotation.x += tc.curSpd * dt * 2.2; });
-                if (Math.abs(tc.mesh.position[tc.axis]) > HALF_CITY - 22) {
+                if (Math.abs(tc.mesh.position[tc.axis]) > 2300) {
                     tc.dir *= -1;
                     if (tc.axis === 'x') { tc.mesh.position.z = tc.roadIndex + tc.dir * 3.6; tc.mesh.rotation.y = tc.dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
                     else { tc.mesh.position.x = tc.roadIndex - tc.dir * 3.6; tc.mesh.rotation.y = tc.dir > 0 ? 0 : Math.PI; }
@@ -1874,7 +2161,7 @@ function initGameLoop() {
             return;
         }
 
-        // Поминутное списание аренды каршеринга
+        // Поминутная аренда каршеринга
         if (rentedCarId) {
             rentTimerSec -= dt;
             if (rentTimerSec <= 0) {
@@ -1882,8 +2169,7 @@ function initGameLoop() {
                 const rCar = CARS_DB.find(c => c.id === rentedCarId);
                 const fee = rCar ? rCar.rentPerMin : 500;
                 if (money >= fee) {
-                    money -= fee;
-                    syncAllWalletUI(); saveGameProgress();
+                    money -= fee; syncAllWalletUI(); saveGameProgress();
                     showToast(`КАРШЕРИНГ: СПИСАНА АРЕНДА -${fee} ₽/МИН`);
                 } else {
                     showToast('НЕДОСТАТОЧНО СРЕДСТВ ДЛЯ ПРОДЛЕНИЯ КАРШЕРИНГА!');
@@ -1892,6 +2178,7 @@ function initGameLoop() {
             }
         }
 
+        // Смена в Киклауд Про
         if (isOnDuty && !activeOrder) {
             if (!incomingOffer) {
                 nextOfferCountdown -= dt;
@@ -1906,28 +2193,95 @@ function initGameLoop() {
             } else {
                 incomingOfferTimer -= dt;
                 if (incomingOfferTimer <= 0) {
-                    incomingOffer = null;
-                    nextOfferCountdown = 4.0;
-                    showToast('ВЫ ПРОПУСТИЛИ ВХОДЯЩИЙ ЗАКАЗ');
-                    renderProApp();
-                } else if (isPhoneOpen) {
-                    renderProApp();
-                }
+                    incomingOffer = null; nextOfferCountdown = 4.0;
+                    showToast('ВЫ ПРОПУСТИЛИ ВХОДЯЩИЙ ЗАКАЗ'); renderProApp();
+                } else if (isPhoneOpen) renderProApp();
             }
         }
 
-        if (ownedEstateIds.length > 0) {
+        // Пассивный доход с квартир, бизнесов и сдачи авто/недвижимости в аренду
+        if (ownedEstateIds.length > 0 || leasedOutCarIds.length > 0) {
             passiveTimer += dt;
             if (passiveTimer >= 60) {
                 passiveTimer = 0;
                 let inc = 0;
-                ownedEstateIds.forEach(oid => { const it = ESTATE_DB.find(e => e.id === oid); if (it) inc += it.income; });
+                ownedEstateIds.forEach(oid => {
+                    const it = ESTATE_DB.find(e => e.id === oid);
+                    if (it) inc += Math.round(it.income * (leasedOutEstateIds.includes(oid) ? 1.5 : 1.0));
+                });
+                leasedOutCarIds.forEach(cid => {
+                    const cObj = CARS_DB.find(c => c.id === cid);
+                    if (cObj) inc += Math.max(400, Math.round((cObj.rentPerMin || 400) * 0.7));
+                });
                 pendingPassiveIncome += inc;
                 saveGameProgress();
-                showToast(`БИЗНЕС ПРИНЁС ПРИБЫЛЬ: +${inc.toLocaleString('ru-RU')} ₽`, true);
+                showToast(`ПАССИВНЫЙ ДОХОД И АРЕНДА: +${inc.toLocaleString('ru-RU')} ₽`, true);
             }
         }
 
+        // РЕЖИМ 1: ИГРОК ПЕШКОМ (НА УЛИЦЕ ИЛИ ВНУТРИ 3D-ИНТЕРЬЕРА)
+        if (isOnFoot) {
+            if (engineGain && soundEnabled) engineGain.gain.setTargetAtTime(0.0, audioCtx.currentTime, 0.05);
+            const btnSteer = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+            const turnDir = btnSteer !== 0 ? btnSteer : steerInputVal;
+            playerHeading += turnDir * 2.8 * dt;
+
+            let walkSpd = 0;
+            if (input.gas) walkSpd = 5.4;
+            else if (input.brake) walkSpd = -3.2;
+
+            const nx = playerPedMesh.position.x + Math.sin(playerHeading) * walkSpd * dt;
+            const nz = playerPedMesh.position.z + Math.cos(playerHeading) * walkSpd * dt;
+
+            if (activeInterior) {
+                playerPedMesh.position.x = Math.max(-11.5, Math.min(11.5, nx));
+                playerPedMesh.position.z = Math.max(-9.5, Math.min(9.5, nz));
+                if (Math.hypot(playerPedMesh.position.x - 0, playerPedMesh.position.z - (-4.0)) < 1.8 && Math.abs(walkSpd) > 0.1) {
+                    openInteriorTerminal(activeInterior);
+                }
+            } else {
+                let blocked = Math.abs(nx) > HALF_CITY - 6 || Math.abs(nz) > HALF_CITY - 6;
+                if (!blocked) {
+                    for (let i = 0; i < colliders.length; i++) {
+                        const c = colliders[i];
+                        if (nx > c.minX && nx < c.maxX && nz > c.minZ && nz < c.maxZ) { blocked = true; break; }
+                    }
+                }
+                if (!blocked) { playerPedMesh.position.x = nx; playerPedMesh.position.z = nz; }
+
+                // Проверка близости к дверям зданий
+                let nearDoor = null;
+                for (let dIdx = 0; dIdx < interiorDoors.length; dIdx++) {
+                    if (Math.hypot(playerPedMesh.position.x - interiorDoors[dIdx].x, playerPedMesh.position.z - interiorDoors[dIdx].z) < 4.5) {
+                        nearDoor = interiorDoors[dIdx]; break;
+                    }
+                }
+                const enterBtn = document.getElementById('btn-enter-interior');
+                if (nearDoor) {
+                    enterBtn.style.display = 'block';
+                    enterBtn.textContent = `🚪 ВОЙТИ: ${nearDoor.title.toUpperCase()} [E]`;
+                } else enterBtn.style.display = 'none';
+            }
+
+            playerPedMesh.rotation.y = playerHeading;
+            walkPhase += Math.abs(walkSpd) * dt * 2.4;
+            animateHumanStep(playerPedMesh, walkPhase, Math.abs(walkSpd) > 0.1);
+            document.getElementById('speed-val').textContent = Math.round(Math.abs(walkSpd) * 3.6);
+
+            const camDist = activeInterior ? 3.8 : 4.6;
+            const camH = activeInterior ? INTERIOR_Y + 2.2 : 2.3;
+            camera.position.lerp(new THREE.Vector3(
+                playerPedMesh.position.x - Math.sin(playerHeading) * camDist,
+                camH,
+                playerPedMesh.position.z - Math.cos(playerHeading) * camDist
+            ), Math.min(1, dt * 10));
+            camera.lookAt(playerPedMesh.position.x, playerPedMesh.position.y + 1.35, playerPedMesh.position.z);
+
+            renderer.render(scene, camera);
+            return;
+        }
+
+        // РЕЖИМ 2: ЗА РУЛЁМ АВТОМОБИЛЯ
         if (passengerAnim) {
             passengerAnim.progress += dt * 1.4;
             const t = Math.min(1, passengerAnim.progress);
@@ -2012,8 +2366,17 @@ function initGameLoop() {
                 if (nextX > c.minX && nextX < c.maxX && nextZ > c.minZ && nextZ < c.maxZ) { hit = true; break; }
             }
         }
-        if (!hit) { carGroup.position.x = nextX; carGroup.position.z = nextZ; }
-        else { if (Math.abs(speed) > 8) issueFine('ДТП', now); speed = -speed * 0.35; }
+        if (!hit) {
+            distAccumMeters += Math.hypot(nextX - carGroup.position.x, nextZ - carGroup.position.z);
+            if (distAccumMeters >= 1000) {
+                distAccumMeters -= 1000;
+                questProgress.distanceKm = (questProgress.distanceKm || 0) + 1;
+            }
+            carGroup.position.x = nextX; carGroup.position.z = nextZ;
+        } else {
+            if (Math.abs(speed) > 8) issueFine('ДТП', now);
+            speed = -speed * 0.35;
+        }
 
         pitchAngle += (targetPitch - pitchAngle) * Math.min(1, dt * 7);
         carGroup.rotation.y = heading;
@@ -2025,10 +2388,11 @@ function initGameLoop() {
         const kmh = Math.round(Math.abs(speed) * 3.6);
         const gearTxt = !hasFuel ? 'N' : (speed < -0.2 ? 'R' : (kmh === 0 ? 'P' : 'D'));
         document.getElementById('speed-val').textContent = kmh;
-        document.getElementById('gear-val').textContent = gearTxt;
+        const gEl = document.getElementById('gear-val');
+        if (gEl) gEl.textContent = gearTxt;
         if (camMode === 1) update3DCockpitCluster(kmh, gearTxt, Math.ceil(fuel));
 
-        // ТРИГГЕРЫ ВХОДА В ЗДАНИЯ НА КАРТЕ (АЗС, СТО, КАРШЕРИНГ, АВТОСАЛОН, НЕДВИЖИМОСТЬ)
+        // АЗС и СТО
         gasStations.forEach(gs => {
             if (Math.hypot(carGroup.position.x - gs.x, carGroup.position.z - (gs.z + 8.5)) < 4.6 && kmh < 8 && fuel < 99) {
                 const cost = Math.round((100 - fuel) * 35);
@@ -2041,30 +2405,7 @@ function initGameLoop() {
 
         tuningStations.forEach(ts => {
             if (Math.hypot(carGroup.position.x - ts.x, carGroup.position.z - (ts.z + 8.5)) < 4.8 && kmh < 4 && now - lastStoPopupTime > 8000) {
-                lastStoPopupTime = now;
-                openGameModal('tuning');
-            }
-        });
-
-        if (Math.hypot(carGroup.position.x - carsharingCenter.x, carGroup.position.z - (carsharingCenter.z + 16.0)) < 5.5 && kmh < 5 && now - lastCsPopupTime > 8000) {
-            lastCsPopupTime = now;
-            openGameModal('carsharing');
-        }
-
-        if (Math.hypot(carGroup.position.x - salonCenter.x, carGroup.position.z - (salonCenter.z + 18.0)) < 5.5 && kmh < 5 && now - lastSalonPopupTime > 8000) {
-            lastSalonPopupTime = now;
-            openGameModal('garage');
-        }
-
-        if (Math.hypot(carGroup.position.x - estateCenter.x, carGroup.position.z - (estateCenter.z + 18.0)) < 5.5 && kmh < 5 && now - lastEstatePopupTime > 8000) {
-            lastEstatePopupTime = now;
-            openGameModal('estate');
-        }
-
-        estateMarkers.forEach(em => {
-            if (Math.hypot(carGroup.position.x - em.x, carGroup.position.z - em.z) < 4.5 && kmh < 4 && now - lastEstatePopupTime > 9000) {
-                lastEstatePopupTime = now;
-                openGameModal('estate');
+                lastStoPopupTime = now; openGameModal('tuning');
             }
         });
 
@@ -2098,27 +2439,16 @@ function initGameLoop() {
                 if (Math.abs(relCar) > 2.2) { arrowIcon = '↺ РАЗВОРОТ'; maneuverDistM = dToWp1; }
                 else if (relCar > 0.65) { arrowIcon = '↰ НАЛЕВО'; maneuverDistM = dToWp1; }
                 else if (relCar < -0.65) { arrowIcon = '↱ НАПРАВО'; maneuverDistM = dToWp1; }
-                else if (dynamicRoutePoints.length >= 3) {
-                    const wp2 = dynamicRoutePoints[2];
-                    const angNextSeg = Math.atan2(wp2.x - wp1.x, wp2.z - wp1.z);
-                    let turnAng = angNextSeg - angToWp1;
-                    while (turnAng > Math.PI) turnAng -= Math.PI * 2;
-                    while (turnAng < -Math.PI) turnAng += Math.PI * 2;
-                    if (dToWp1 < 120 && Math.abs(turnAng) > 0.5) {
-                        arrowIcon = turnAng > 0 ? '↰ НАЛЕВО' : '↱ НАПРАВО';
-                        maneuverDistM = dToWp1;
-                    }
-                }
             }
 
             turnPill.style.display = 'block';
             turnPill.textContent = `${arrowIcon} · ${maneuverDistM} М`;
 
-            if (missionStage === 'custom' && distToM < 6.0) {
-                showToast('ВЫ ПРИБЫЛИ В ТОЧКУ НАЗНАЧЕНИЯ!', true);
+            if (missionStage === 'custom' && distToM < 6.5) {
+                showToast('ВЫ ПРИБЫЛИ · ВЫЙДИТЕ ИЗ АВТО [F] ЧТОБЫ ВОЙТИ В ЗДАНИЕ', true);
                 window.clearCustomWaypoint();
             } else if (missionStage === 'pickup' && distToM < 5.5 && kmh < 10) {
-                missionStage = 'anim_in'; speed = 0; setNavBanner('ПОСАДКА ПАССАЖИРА С ТРОТУАРА...');
+                missionStage = 'anim_in'; speed = 0; setNavBanner('ПОСАДКА / ПОГРУЗКА...');
                 passengerAnim = {
                     mode: 'enter', progress: 0,
                     startX: passengerGroup.position.x, startY: 0.22, startZ: passengerGroup.position.z,
@@ -2140,7 +2470,7 @@ function initGameLoop() {
 
                 activeOrder = null; targetMarker.visible = false; dynamicRoutePoints = []; turnPill.style.display = 'none';
                 passengerGroup.position.set(carGroup.position.x, 0, carGroup.position.z); passengerGroup.visible = true;
-                setNavBanner('ВЫСАДКА ПАССАЖИРА НА ТРОТУАР...');
+                setNavBanner('ЗАВЕРШЕНИЕ РЕЙСА...');
 
                 passengerAnim = {
                     mode: 'exit', progress: 0,
@@ -2150,11 +2480,13 @@ function initGameLoop() {
                         passengerGroup.visible = false; missionStage = 'none';
                         money += netPay; bankDebt = Math.max(0, bankDebt - bankDeduction);
                         playerXP += 90; coins += 15;
+                        questProgress.trips = (questProgress.trips || 0) + 1;
+                        questProgress.earnedMoney = (questProgress.earnedMoney || 0) + netPay;
                         addPassengerReview(completedOrder.client, tripFines);
                         syncAllWalletUI(); saveGameProgress(); playCashSound();
-                        showToast(`ЗАКАЗ ВЫПОЛНЕН: +${netPay.toLocaleString('ru-RU')} ₽ · +15 KC`, true);
+                        showToast(`ВЫПОЛНЕНО: +${netPay.toLocaleString('ru-RU')} ₽ · +15 KC`, true);
                         nextOfferCountdown = 4.0;
-                        setNavBanner(isOnDuty ? 'КИКЛАУД ПРО: ПОИСК НОВОГО ЗАКАЗА...' : '');
+                        setNavBanner(isOnDuty ? 'ПОИСК СЛЕДУЮЩЕГО ЗАКАЗА...' : '');
                         renderProApp();
                     }
                 };
@@ -2184,10 +2516,10 @@ function initGameLoop() {
         }
 
         // МИНИ-КАРТА
-        mctx.clearRect(0, 0, 132, 132);
-        mctx.fillStyle = '#121820'; mctx.fillRect(0, 0, 132, 132);
-        mctx.save(); mctx.translate(66, 66); mctx.rotate(heading - Math.PI);
-        const scale = 0.24;
+        mctx.clearRect(0, 0, 134, 134);
+        mctx.fillStyle = '#121820'; mctx.fillRect(0, 0, 134, 134);
+        mctx.save(); mctx.translate(67, 67); mctx.rotate(heading - Math.PI);
+        const scale = 0.22;
         mctx.fillStyle = '#26303d'; mctx.fillRect(-600, -600, 1200, 1200);
         mctx.fillStyle = '#074366'; mctx.fillRect((RIVER_X - RIVER_WIDTH / 2 - carGroup.position.x) * scale, -600, RIVER_WIDTH * scale, 1200);
 
@@ -2201,45 +2533,22 @@ function initGameLoop() {
             }
         }
 
-        mctx.strokeStyle = '#64748b'; mctx.lineWidth = 4.2;
+        mctx.strokeStyle = '#64748b'; mctx.lineWidth = 4.0;
         mctx.beginPath(); mctx.moveTo(-600, (HIGHWAY_Z - carGroup.position.z) * scale); mctx.lineTo(600, (HIGHWAY_Z - carGroup.position.z) * scale); mctx.stroke();
-
-        mctx.fillStyle = '#eab308';
-        mctx.beginPath(); mctx.arc((taxiBaseCenter.x - carGroup.position.x) * scale, (taxiBaseCenter.z - carGroup.position.z) * scale, 4.0, 0, Math.PI * 2); mctx.fill();
-        mctx.fillStyle = '#f43f5e';
-        mctx.beginPath(); mctx.arc((carsharingCenter.x - carGroup.position.x) * scale, (carsharingCenter.z - carGroup.position.z) * scale, 4.0, 0, Math.PI * 2); mctx.fill();
-        mctx.fillStyle = '#a855f7';
-        mctx.beginPath(); mctx.arc((salonCenter.x - carGroup.position.x) * scale, (salonCenter.z - carGroup.position.z) * scale, 4.0, 0, Math.PI * 2); mctx.fill();
-        mctx.fillStyle = '#22c55e';
-        mctx.beginPath(); mctx.arc((estateCenter.x - carGroup.position.x) * scale, (estateCenter.z - carGroup.position.z) * scale, 4.0, 0, Math.PI * 2); mctx.fill();
-
-        mctx.fillStyle = '#f97316';
-        gasStations.forEach(gs => { mctx.beginPath(); mctx.arc((gs.x - carGroup.position.x) * scale, (gs.z - carGroup.position.z) * scale, 3.2, 0, Math.PI * 2); mctx.fill(); });
-        mctx.fillStyle = '#38bdf8';
-        tuningStations.forEach(ts => { mctx.beginPath(); mctx.arc((ts.x - carGroup.position.x) * scale, (ts.z - carGroup.position.z) * scale, 3.2, 0, Math.PI * 2); mctx.fill(); });
+        mctx.beginPath(); mctx.moveTo((NORTH_HWY_X - carGroup.position.x) * scale, -600); mctx.lineTo((NORTH_HWY_X - carGroup.position.x) * scale, 600); mctx.stroke();
 
         if (targetMarker.visible && dynamicRoutePoints.length > 1) {
             const routeCol = missionStage === 'pickup' ? '#22c55e' : (missionStage === 'custom' ? '#f97316' : '#facc15');
             mctx.lineCap = 'round'; mctx.lineJoin = 'round';
-            mctx.strokeStyle = '#ffffff'; mctx.lineWidth = 5.0;
-            mctx.beginPath();
-            dynamicRoutePoints.forEach((pt, idx) => { const rx = (pt.x - carGroup.position.x) * scale, rz = (pt.z - carGroup.position.z) * scale; if (idx === 0) mctx.moveTo(rx, rz); else mctx.lineTo(rx, rz); });
-            mctx.stroke();
-
             mctx.strokeStyle = routeCol; mctx.lineWidth = 3.2;
             mctx.beginPath();
             dynamicRoutePoints.forEach((pt, idx) => { const rx = (pt.x - carGroup.position.x) * scale, rz = (pt.z - carGroup.position.z) * scale; if (idx === 0) mctx.moveTo(rx, rz); else mctx.lineTo(rx, rz); });
             mctx.stroke();
-
-            const tx = (targetMarker.position.x - carGroup.position.x) * scale, tz = (targetMarker.position.z - carGroup.position.z) * scale;
-            const clamped = Math.min(Math.hypot(tx, tz), 52), ang = Math.atan2(tz, tx);
-            mctx.fillStyle = routeCol;
-            mctx.beginPath(); mctx.arc(Math.cos(ang) * clamped, Math.sin(ang) * clamped, 5.0, 0, Math.PI * 2); mctx.fill();
         }
         mctx.restore();
 
         mctx.fillStyle = '#facc15';
-        mctx.beginPath(); mctx.moveTo(66, 58); mctx.lineTo(72, 71); mctx.lineTo(66, 68); mctx.lineTo(60, 71); mctx.closePath(); mctx.fill();
+        mctx.beginPath(); mctx.moveTo(67, 59); mctx.lineTo(73, 72); mctx.lineTo(67, 69); mctx.lineTo(61, 72); mctx.closePath(); mctx.fill();
 
         renderer.render(scene, camera);
     }
