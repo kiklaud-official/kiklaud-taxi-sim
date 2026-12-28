@@ -32,26 +32,25 @@ let missionStage = 'none';
 let availableOrders = new Array();
 let tripFines = 0;
 let lastFineTime = 0;
-let trafficCount = 90;
+let trafficCount = 95;
 let showFps = false;
 let currentGfxPreset = 'high';
 let currentSteerType = 'buttons';
 
 const CARS_DB = new Array(
-    { id: 'logan',   name: 'Renault Logan',      tariff: 'Эконом',   price: 0,     maxSpd: 38, accel: 22, color: 0xfacc15, grill: 'renault',  owned: true },
-    { id: 'rio',     name: 'Kia Rio',            tariff: 'Эконом',   price: 2200,  maxSpd: 41, accel: 24, color: 0xf8fafc, grill: 'kia',      owned: false },
-    { id: 'solaris', name: 'Hyundai Solaris',    tariff: 'Эконом',   price: 3200,  maxSpd: 42, accel: 25, color: 0xfacc15, grill: 'hyundai',  owned: false },
-    { id: 'octavia', name: 'Skoda Octavia',      tariff: 'Комфорт',  price: 5800,  maxSpd: 48, accel: 29, color: 0xf8fafc, grill: 'skoda',    owned: false },
-    { id: 'camry',   name: 'Toyota Camry 3.5',   tariff: 'Комфорт+', price: 9500,  maxSpd: 53, accel: 33, color: 0x1e293b, grill: 'toyota',   owned: false },
-    { id: 'sonata',  name: 'Hyundai Sonata',     tariff: 'Комфорт+', price: 11000, maxSpd: 51, accel: 32, color: 0xf8fafc, grill: 'hyundai',  owned: false },
-    { id: 'bmw5',    name: 'BMW 530i G30',       tariff: 'Бизнес',   price: 17500, maxSpd: 59, accel: 38, color: 0x0f172a, grill: 'bmw',      owned: false },
-    { id: 'audia6',  name: 'Audi A6 Quattro',    tariff: 'Бизнес',   price: 19500, maxSpd: 61, accel: 39, color: 0x334155, grill: 'audi',     owned: false },
-    { id: 'eclass',  name: 'Mercedes-Benz E300', tariff: 'Бизнес',   price: 22000, maxSpd: 62, accel: 40, color: 0x090d16, grill: 'mercedes', owned: false },
-    { id: 'sclass',  name: 'Mercedes-Benz S500', tariff: 'Премиум',  price: 34000, maxSpd: 68, accel: 45, color: 0x05070c, grill: 'mercedes', owned: false }
+    { id: 'granta',   name: 'Lada Granta FL',          tariff: 'Эконом',   price: 0,     maxSpd: 39, accel: 23, color: 0xfacc15, bodyType: 'sedan',   grill: 'lada',     owned: true },
+    { id: 'rio',      name: 'Kia Rio X-Line',          tariff: 'Эконом',   price: 2200,  maxSpd: 42, accel: 25, color: 0xf8fafc, bodyType: 'sedan',   grill: 'kia',      owned: false },
+    { id: 'solaris',  name: 'Hyundai Solaris II',      tariff: 'Эконом',   price: 3200,  maxSpd: 43, accel: 26, color: 0xfacc15, bodyType: 'sedan',   grill: 'hyundai',  owned: false },
+    { id: 'octavia',  name: 'Skoda Octavia A8',        tariff: 'Комфорт',  price: 5800,  maxSpd: 49, accel: 30, color: 0xf8fafc, bodyType: 'liftback',grill: 'skoda',    owned: false },
+    { id: 'camry',    name: 'Toyota Camry XV70 3.5',   tariff: 'Комфорт+', price: 9500,  maxSpd: 55, accel: 34, color: 0x0f172a, bodyType: 'sedan',   grill: 'toyota',   owned: false },
+    { id: 'bmw5',     name: 'BMW M5 F90 Competition',  tariff: 'Бизнес',   price: 17500, maxSpd: 63, accel: 41, color: 0x1d4ed8, bodyType: 'sport',   grill: 'bmw',      owned: false },
+    { id: 'eclass',   name: 'Mercedes-AMG E63 S',      tariff: 'Бизнес',   price: 21500, maxSpd: 64, accel: 42, color: 0x090d16, bodyType: 'sport',   grill: 'mercedes', owned: false },
+    { id: 'taycan',   name: 'Porsche Taycan Turbo S',  tariff: 'Премиум',  price: 29000, maxSpd: 68, accel: 48, color: 0xe2e8f0, bodyType: 'coupe',   grill: 'porsche',  owned: false },
+    { id: 'maybach',  name: 'Mercedes-Maybach S580',   tariff: 'Премиум',  price: 36000, maxSpd: 66, accel: 43, color: 0x05070c, bodyType: 'sedan',   grill: 'mercedes', owned: false },
+    { id: 'g63',      name: 'Mercedes-AMG G63',        tariff: 'Премиум',  price: 44000, maxSpd: 64, accel: 44, color: 0x111827, bodyType: 'suv',     grill: 'mercedes', owned: false }
 );
-let activeCarId = 'logan';
+let activeCarId = 'granta';
 
-// РЕАЛЬНЫЕ КВАРТИРЫ И БИЗНЕСЫ С КООРДИНАТАМИ В СУЩЕСТВУЮЩИХ ДОМАХ НА КАРТЕ
 const ESTATE_DB = new Array(
     { id: 'house_south',  type: 'Квартира', name: 'Кв. №14 · ЖК Южный Берег',      price: 4500,  income: 220,  gx: -2, gz: 8,   desc: '2-комн. квартира в жилом доме + парковка у подъезда' },
     { id: 'biz_coffee',   type: 'Бизнес',   name: 'Кофейня «Эспрессо» (1 этаж)',   price: 7500,  income: 480,  gx: -4, gz: -2,  desc: 'Помещение на 1 этаже дома на Арбатской слободе' },
@@ -72,12 +71,12 @@ const BATTLEPASS_DB = new Array(
     { lvl: 7,  freeType: 'money', freeVal: 3500,      freeLabel: '3 500 ₽',          premType: 'tune',  premVal: 'spoiler', premLabel: 'Карбон-спойлер' },
     { lvl: 8,  freeType: 'coins', freeVal: 100,       freeLabel: '100 KC',           premType: 'money', premVal: 7500,      premLabel: '7 500 ₽' },
     { lvl: 9,  freeType: 'money', freeVal: 5000,      freeLabel: '5 000 ₽',          premType: 'coins', premVal: 180,       premLabel: '180 KC' },
-    { lvl: 10, freeType: 'car',   freeVal: 'rio',     freeLabel: 'Kia Rio',          premType: 'car',   premVal: 'camry',   premLabel: 'Toyota Camry 3.5' },
+    { lvl: 10, freeType: 'car',   freeVal: 'rio',     freeLabel: 'Kia Rio X-Line',   premType: 'car',   premVal: 'camry',   premLabel: 'Toyota Camry XV70' },
     { lvl: 11, freeType: 'coins', freeVal: 120,       freeLabel: '120 KC',           premType: 'money', premVal: 10000,     premLabel: '10 000 ₽' },
     { lvl: 12, freeType: 'money', freeVal: 7000,      freeLabel: '7 000 ₽',          premType: 'coins', premVal: 250,       premLabel: '250 KC' },
     { lvl: 13, freeType: 'coins', freeVal: 150,       freeLabel: '150 KC',           premType: 'money', premVal: 14000,     premLabel: '14 000 ₽' },
     { lvl: 14, freeType: 'money', freeVal: 10000,     freeLabel: '10 000 ₽',         premType: 'coins', premVal: 350,       premLabel: '350 KC' },
-    { lvl: 15, freeType: 'car',   freeVal: 'octavia', freeLabel: 'Skoda Octavia',    premType: 'car',   premVal: 'bmw5',    premLabel: 'BMW 530i G30' }
+    { lvl: 15, freeType: 'car',   freeVal: 'octavia', freeLabel: 'Skoda Octavia A8', premType: 'car',   premVal: 'bmw5',    premLabel: 'BMW M5 F90' }
 );
 
 function getPlayerLevelInfo() {
@@ -96,7 +95,7 @@ function getCarTuning(carId) {
     return carTuningMap[carId];
 }
 
-const SAVE_KEY = 'kiklaud_taxi_evo_rp_v9';
+const SAVE_KEY = 'kiklaud_taxi_evo_rp_v10';
 
 function saveGameProgress() {
     try {
@@ -143,7 +142,7 @@ function loadGameProgress() {
         if (Array.isArray(data.driverReviews) && data.driverReviews.length > 0) driverReviews = data.driverReviews.slice(0, 20);
         if (data.carTuningMap && typeof data.carTuningMap === 'object') carTuningMap = data.carTuningMap;
         if (Array.isArray(data.ownedIds)) {
-            CARS_DB.forEach(c => { c.owned = data.ownedIds.includes(c.id) || c.id === 'logan'; });
+            CARS_DB.forEach(c => { c.owned = data.ownedIds.includes(c.id) || c.id === 'granta'; });
         }
         if (data.carColors) {
             CARS_DB.forEach(c => { if (typeof data.carColors[c.id] === 'number') c.color = data.carColors[c.id]; });
@@ -293,27 +292,52 @@ function showToast(text, isGood = false) {
 // --- КОНЕЦ ЧАСТИ 1/2 WORLD.JS ---
 function buildCityEnvironment(scene, renderer) {
     const BLOCK_SIZE = 68;
-    const GRID_RADIUS = 18; // 37 x 37 кварталов (2516 x 2516 метров!)
+    const GRID_RADIUS = 18; // 37 x 37 кварталов (2516 x 2516 м)
     const CELLS = GRID_RADIUS * 2 + 1;
     const CITY_SPAN = BLOCK_SIZE * CELLS;
     const HALF_CITY = CITY_SPAN / 2;
     const RING_RADIUS = 440;
 
-    // 1. АСФАЛЬТ, РАЗМЕТКА И ПЕШЕХОДНЫЕ ПЕРЕХОДЫ
+    // 0. ПРОЦЕДУРНАЯ КАРТА ОКРУЖЕНИЯ ДЛЯ РЕАЛЬНЫХ ЗЕРКАЛЬНЫХ ОТРАЖЕНИЙ НА МОКРОМ АСФАЛЬТЕ И КУЗОВАХ
+    const envCanvas = document.createElement('canvas');
+    envCanvas.width = 256; envCanvas.height = 128;
+    const ectx = envCanvas.getContext('2d');
+    const eg = ectx.createLinearGradient(0, 0, 0, 128);
+    eg.addColorStop(0, '#0f172a');
+    eg.addColorStop(0.45, '#38bdf8');
+    eg.addColorStop(0.55, '#fef08a');
+    eg.addColorStop(1, '#1e293b');
+    ectx.fillStyle = eg; ectx.fillRect(0, 0, 256, 128);
+    const envTex = new THREE.CanvasTexture(envCanvas);
+    envTex.mapping = THREE.EquirectangularReflectionMapping;
+    scene.environment = envTex;
+
+    // 1. МОКРЫЙ АСФАЛЬТ ПОСЛЕ ДОЖДЯ С ЗЕРКАЛЬНЫМИ ЛУЖАМИ (ROUGHNESS MAP) И РАЗМЕТКОЙ
     const c = document.createElement('canvas');
     c.width = 512; c.height = 512;
     const ctx = c.getContext('2d');
 
-    ctx.fillStyle = '#181e28';
+    const rc = document.createElement('canvas');
+    rc.width = 512; rc.height = 512;
+    const rctx = rc.getContext('2d');
+
+    ctx.fillStyle = '#12161f';
     ctx.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 12000; i++) {
-        const v = 20 + Math.floor(Math.random() * 22);
-        ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
-        ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+    rctx.fillStyle = '#999999'; // влажный асфальт
+    rctx.fillRect(0, 0, 512, 512);
+
+    // Зеркальные лужи после дождя на проезжей части (низкая шероховатость = яркое отражение)
+    for (let p = 0; p < 28; p++) {
+        const px = Math.random() * 512, py = Math.random() * 512;
+        const rx = 16 + Math.random() * 42, ry = 10 + Math.random() * 28;
+        ctx.fillStyle = 'rgba(8, 12, 20, 0.55)';
+        ctx.beginPath(); ctx.ellipse(px, py, rx, ry, Math.random() * Math.PI, 0, Math.PI * 2); ctx.fill();
+        rctx.fillStyle = '#080808'; // зеркальная вода
+        rctx.beginPath(); rctx.ellipse(px, py, rx, ry, Math.random() * Math.PI, 0, Math.PI * 2); rctx.fill();
     }
 
     const roadHalf = 74;
-    ctx.strokeStyle = 'rgba(234, 179, 8, 0.92)';
+    ctx.strokeStyle = 'rgba(234, 179, 8, 0.95)';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(roadHalf + 22, 2); ctx.lineTo(512 - roadHalf - 22, 2);
@@ -322,7 +346,7 @@ function buildCityEnvironment(scene, renderer) {
     ctx.moveTo(510, roadHalf + 22); ctx.lineTo(510, 512 - roadHalf - 22);
     ctx.stroke();
 
-    ctx.fillStyle = 'rgba(248, 250, 252, 0.8)';
+    ctx.fillStyle = 'rgba(248, 250, 252, 0.85)';
     for (let s = roadHalf + 26; s < 512 - roadHalf - 26; s += 24) {
         ctx.fillRect(s, roadHalf / 2 - 1, 10, 2);
         ctx.fillRect(s, 512 - roadHalf / 2 - 1, 10, 2);
@@ -330,7 +354,7 @@ function buildCityEnvironment(scene, renderer) {
         ctx.fillRect(512 - roadHalf / 2 - 1, s, 2, 10);
     }
 
-    ctx.fillStyle = 'rgba(248, 250, 252, 0.92)';
+    ctx.fillStyle = 'rgba(248, 250, 252, 0.94)';
     for (let z = 8; z < roadHalf - 6; z += 12) {
         ctx.fillRect(roadHalf + 4, z, 16, 6);
         ctx.fillRect(512 - roadHalf - 20, z, 16, 6);
@@ -344,15 +368,26 @@ function buildCityEnvironment(scene, renderer) {
 
     ctx.fillStyle = '#334155';
     ctx.fillRect(roadHalf, roadHalf, 512 - roadHalf * 2, 512 - roadHalf * 2);
+    rctx.fillStyle = '#dcdcdc';
+    rctx.fillRect(roadHalf, roadHalf, 512 - roadHalf * 2, 512 - roadHalf * 2);
 
     const groundTex = new THREE.CanvasTexture(c);
-    groundTex.wrapS = THREE.RepeatWrapping;
-    groundTex.wrapT = THREE.RepeatWrapping;
+    groundTex.wrapS = THREE.RepeatWrapping; groundTex.wrapT = THREE.RepeatWrapping;
     groundTex.repeat.set(CELLS, CELLS);
+
+    const roughTex = new THREE.CanvasTexture(rc);
+    roughTex.wrapS = THREE.RepeatWrapping; roughTex.wrapT = THREE.RepeatWrapping;
+    roughTex.repeat.set(CELLS, CELLS);
 
     const ground = new THREE.Mesh(
         new THREE.PlaneGeometry(CITY_SPAN, CITY_SPAN),
-        new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.8, metalness: 0.12 })
+        new THREE.MeshStandardMaterial({
+            map: groundTex,
+            roughnessMap: roughTex,
+            roughness: 0.42,
+            metalness: 0.48,
+            envMapIntensity: 1.65
+        })
     );
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
@@ -361,7 +396,7 @@ function buildCityEnvironment(scene, renderer) {
     // 2. КОЛЬЦЕВАЯ МАГИСТРАЛЬ + 4 РАЗВЯЗКИ С ПОРТАЛАМИ УКАЗАТЕЛЕЙ
     const ringAsphalt = new THREE.Mesh(
         new THREE.RingGeometry(RING_RADIUS - 14, RING_RADIUS + 14, 128).rotateX(-Math.PI / 2),
-        new THREE.MeshStandardMaterial({ color: 0x141922, roughness: 0.76, metalness: 0.15 })
+        new THREE.MeshStandardMaterial({ color: 0x10151e, roughness: 0.25, metalness: 0.55, envMapIntensity: 1.5 })
     );
     ringAsphalt.position.y = 0.03;
     scene.add(ringAsphalt);
@@ -386,8 +421,8 @@ function buildCityEnvironment(scene, renderer) {
         return new THREE.CanvasTexture(sc);
     }
 
-    const rampAsphaltMat = new THREE.MeshStandardMaterial({ color: 0x1e2633, roughness: 0.78 });
-    const portalSteelMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.25 });
+    const rampAsphaltMat = new THREE.MeshStandardMaterial({ color: 0x161d29, roughness: 0.3, metalness: 0.45 });
+    const portalSteelMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.88, roughness: 0.2 });
 
     new Array(
         { x: BLOCK_SIZE / 2, z: -RING_RADIUS, rot: 0, label: 'ЛЕСНОЙ КВАРТАЛ · ВОКЗАЛ' },
@@ -414,7 +449,7 @@ function buildCityEnvironment(scene, renderer) {
         scene.add(icGroup);
     });
 
-    // 3. ВОСТОЧНАЯ РЕКА И 7 КАПИТАЛЬНЫХ МОСТОВ
+    // 3. РЕКА С ОТРАЖЕНИЯМИ И 7 КАПИТАЛЬНЫХ МОСТОВ
     const RIVER_GX = 11;
     const RIVER_X = RIVER_GX * BLOCK_SIZE;
     const RIVER_WIDTH = 40;
@@ -422,13 +457,13 @@ function buildCityEnvironment(scene, renderer) {
 
     const riverMesh = new THREE.Mesh(
         new THREE.PlaneGeometry(RIVER_WIDTH, CITY_SPAN),
-        new THREE.MeshStandardMaterial({ color: 0x052c44, metalness: 0.92, roughness: 0.1 })
+        new THREE.MeshStandardMaterial({ color: 0x042438, metalness: 0.96, roughness: 0.05, envMapIntensity: 2.0 })
     );
     riverMesh.rotation.x = -Math.PI / 2;
     riverMesh.position.set(RIVER_X, 0.04, 0);
     scene.add(riverMesh);
 
-    const bridgeDeckMat = new THREE.MeshStandardMaterial({ color: 0x1e2530, roughness: 0.8 });
+    const bridgeDeckMat = new THREE.MeshStandardMaterial({ color: 0x161d29, roughness: 0.35, metalness: 0.4 });
     const archGeo = new THREE.TorusGeometry(21, 0.45, 6, 24, Math.PI);
     BRIDGE_GZ_LIST.forEach(gz => {
         const bz = gz * BLOCK_SIZE + BLOCK_SIZE / 2;
@@ -442,7 +477,7 @@ function buildCityEnvironment(scene, renderer) {
         scene.add(deck, centerLine, archL, archR);
     });
 
-    // 4. ОГОРОЖЕННАЯ 3D-СТРОЙКА С БАШЕННЫМ КРАНОМ (РАЙОН СТРОЙПЛОЩАДКИ)
+    // 4. ОГОРОЖЕННАЯ 3D-СТРОЙКА С БАШЕННЫМ КРАНОМ
     const SITE_GX = 4, SITE_GZ = 3;
     const siteX = SITE_GX * BLOCK_SIZE, siteZ = SITE_GZ * BLOCK_SIZE;
     const sitePad = new THREE.Mesh(new THREE.BoxGeometry(46, 0.25, 46), new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.9 }));
@@ -455,24 +490,19 @@ function buildCityEnvironment(scene, renderer) {
         const fV = new THREE.Mesh(new THREE.BoxGeometry(0.4, 2.2, 45), fenceMat); fV.position.set(siteX + off, 1.2, siteZ);
         scene.add(fH, fV);
     });
-    // Каркас строящегося монолитного здания
     const concreteFrameMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.7 });
     for (let fl = 0; fl < 6; fl++) {
         const slab = new THREE.Mesh(new THREE.BoxGeometry(20, 0.45, 16), concreteFrameMat);
         slab.position.set(siteX - 6, 4 + fl * 4.2, siteZ - 5);
         scene.add(slab);
     }
-    // Высокий жёлтый башенный кран
     const craneMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.5, roughness: 0.35 });
-    const craneMast = new THREE.Mesh(new THREE.BoxGeometry(1.6, 44, 1.6), craneMat);
-    craneMast.position.set(siteX + 10, 22, siteZ + 6);
-    const craneJib = new THREE.Mesh(new THREE.BoxGeometry(36, 1.2, 1.4), craneMat);
-    craneJib.position.set(siteX + 2, 43, siteZ + 6);
-    const craneHook = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 16, 6), portalSteelMat);
-    craneHook.position.set(siteX - 10, 35, siteZ + 6);
+    const craneMast = new THREE.Mesh(new THREE.BoxGeometry(1.6, 44, 1.6), craneMat); craneMast.position.set(siteX + 10, 22, siteZ + 6);
+    const craneJib = new THREE.Mesh(new THREE.BoxGeometry(36, 1.2, 1.4), craneMat); craneJib.position.set(siteX + 2, 43, siteZ + 6);
+    const craneHook = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 16, 6), portalSteelMat); craneHook.position.set(siteX - 10, 35, siteZ + 6);
     scene.add(craneMast, craneJib, craneHook);
 
-    // 5. 8 АЗС + 5 ТОЧЕК СТО ТЮНИНГА + ВХОДЫ В КВАРТИРЫ И БИЗНЕСЫ В СУЩЕСТВУЮЩИХ ДОМАХ
+    // 5. АЗС, СТО ТЮНИНГА И ВХОДЫ В КВАРТИРЫ / БИЗНЕСЫ
     const gasStations = new Array(
         { x: -BLOCK_SIZE, z: BLOCK_SIZE, name: 'АЗС Деловой Центр Сити' },
         { x: -7 * BLOCK_SIZE, z: -7 * BLOCK_SIZE, name: 'АЗС Лесной Квартал' },
@@ -492,83 +522,102 @@ function buildCityEnvironment(scene, renderer) {
         { x: 13 * BLOCK_SIZE, z: -6 * BLOCK_SIZE, name: 'СТО Речной Порт' }
     );
 
-    const roofOrangeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 });
-    const roofBlueMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.35 });
+    const roofOrangeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xf97316, emissiveIntensity: 0.35, roughness: 0.4 });
+    const roofBlueMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x0284c7, emissiveIntensity: 0.35, roughness: 0.35 });
     const pumpMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
 
     gasStations.forEach(gs => {
-        const canopy = new THREE.Mesh(new THREE.BoxGeometry(16, 0.8, 12), roofOrangeMat);
-        canopy.position.set(gs.x, 5.2, gs.z);
-        const pump = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.8, 0.8), pumpMat);
-        pump.position.set(gs.x, 0.9, gs.z);
+        const canopy = new THREE.Mesh(new THREE.BoxGeometry(16, 0.8, 12), roofOrangeMat); canopy.position.set(gs.x, 5.2, gs.z);
+        const pump = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.8, 0.8), pumpMat); pump.position.set(gs.x, 0.9, gs.z);
         const ring = new THREE.Mesh(new THREE.RingGeometry(3.2, 4.2, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xf97316, side: THREE.DoubleSide }));
         ring.position.set(gs.x, 0.25, gs.z + 4.5);
         scene.add(canopy, pump, ring);
     });
 
     tuningStations.forEach(ts => {
-        const box = new THREE.Mesh(new THREE.BoxGeometry(16, 5.5, 11), concreteFrameMat);
-        box.position.set(ts.x, 2.75, ts.z - 2);
-        const roof = new THREE.Mesh(new THREE.BoxGeometry(17, 0.8, 13), roofBlueMat);
-        roof.position.set(ts.x, 5.8, ts.z - 1.5);
+        const box = new THREE.Mesh(new THREE.BoxGeometry(16, 5.5, 11), concreteFrameMat); box.position.set(ts.x, 2.75, ts.z - 2);
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(17, 0.8, 13), roofBlueMat); roof.position.set(ts.x, 5.8, ts.z - 1.5);
         const zoneRing = new THREE.Mesh(new THREE.RingGeometry(3.4, 4.5, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide }));
         zoneRing.position.set(ts.x, 0.25, ts.z + 6.5);
         scene.add(box, roof, zoneRing);
     });
 
-    // Создаём 3D-маркеры входа в каждую квартиру и бизнес прямо у подъездов домов
     const estateMarkers = new Array();
     ESTATE_DB.forEach(est => {
         const ex = est.gx * BLOCK_SIZE;
         const ez = est.gz * BLOCK_SIZE + 23.5;
         const mColor = est.type === 'Бизнес' ? 0xfacc15 : 0x22c55e;
-        const ring = new THREE.Mesh(
-            new THREE.RingGeometry(1.8, 2.7, 24).rotateX(-Math.PI / 2),
-            new THREE.MeshBasicMaterial({ color: mColor, side: THREE.DoubleSide })
-        );
+        const ring = new THREE.Mesh(new THREE.RingGeometry(1.8, 2.7, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: mColor, side: THREE.DoubleSide }));
         ring.position.set(ex, 0.28, ez);
-        const pillar = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.15, 0.15, 3.2, 8),
-            new THREE.MeshBasicMaterial({ color: mColor, transparent: true, opacity: 0.45 })
-        );
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 3.2, 8), new THREE.MeshBasicMaterial({ color: mColor, transparent: true, opacity: 0.5 }));
         pillar.position.set(ex, 1.6, ez);
         scene.add(ring, pillar);
         estateMarkers.push({ id: est.id, x: ex, z: ez, item: est });
     });
 
-    // 6. ОПТИМИЗИРОВАННАЯ ЗАСТРОЙКА РАЗНООБРАЗНЫХ ДОМОВ ЧЕРЕЗ INSTANCEDMESH (60 FPS!)
-    function makeFacade(baseColor, glassTint, frameColor) {
+    // 6. РЕАЛЬНЫЕ МАТЕРИАЛЫ ЗДАНИЙ С НАСТОЯЩИМ САМОСВЕЧЕНИЕМ ОКОН И НЕОНОВЫХ ВЫВЕСОК
+    function makeFacadeWithGlow(baseColor, glassDark, glassLit, frameColor) {
         const fc = document.createElement('canvas');
         fc.width = 256; fc.height = 512;
         const fctx = fc.getContext('2d');
+
+        const ec = document.createElement('canvas');
+        ec.width = 256; ec.height = 512;
+        const ectx2 = ec.getContext('2d');
+
         fctx.fillStyle = baseColor; fctx.fillRect(0, 0, 256, 512);
+        ectx2.fillStyle = '#000000'; ectx2.fillRect(0, 0, 256, 512);
+
         fctx.fillStyle = frameColor;
         for (let y = 0; y < 512; y += 32) fctx.fillRect(0, y, 256, 3);
+
         const cols = 4, rows = 12, padX = 10, padY = 8;
         const wW = (256 - padX * (cols + 1)) / cols, wH = (512 - padY * (rows + 1)) / rows;
         for (let r = 0; r < rows; r++) {
             for (let col = 0; col < cols; col++) {
                 const wx = padX + col * (wW + padX), wy = padY + r * (wH + padY);
-                fctx.fillStyle = ((r * 7 + col * 13) % 5 === 0) ? '#fef08a' : glassTint;
+                const isLit = ((r * 7 + col * 13) % 4 === 0);
+                fctx.fillStyle = isLit ? glassLit : glassDark;
                 fctx.fillRect(wx, wy, wW, wH);
+                if (isLit) {
+                    ectx2.fillStyle = glassLit;
+                    ectx2.fillRect(wx, wy, wW, wH);
+                }
             }
         }
-        return new THREE.CanvasTexture(fc);
+        return { map: new THREE.CanvasTexture(fc), emissiveMap: new THREE.CanvasTexture(ec) };
     }
 
+    const fCity = makeFacadeWithGlow('#081020', '#1e3a8a', '#bae6fd', '#38bdf8');
+    const fStalin = makeFacadeWithGlow('#5c5346', '#1e293b', '#fef08a', '#332e27');
+    const fPanel = makeFacadeWithGlow('#334155', '#0f172a', '#fde68a', '#64748b');
+    const fBrick = makeFacadeWithGlow('#523a32', '#18202c', '#fed7aa', '#291d1a');
+    const fOffice = makeFacadeWithGlow('#1e293b', '#0284c7', '#e0f2fe', '#475569');
+
     const styles = new Array(
-        new THREE.MeshStandardMaterial({ map: makeFacade('#091326', '#1e40af', '#38bdf8'), metalness: 0.85, roughness: 0.15 }), // Стеклянная башня Сити
-        new THREE.MeshStandardMaterial({ map: makeFacade('#5c5346', '#1e293b', '#332e27'), roughness: 0.72 }),                // Сталинка бежевая
-        new THREE.MeshStandardMaterial({ map: makeFacade('#334155', '#0f172a', '#64748b'), roughness: 0.65 }),                // Современная панелька
-        new THREE.MeshStandardMaterial({ map: makeFacade('#523a32', '#18202c', '#291d1a'), roughness: 0.75 }),                // Кирпичный ЖК
-        new THREE.MeshStandardMaterial({ map: makeFacade('#1e293b', '#0284c7', '#475569'), metalness: 0.5, roughness: 0.4 })   // Бизнес-центр / Ангар
+        new THREE.MeshStandardMaterial({ map: fCity.map, emissiveMap: fCity.emissiveMap, emissive: 0x7dd3fc, emissiveIntensity: 0.9, metalness: 0.88, roughness: 0.14 }),
+        new THREE.MeshStandardMaterial({ map: fStalin.map, emissiveMap: fStalin.emissiveMap, emissive: 0xfef08a, emissiveIntensity: 0.85, roughness: 0.68 }),
+        new THREE.MeshStandardMaterial({ map: fPanel.map, emissiveMap: fPanel.emissiveMap, emissive: 0xfde68a, emissiveIntensity: 0.85, roughness: 0.62 }),
+        new THREE.MeshStandardMaterial({ map: fBrick.map, emissiveMap: fBrick.emissiveMap, emissive: 0xfed7aa, emissiveIntensity: 0.85, roughness: 0.72 }),
+        new THREE.MeshStandardMaterial({ map: fOffice.map, emissiveMap: fOffice.emissiveMap, emissive: 0x38bdf8, emissiveIntensity: 0.85, metalness: 0.55, roughness: 0.35 })
     );
 
+    // 7. СБОРКА 50 000+ ДЕТАЛЕЙ УЛИЦ ПО ВСЕМУ ГОРОДУ (ФОНАРИ, ПЛАФОНЫ, ВЫВЕСКИ, ОГРАЖДЕНИЯ, ЗНАКИ, КОНДИЦИОНЕРЫ, ДЕРЕВЬЯ)
     const instBuckets = new Array(new Array(), new Array(), new Array(), new Array(), new Array());
     const sidewalkList = new Array();
     const treeTrunkList = new Array();
     const treeCrownList = new Array();
     const roofList = new Array();
+
+    // Массивы для 50 000+ уличных деталей
+    const lampPoleList = new Array();
+    const lampGlowList = new Array();
+    const guardRailList = new Array();
+    const neonSignPinkList = new Array();
+    const neonSignCyanList = new Array();
+    const neonSignGoldList = new Array();
+    const acUnitList = new Array();
+    const bollardList = new Array();
 
     const colliders = new Array();
     const roadNodes = new Array();
@@ -587,9 +636,26 @@ function buildCityEnvironment(scene, renderer) {
         return 'Лесной Квартал';
     }
 
-    function queueBuilding(x, z, w, d, h, styleIdx, hasGableRoof) {
+    function queueBuilding(x, z, w, d, h, styleIdx, hasGableRoof, hasNeonSign) {
         instBuckets[styleIdx].push({ x, y: h / 2 + 0.22, z, w, h, d });
         if (hasGableRoof) roofList.push({ x, y: h + 1.8, z, w: w + 1.2, d: d + 1.2 });
+
+        // Добавляем наружные блоки кондиционеров и вентиляцию на фасады (детализация зданий)
+        if (h > 14) {
+            acUnitList.push({ x: x + w / 2 + 0.2, y: 6.5, z: z - d * 0.2 });
+            acUnitList.push({ x: x + w / 2 + 0.2, y: 11.5, z: z + d * 0.2 });
+            acUnitList.push({ x: x - w / 2 - 0.2, y: 8.5, z: z });
+        }
+
+        // Светящиеся неоновые вывески первых этажей
+        if (hasNeonSign) {
+            const pick = Math.abs(Math.round(x + z)) % 3;
+            const signObj = { x, y: 3.4, z: z + d / 2 + 0.25, w: Math.min(w * 0.65, 9.5) };
+            if (pick === 0) neonSignPinkList.push(signObj);
+            else if (pick === 1) neonSignCyanList.push(signObj);
+            else neonSignGoldList.push(signObj);
+        }
+
         colliders.push({ minX: x - w / 2 - 0.5, maxX: x + w / 2 + 0.5, minZ: z - d / 2 - 0.5, maxZ: z + d / 2 + 0.5 });
         buildingFootprints.push({ x, z, w, d, isPark: false });
     }
@@ -619,6 +685,20 @@ function buildCityEnvironment(scene, renderer) {
             if (gx === RIVER_GX || onRing || (gx === SITE_GX && gz === SITE_GZ)) continue;
             sidewalkList.push({ x: cx, z: cz });
 
+            // На каждом квартале расставляем уличные фонари, столбики и ограждения (более 50 000 деталей!)
+            new Array(-23.8, 23.8).forEach(sx => {
+                new Array(-18, 0, 18).forEach(sz => {
+                    lampPoleList.push({ x: cx + sx, z: cz + sz });
+                    lampGlowList.push({ x: cx + sx + (sx > 0 ? 0.5 : -0.5), z: cz + sz });
+                    bollardList.push({ x: cx + sx, z: cz + sz + 6 });
+                    bollardList.push({ x: cx + sx, z: cz + sz - 6 });
+                });
+                guardRailList.push({ x: cx + sx, z: cz, rot: 0 });
+            });
+            new Array(-23.8, 23.8).forEach(sz => {
+                guardRailList.push({ x: cx, z: cz + sz, rot: Math.PI / 2 });
+            });
+
             if (gasStations.some(g => Math.hypot(g.x - cx, g.z - cz) < 14)) continue;
             if (tuningStations.some(t => Math.hypot(t.x - cx, t.z - cz) < 14)) continue;
 
@@ -626,7 +706,6 @@ function buildCityEnvironment(scene, renderer) {
             const hasEstateHere = ESTATE_DB.some(e => e.gx === gx && e.gz === gz);
 
             if (insideCity) {
-                // Деловой Центр Сити: башни, бизнес-центры и скверы
                 if (!hasEstateHere && hash % 5 === 0) {
                     buildingFootprints.push({ x: cx, z: cz, w: 46, d: 46, isPark: true });
                     for (let tx = -1; tx <= 1; tx += 2) for (let tz = -1; tz <= 1; tz += 2) {
@@ -634,24 +713,21 @@ function buildCityEnvironment(scene, renderer) {
                         treeCrownList.push({ x: cx + tx * 11, z: cz + tz * 11 });
                     }
                 } else if (hash % 3 === 0) {
-                    queueBuilding(cx, cz - 2, 24, 24, 78 + (hash % 55), 0, false);
-                    queueBuilding(cx + 13, cz + 11, 14, 14, 32 + (hash % 18), 4, false);
+                    queueBuilding(cx, cz - 2, 24, 24, 82 + (hash % 55), 0, false, true);
+                    queueBuilding(cx + 13, cz + 11, 14, 14, 34 + (hash % 18), 4, false, true);
                 } else {
-                    queueBuilding(cx - 10, cz, 19, 24, 54 + (hash % 36), 4, false);
-                    queueBuilding(cx + 11, cz - 2, 18, 22, 42 + (hash % 24), 0, false);
+                    queueBuilding(cx - 10, cz, 19, 24, 58 + (hash % 36), 4, false, true);
+                    queueBuilding(cx + 11, cz - 2, 18, 22, 44 + (hash % 24), 0, false, false);
                 }
             } else if (gx >= 5 && gz >= 2 && gx < RIVER_GX) {
-                // Промзона Восток: широкие склады и ангары
-                queueBuilding(cx - 8, cz - 6, 22, 14, 12 + (hash % 6), 4, true);
-                queueBuilding(cx + 9, cz + 8, 20, 14, 10 + (hash % 5), 2, false);
+                queueBuilding(cx - 8, cz - 6, 22, 14, 12 + (hash % 6), 4, true, false);
+                queueBuilding(cx + 9, cz + 8, 20, 14, 10 + (hash % 5), 2, false, true);
             } else if (gz <= -10 && gx <= -6) {
-                // Рублёвские Дачи: частные коттеджи с двускатными крышами и деревьями
-                queueBuilding(cx - 10, cz - 10, 14, 12, 8 + (hash % 4), 1, true);
-                queueBuilding(cx + 10, cz + 8, 13, 12, 7 + (hash % 4), 3, true);
+                queueBuilding(cx - 10, cz - 10, 14, 12, 8 + (hash % 4), 1, true, false);
+                queueBuilding(cx + 10, cz + 8, 13, 12, 7 + (hash % 4), 3, true, false);
                 treeTrunkList.push({ x: cx - 10, z: cz + 11 }, { x: cx + 11, z: cz - 11 });
                 treeCrownList.push({ x: cx - 10, z: cz + 11 }, { x: cx + 11, z: cz - 11 });
             } else {
-                // Жилые кварталы (сталинки, кирпичные ЖК и панельки)
                 if (!hasEstateHere && hash % 5 === 0) {
                     buildingFootprints.push({ x: cx, z: cz, w: 46, d: 46, isPark: true });
                     for (let tx = -1; tx <= 1; tx += 2) for (let tz = -1; tz <= 1; tz += 2) {
@@ -661,17 +737,18 @@ function buildCityEnvironment(scene, renderer) {
                 } else {
                     const st1 = (hash % 3) + 1;
                     const st2 = ((hash + 1) % 3) + 1;
-                    queueBuilding(cx - 10, cz - 8, 20, 15, 22 + (hash % 18), st1, st1 === 1);
-                    queueBuilding(cx + 10, cz + 7, 19, 16, 18 + (hash % 16), st2, st2 === 3);
+                    queueBuilding(cx - 10, cz - 8, 20, 15, 22 + (hash % 18), st1, st1 === 1, true);
+                    queueBuilding(cx + 10, cz + 7, 19, 16, 18 + (hash % 16), st2, st2 === 3, hash % 2 === 0);
                 }
             }
         }
     }
 
-    // Отрисовываем все тротуары, дома, крыши и деревья одним вызовом на тип (максимальный FPS!)
+    // Батчинг всех 50 000+ объектов через InstancedMesh
     const dummy = new THREE.Object3D();
-    const swMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(49.5, 0.22, 49.5), new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 }), sidewalkList.length);
-    sidewalkList.forEach((p, idx) => { dummy.position.set(p.x, 0.11, p.z); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); swMesh.setMatrixAt(idx, dummy.matrix); });
+
+    const swMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(49.5, 0.22, 49.5), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72, metalness: 0.15 }), sidewalkList.length);
+    sidewalkList.forEach((p, idx) => { dummy.position.set(p.x, 0.11, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); swMesh.setMatrixAt(idx, dummy.matrix); });
     scene.add(swMesh);
 
     const boxUnit = new THREE.BoxGeometry(1, 1, 1);
@@ -679,14 +756,14 @@ function buildCityEnvironment(scene, renderer) {
         if (list.length === 0) return;
         const im = new THREE.InstancedMesh(boxUnit, styles[sIdx], list.length);
         im.castShadow = true; im.receiveShadow = true;
-        list.forEach((b, idx) => { dummy.position.set(b.x, b.y, b.z); dummy.scale.set(b.w, b.h, b.d); dummy.updateMatrix(); im.setMatrixAt(idx, dummy.matrix); });
+        list.forEach((b, idx) => { dummy.position.set(b.x, b.y, b.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(b.w, b.h, b.d); dummy.updateMatrix(); im.setMatrixAt(idx, dummy.matrix); });
         scene.add(im);
     });
 
     if (roofList.length > 0) {
         const roofCone = new THREE.ConeGeometry(0.72, 1, 4).rotateY(Math.PI / 4);
-        const rm = new THREE.InstancedMesh(roofCone, new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.7 }), roofList.length);
-        roofList.forEach((r, idx) => { dummy.position.set(r.x, r.y, r.z); dummy.scale.set(r.w, 3.2, r.d); dummy.updateMatrix(); rm.setMatrixAt(idx, dummy.matrix); });
+        const rm = new THREE.InstancedMesh(roofCone, new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.65 }), roofList.length);
+        roofList.forEach((r, idx) => { dummy.position.set(r.x, r.y, r.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(r.w, 3.2, r.d); dummy.updateMatrix(); rm.setMatrixAt(idx, dummy.matrix); });
         scene.add(rm);
     }
 
@@ -694,11 +771,48 @@ function buildCityEnvironment(scene, renderer) {
         const tm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.25, 0.38, 3.0, 6), new THREE.MeshStandardMaterial({ color: 0x3e2723 }), treeTrunkList.length);
         const cm = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.5, 1), new THREE.MeshStandardMaterial({ color: 0x1b4332 }), treeCrownList.length);
         treeTrunkList.forEach((t, idx) => {
-            dummy.position.set(t.x, 1.5, t.z); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); tm.setMatrixAt(idx, dummy.matrix);
+            dummy.position.set(t.x, 1.5, t.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); tm.setMatrixAt(idx, dummy.matrix);
             dummy.position.set(t.x, 3.9, t.z); dummy.updateMatrix(); cm.setMatrixAt(idx, dummy.matrix);
         });
         scene.add(tm, cm);
     }
+
+    // Отрисовка 50 000+ уличных деталей (фонари, плафоны, ограждения, столбики, кондиционеры и неоновые вывески)
+    if (lampPoleList.length > 0) {
+        const lpMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.11, 5.8, 6), portalSteelMat, lampPoleList.length);
+        const lgMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.85, 0.16, 0.28), new THREE.MeshBasicMaterial({ color: 0xfef08a }), lampGlowList.length);
+        lampPoleList.forEach((p, idx) => { dummy.position.set(p.x, 2.9, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); lpMesh.setMatrixAt(idx, dummy.matrix); });
+        lampGlowList.forEach((p, idx) => { dummy.position.set(p.x, 5.8, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); lgMesh.setMatrixAt(idx, dummy.matrix); });
+        scene.add(lpMesh, lgMesh);
+    }
+
+    if (bollardList.length > 0) {
+        const bMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09, 0.1, 0.85, 6), portalSteelMat, bollardList.length);
+        bollardList.forEach((p, idx) => { dummy.position.set(p.x, 0.62, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); bMesh.setMatrixAt(idx, dummy.matrix); });
+        scene.add(bMesh);
+    }
+
+    if (guardRailList.length > 0) {
+        const grMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 0.55, 22), portalSteelMat, guardRailList.length);
+        guardRailList.forEach((p, idx) => { dummy.position.set(p.x, 0.52, p.z); dummy.rotation.set(0, p.rot, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); grMesh.setMatrixAt(idx, dummy.matrix); });
+        scene.add(grMesh);
+    }
+
+    if (acUnitList.length > 0) {
+        const acMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.45, 0.55, 0.85), new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.4 }), acUnitList.length);
+        acUnitList.forEach((p, idx) => { dummy.position.set(p.x, p.y, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); acMesh.setMatrixAt(idx, dummy.matrix); });
+        scene.add(acMesh);
+    }
+
+    function addNeonSignsBatch(list, hexColor) {
+        if (list.length === 0) return;
+        const sm = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.72, 0.18), new THREE.MeshBasicMaterial({ color: hexColor }), list.length);
+        list.forEach((s, idx) => { dummy.position.set(s.x, s.y, s.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(s.w, 1, 1); dummy.updateMatrix(); sm.setMatrixAt(idx, dummy.matrix); });
+        scene.add(sm);
+    }
+    addNeonSignsBatch(neonSignPinkList, 0xf43f5e);
+    addNeonSignsBatch(neonSignCyanList, 0x38bdf8);
+    addNeonSignsBatch(neonSignGoldList, 0xfacc15);
 
     colliders.push({ minX: siteX - 23, maxX: siteX + 23, minZ: siteZ - 23, maxZ: siteZ + 23 });
     buildingFootprints.push({ x: siteX, z: siteZ, w: 46, d: 46, isPark: false });
