@@ -30,9 +30,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #070b14; f
 .pp-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
 .pp-name { font-weight: 900; font-size: 13px; color: #f8fafc; }
 .pp-rating { font-size: 11px; font-weight: 900; color: #facc15; background: rgba(250,204,21,0.15); padding: 2px 6px; border-radius: 6px; }
-.pp-currencies { display: flex; gap: 10px; font-size: 12px; font-weight: 900; margin-bottom: 6px; }
-.pp-xp-bar { width: 100%; height: 5px; background: rgba(255,255,255,0.12); border-radius: 99px; overflow: hidden; }
-.pp-xp-fill { height: 100%; width: 10%; background: linear-gradient(90deg, #38bdf8, #a855f7); transition: width 0.3s; }
+.pp-currencies { display: flex; gap: 10px; font-size: 12px; font-weight: 900; }
 
 .showcase-bar {
     align-self: center; display: flex; align-items: center; gap: 14px;
@@ -43,7 +41,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #070b14; f
     width: 34px; height: 34px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2);
     background: rgba(255,255,255,0.08); color: #fff; font-weight: 900; cursor: pointer;
 }
-.sc-info { text-align: center; min-width: 175px; }
+.sc-info { text-align: center; min-width: 185px; }
 .sc-name { font-weight: 900; font-size: 14px; color: #f8fafc; }
 .sc-meta { font-size: 11px; color: #38bdf8; font-weight: 700; margin-top: 2px; }
 
@@ -84,14 +82,14 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #070b14; f
 
 .hud-stats-card {
     background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255,255,255,0.16);
-    border-radius: 14px; padding: 8px 12px; display: flex; gap: 12px; align-items: center;
+    border-radius: 14px; padding: 8px 14px; display: flex; gap: 14px; align-items: center;
     backdrop-filter: blur(8px);
 }
 .stat-col { display: flex; flex-direction: column; }
 .stat-lbl { font-size: 9px; font-weight: 800; color: #94a3b8; letter-spacing: 0.5px; }
 .stat-val { font-size: 13px; font-weight: 900; color: #f8fafc; }
 
-.hud-right-tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.hud-right-tools { display: flex; gap: 6px; align-items: center; }
 .tool-btn {
     width: 40px; height: 40px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.18);
     background: rgba(15, 23, 42, 0.86); color: #f8fafc; font-size: 15px; font-weight: 900;
@@ -200,32 +198,29 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #070b14; f
         </div>
         <div class="player-profile-card">
             <div class="pp-top">
-                <span class="pp-name" id="title-driver-name">Водитель #01 · LVL 1</span>
+                <span class="pp-name" id="title-driver-name">Водитель #01</span>
                 <span class="pp-rating" id="title-rating">★ 5.00</span>
             </div>
             <div class="pp-currencies">
-                <span style="color:#4ade80;" id="title-money">2 500 ₽</span>
+                <span style="color:#4ade80;" id="title-money">15 000 ₽</span>
                 <span style="color:#c084fc;" id="title-coins">100 KC</span>
                 <span style="color:#94a3b8;" id="title-assets">Имущество: 0</span>
             </div>
-            <div class="pp-xp-bar"><div class="pp-xp-fill" id="title-xp-fill"></div></div>
         </div>
     </div>
 
     <div class="showcase-bar">
         <button class="sc-arrow" onclick="cycleShowcaseCar(-1)">◀</button>
         <div class="sc-info">
-            <div class="sc-name" id="showcase-car-name">Lada Granta FL</div>
-            <div class="sc-meta" id="showcase-car-meta">ЭКОНОМ · 140 КМ/Ч · В ГАРАЖЕ</div>
+            <div class="sc-name" id="showcase-car-name">ВАЗ-2107 Классика (1998)</div>
+            <div class="sc-meta" id="showcase-car-meta">ЭКОНОМ · 105 КМ/Ч · В ГАРАЖЕ</div>
         </div>
         <button class="sc-arrow" onclick="cycleShowcaseCar(1)">▶</button>
     </div>
 
     <div class="title-bottom-row">
         <div class="title-nav-group">
-            <button class="nav-pill-btn bp" onclick="openSettingsFromTitle('battlepass')">★ БОЕВОЙ ПРОПУСК</button>
-            <button class="nav-pill-btn" onclick="openSettingsFromTitle('estate')">ИМУЩЕСТВО И БИЗНЕС</button>
-            <button class="nav-pill-btn" onclick="openSettingsFromTitle('garage')">АВТОСАЛОН</button>
+            <button class="nav-pill-btn bp" onclick="openSettingsFromTitle('battlepass')">★ BATTLE PASS И МАГАЗИН KC</button>
             <button class="nav-pill-btn" onclick="openSettingsFromTitle('settings')">НАСТРОЙКИ</button>
         </div>
         <button class="play-rp-btn" onclick="enterGame('career')">ИГРАТЬ RP ▶</button>
@@ -240,10 +235,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #070b14; f
                 <div class="minimap-tag">КАРТА [M]</div>
             </div>
             <div class="hud-stats-card">
-                <div class="stat-col"><span class="stat-lbl">БАЛАНС</span><span class="stat-val" style="color:#4ade80;" id="hud-money">2 500 ₽</span></div>
-                <div class="stat-col"><span class="stat-lbl">COINS</span><span class="stat-val" style="color:#c084fc;" id="hud-coins">100 KC</span></div>
+                <div class="stat-col"><span class="stat-lbl">БАЛАНС</span><span class="stat-val" style="color:#4ade80;" id="hud-money">15 000 ₽</span></div>
                 <div class="stat-col"><span class="stat-lbl">ТОПЛИВО</span><span class="stat-val" style="color:#facc15;" id="hud-fuel">100%</span></div>
-                <div class="stat-col"><span class="stat-lbl">УРОВЕНЬ</span><span class="stat-val" style="color:#38bdf8;" id="hud-lvl">LVL 1</span></div>
+                <div class="stat-col"><span class="stat-lbl">ВРЕМЯ</span><span class="stat-val" style="color:#38bdf8;" id="hud-clock">08:00</span></div>
                 <div class="stat-col" id="fps-stat-box" style="display:none;"><span class="stat-lbl">FPS</span><span class="stat-val" style="color:#38bdf8;" id="hud-fps">60</span></div>
             </div>
         </div>
@@ -256,10 +250,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #070b14; f
 
         <div class="hud-right-tools hud-interactive">
             <button class="tool-btn phone-btn" onclick="togglePhone()" title="Смартфон [P]">📱<span class="tool-badge" id="orders-badge">0</span></button>
-            <button class="tool-btn" onclick="playHorn()" title="Клаксон [H]">📢</button>
-            <button class="tool-btn" id="sound-btn" onclick="toggleSound()" title="Звук">🔊</button>
             <button class="tool-btn" onclick="cycleCamera()" title="Камера">🎥</button>
-            <button class="tool-btn" onclick="cycleTimeOfDay()" title="Время суток">☀️</button>
             <button class="tool-btn" onclick="openGameModal('modes')" title="Меню">☰</button>
         </div>
     </div>
@@ -354,7 +345,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #070b14; f
 .fullmap-canvas-box { flex: 1; border-radius: 16px; overflow: hidden; border: 2px solid rgba(255,255,255,0.18); position: relative; }
 #fullmap-canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
 
-/* МОДАЛЬНОЕ ОКНО МЕНЮ */
+/* МОДАЛЬНОЕ ОКНО МЕНЮ И ЗДАНИЙ */
 .modal-bg {
     position: fixed; inset: 0; z-index: 75; background: rgba(5, 8, 15, 0.85);
     display: none; align-items: center; justify-content: center; padding: 16px;
@@ -387,9 +378,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #070b14; f
     <div id="phone-home-screen">
         <div class="phone-widget">
             <div style="font-size:10px; color:#94a3b8; font-weight:800;">ГРАЖДАНИН KIKLAUD RP</div>
-            <div style="font-size:15px; font-weight:900; margin:2px 0;" id="phone-home-driver">Водитель #01 · LVL 1</div>
+            <div style="font-size:15px; font-weight:900; margin:2px 0;" id="phone-home-driver">Водитель #01</div>
             <div style="display:flex; justify-content:space-between; font-size:13px; font-weight:900; margin-top:6px;">
-                <span style="color:#4ade80;" id="phone-home-money">2 500 ₽</span>
+                <span style="color:#4ade80;" id="phone-home-money">15 000 ₽</span>
                 <span style="color:#c084fc;" id="phone-home-coins">100 KC</span>
             </div>
         </div>
@@ -406,9 +397,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #070b14; f
                 <div class="p-app-icon" style="background:linear-gradient(135deg,#10b981,#047857);">🏛️</div>
                 <div class="p-app-lbl">Киклауд Банк</div>
             </div>
-            <div class="p-app-item" onclick="togglePhone(); openGameModal('battlepass');">
-                <div class="p-app-icon" style="background:linear-gradient(135deg,#6366f1,#a855f7);">★</div>
-                <div class="p-app-lbl">Battle Pass</div>
+            <div class="p-app-item" onclick="togglePhone(); routeToCarsharingBuilding();">
+                <div class="p-app-icon" style="background:linear-gradient(135deg,#f43f5e,#e11d48);">🔑</div>
+                <div class="p-app-lbl">Каршеринг</div>
             </div>
             <div class="p-app-item" onclick="togglePhone(); routeToNearestEstateCenter();">
                 <div class="p-app-icon" style="background:linear-gradient(135deg,#f97316,#ea580c);">🏠</div>
@@ -455,7 +446,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #070b14; f
     <div class="fullmap-header">
         <div>
             <strong style="color:#facc15; font-size:14px;">НАВИГАТОР KIKLAUD RP · 2 ГОРОДА И 15 РАЙОНОВ</strong>
-            <div style="font-size:11px; color:#94a3b8;">Нажмите на объект в списке слева или на любую дорогу на карте</div>
+            <div style="font-size:11px; color:#94a3b8;">Нажмите на здание в списке слева или на любую дорогу на карте</div>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
             <button class="fmap-btn gas" onclick="routeToNearestGas()">⛽ Ближайшая АЗС</button>
@@ -466,10 +457,11 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #070b14; f
     </div>
     <div class="fullmap-workspace">
         <div class="map-legend-sidebar">
-            <div class="legend-title">ОБОЗНАЧЕНИЯ НА КАРТЕ</div>
+            <div class="legend-title">ЗДАНИЯ И СЕРВИСЫ НА КАРТЕ</div>
             <div class="legend-row" onclick="routeToTaxiBase()"><span class="leg-dot" style="background:#eab308;"></span><span>База Таксопарка (Старт)</span></div>
-            <div class="legend-row" onclick="routeToSalonBuilding()"><span class="leg-dot" style="background:#a855f7;"></span><span>Автосалон Kiklaud Motors</span></div>
-            <div class="legend-row" onclick="routeToNearestEstateCenter()"><span class="leg-dot" style="background:#22c55e;"></span><span>Агентство недвижимости</span></div>
+            <div class="legend-row" onclick="routeToCarsharingBuilding()"><span class="leg-dot" style="background:#f43f5e;"></span><span>Каршеринг «Kiklaud Drive»</span></div>
+            <div class="legend-row" onclick="routeToSalonBuilding()"><span class="leg-dot" style="background:#a855f7;"></span><span>Автосалон «Kiklaud Motors»</span></div>
+            <div class="legend-row" onclick="routeToNearestEstateCenter()"><span class="leg-dot" style="background:#22c55e;"></span><span>Агентство «Kiklaud Estate»</span></div>
             <div class="legend-row" onclick="routeToNearestTuning()"><span class="leg-dot" style="background:#0284c7;"></span><span>Боксы СТО (Тюнинг авто)</span></div>
             <div class="legend-row" onclick="routeToNearestGas()"><span class="leg-dot" style="background:#f97316;"></span><span>Автозаправки (АЗС)</span></div>
             <div class="legend-row"><span class="leg-dot" style="background:#38bdf8;"></span><span>Ваш автомобиль</span></div>
@@ -500,24 +492,22 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #070b14; f
     </div>
 </div>
 
-<!-- ГЛАВНОЕ МЕНЮ (БЕЗ ВКЛАДКИ ТЮНИНГ — ТЮНИНГ ТОЛЬКО НА СТО) -->
+<!-- ГЛАВНОЕ МЕНЮ (БЕЗ ЗДАНИЙ, КОТОРЫЕ ЕСТЬ НА КАРТЕ: АВТОСАЛОН, КАРШЕРИНГ, НЕДВИЖИМОСТЬ И ТЮНИНГ ТОЛЬКО НА КАРТЕ) -->
 <div class="modal-bg" id="main-modal" onclick="if(event.target===this)closeGameModal()">
     <div class="modal-box">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-            <h3 style="text-transform:uppercase; letter-spacing:1px;">Kiklaud RP</h3>
+            <h3 style="text-transform:uppercase; letter-spacing:1px;" id="modal-main-title">Kiklaud RP</h3>
             <button class="svg-btn" onclick="closeGameModal()">✕</button>
         </div>
-        <div class="tab-row">
+        <div class="tab-row" id="main-menu-tabs">
             <button class="t-btn active" id="mtab-modes" onclick="switchModalTab('modes')">Режим</button>
-            <button class="t-btn" id="mtab-battlepass" onclick="switchModalTab('battlepass')">Battle Pass</button>
-            <button class="t-btn" id="mtab-estate" onclick="switchModalTab('estate')">Бизнес/Дома</button>
-            <button class="t-btn" id="mtab-garage" onclick="switchModalTab('garage')">Автосалон</button>
+            <button class="t-btn" id="mtab-battlepass" onclick="switchModalTab('battlepass')">Battle Pass & KC</button>
             <button class="t-btn" id="mtab-settings" onclick="switchModalTab('settings')">Настройки</button>
         </div>
 
         <div id="msec-modes" class="m-sec">
             <div class="opt-card selected" id="mode-career" onclick="setGameMode('career')">
-                <div><strong>КАРЬЕРА В КИКЛАУД ПРО</strong><div style="font-size:11px; color:#94a3b8;">Заказы на линии, Battle Pass, недвижимость и бизнесы</div></div>
+                <div><strong>КАРЬЕРА В КИКЛАУД ПРО</strong><div style="font-size:11px; color:#94a3b8;">Заказы на линии, каршеринг, покупка авто и недвижимости в зданиях города</div></div>
             </div>
             <div class="opt-card" id="mode-freeroam" onclick="setGameMode('freeroam')">
                 <div><strong>СВОБОДНАЯ ЕЗДА</strong><div style="font-size:11px; color:#94a3b8;">Два города, шоссе, 15 районов и частный сектор</div></div>
@@ -529,12 +519,14 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #070b14; f
         </div>
 
         <div id="msec-battlepass" class="m-sec" style="display:none;"></div>
-        <div id="msec-estate" class="m-sec" style="display:none;"></div>
 
+        <!-- ОКНА ЗДАНИЙ (ОТКРЫВАЮТСЯ ТОЛЬКО ПРИ ЗАЕЗДЕ В СООТВЕТСТВУЮЩЕЕ ЗДАНИЕ НА КАРТЕ) -->
+        <div id="msec-carsharing" class="m-sec" style="display:none;"></div>
+        <div id="msec-estate" class="m-sec" style="display:none;"></div>
         <div id="msec-garage" class="m-sec" style="display:none;">
-            <div style="font-size:11px; color:#38bdf8; margin-bottom:8px;">Автосалон «Kiklaud Motors» (также доступен в центре Kiklaud City):</div>
+            <div style="font-size:11px; color:#38bdf8; margin-bottom:8px;">Официальный автосалон «Kiklaud Motors»:</div>
             <div id="cars-list"></div>
-            <div style="font-size:11px; color:#94a3b8; margin-top:10px;">Цвет кузова:</div>
+            <div style="font-size:11px; color:#94a3b8; margin-top:10px;">Покраска кузова:</div>
             <div class="color-row">
                 <div class="swatch" style="background:#facc15;" onclick="paintCar(0xfacc15)"></div>
                 <div class="swatch" style="background:#f8fafc;" onclick="paintCar(0xf8fafc)"></div>
@@ -544,9 +536,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #070b14; f
                 <div class="swatch" style="background:#dc2626;" onclick="paintCar(0xdc2626)"></div>
             </div>
         </div>
-
         <div id="msec-tuning" class="m-sec" style="display:none;">
-            <div style="font-size:11px; color:#38bdf8; margin-bottom:8px;">🔧 СТО Тюнинг · Улучшения устанавливаются только в боксах СТО на карте:</div>
+            <div style="font-size:11px; color:#38bdf8; margin-bottom:8px;">🔧 СТО Тюнинг · Улучшения устанавливаются только на собственный автомобиль:</div>
             <div id="tuning-list"></div>
         </div>
 
@@ -611,7 +602,7 @@ window.addEventListener('error', function(e) {
     box.textContent += 'ОШИБКА: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')\n';
 });
 </script>
-<script src="world.js?v=15"></script>
-<script src="game.js?v=15"></script>
+<script src="world.js?v=16"></script>
+<script src="game.js?v=16"></script>
 </body>
 </html>
