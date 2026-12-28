@@ -1687,3 +1687,356 @@ function initGameLoop() {
         showToast('МАРШРУТ ПОСТРОЕН ПО ДОРОГАМ', true);
     });
 // --- END GAME PART 4B-2 ---
+    // --- 9. ГЛАВНЫЙ ЦИКЛ ---
+    let speed = 0, heading = 0, steerAngle = 0, pitchAngle = 0, walkPhase = 0, distAccumMeters = 0;
+    const mapCanvas = document.getElementById('minimap'), mctx = mapCanvas.getContext('2d');
+    let lastTime = performance.now(), frames = 0, fpsAcc = 0, prevBlinkOn = false, passiveTimer = 0, lastStoPopupTime = 0;
+
+    function issueFine(reason, now) {
+        if (now - lastFineTime < 4500) return;
+        lastFineTime = now; tripFines++; money = Math.max(0, money - 1500); syncAllWalletUI(); saveGameProgress();
+        showToast(`ШТРАФ ПДД (${reason.toUpperCase()}): -1 500 ₽`);
+    }
+
+    function animateHumanStep(humanGroup, phaseVal, isMoving) {
+        const ud = humanGroup.userData;
+        if (!ud || !ud.leftLegPivot) return;
+        if (!isMoving) { ud.leftLegPivot.rotation.x = 0; ud.rightLegPivot.rotation.x = 0; ud.leftArmPivot.rotation.x = 0; ud.rightArmPivot.rotation.x = 0; return; }
+        const swing = Math.sin(phaseVal) * 0.55;
+        ud.leftLegPivot.rotation.x = swing; ud.rightLegPivot.rotation.x = -swing; ud.leftArmPivot.rotation.x = -swing * 0.75; ud.rightArmPivot.rotation.x = swing * 0.75;
+    }
+
+    function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+        updateAutoTimeOfDay(dt);
+
+        if (showFps) { frames++; fpsAcc += dt; if (fpsAcc >= 0.5) { document.getElementById('hud-fps').textContent = Math.round(frames / fpsAcc); frames = 0; fpsAcc = 0; } }
+
+        const targetLift = isPhoneOpen ? 1 : 0;
+        phoneLiftProgress += (targetLift - phoneLiftProgress) * Math.min(1, dt * 10);
+        driverHandGroup.position.y = 0.72 + phoneLiftProgress * 0.42; driverHandGroup.position.z = 0.44 + phoneLiftProgress * 0.14; driverHandGroup.visible = phoneLiftProgress > 0.04;
+
+        const blinkOn = Math.floor(now / 380) % 2 === 0;
+        if (blinkerState !== 'none' && blinkOn !== prevBlinkOn) playRelayClick();
+        prevBlinkOn = blinkOn;
+        leftTurnMat.color.setHex((blinkOn && (blinkerState === 'left' || blinkerState === 'hazard')) ? 0xf59e0b : 0x451a03);
+        rightTurnMat.color.setHex((blinkOn && (blinkerState === 'right' || blinkerState === 'hazard')) ? 0xf59e0b : 0x451a03);
+
+        const cycleTime = (now / 1000) % 12;
+        trafficLights.forEach((tl, idx) => {
+            const localT = (cycleTime + (idx % 2) * 6) % 12;
+            const state = localT < 5 ? 'green' : (localT < 6.5 ? 'yellow' : (localT < 11 ? 'red' : 'yellow'));
+            tl.redMat.color.setHex(state === 'red' ? 0xef4444 : 0x450a0a);
+            tl.yelMat.color.setHex(state === 'yellow' ? 0xfacc15 : 0x422006);
+            tl.grnMat.color.setHex(state === 'green' ? 0x22c55e : 0x052e16);
+        });
+
+        const actorPos = isOnFoot ? playerPedMesh.position : carGroup.position;
+        giftMeshes.forEach(g => {
+            if (!g.mesh.visible) return;
+            g.mesh.rotation.y += dt * 1.8;
+            if (Math.hypot(actorPos.x - g.spot.x, actorPos.z - g.spot.z) < 4.5) {
+                g.mesh.visible = false; collectedGiftIds.push(g.spot.id); money += g.spot.rewardMoney; coins += g.spot.rewardCoins;
+                syncAllWalletUI(); saveGameProgress(); playCashSound();
+                showToast(`ПОДАРОК: +${g.spot.rewardMoney.toLocaleString('ru-RU')} ₽ · +${g.spot.rewardCoins} KC!`, true);
+            }
+        });
+
+        const carLimit = Math.min(trafficCars.length, Math.ceil(trafficCount * 0.62));
+        const pedLimit = Math.min(pedestrians.length, Math.max(0, trafficCount - carLimit));
+        if (trafficCount > 0 && !activeInterior) {
+            for (let i = 0; i < carLimit; i++) {
+                const tc = trafficCars[i]; let targetSpd = tc.baseSpd;
+                if (tc.axis === 'z' && Math.abs(tc.mesh.position.x - RIVER_X) < RIVER_WIDTH / 2 + 2) tc.mesh.position.x = RIVER_X - BLOCK_SIZE / 2 - tc.dir * 3.6;
+                const dxP = carGroup.position.x - tc.mesh.position.x, dzP = carGroup.position.z - tc.mesh.position.z;
+                if (tc.axis === 'x' && Math.abs(dzP) < 3.4 && dxP * tc.dir > 0 && dxP * tc.dir < 17) targetSpd = 0;
+                if (tc.axis === 'z' && Math.abs(dxP) < 3.4 && dzP * tc.dir > 0 && dzP * tc.dir < 17) targetSpd = 0;
+                tc.curSpd += (targetSpd - tc.curSpd) * Math.min(1, dt * 5);
+                tc.brakeMat.color.setHex(tc.curSpd < tc.baseSpd * 0.5 ? 0xef4444 : 0x7f1d1d);
+                tc.mesh.position[tc.axis] += tc.dir * tc.curSpd * dt;
+                if (tc.wheels) tc.wheels.forEach(w => { w.rotation.x += tc.curSpd * dt * 2.2; });
+                if (Math.abs(tc.mesh.position[tc.axis]) > 2300) {
+                    tc.dir *= -1;
+                    if (tc.axis === 'x') { tc.mesh.position.z = tc.roadIndex + tc.dir * 3.6; tc.mesh.rotation.y = tc.dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
+                    else { tc.mesh.position.x = tc.roadIndex - tc.dir * 3.6; tc.mesh.rotation.y = tc.dir > 0 ? 0 : Math.PI; }
+                }
+            }
+            for (let pIdx = 0; pIdx < pedLimit; pIdx++) {
+                const p = pedestrians[pIdx];
+                p.mesh.position[p.axis] += p.dir * p.spd * dt; p.phase += dt * 7.5; animateHumanStep(p.mesh, p.phase, true);
+                if (p.mesh.position[p.axis] > p.maxBound) { p.dir = -1; p.mesh.rotation.y = p.axis === 'x' ? -Math.PI / 2 : Math.PI; }
+                if (p.mesh.position[p.axis] < p.minBound) { p.dir = 1; p.mesh.rotation.y = p.axis === 'x' ? Math.PI / 2 : 0; }
+            }
+        }
+
+        if (!isPlaying) {
+            const orbitAng = now * 0.0005;
+            camera.position.set(carGroup.position.x + Math.sin(orbitAng) * 6.4, 2.35, carGroup.position.z + Math.cos(orbitAng) * 6.4);
+            camera.lookAt(carGroup.position.x, 0.95, carGroup.position.z);
+            renderer.render(scene, camera);
+            return;
+        }
+
+        if (rentedCarId) {
+            rentTimerSec -= dt;
+            if (rentTimerSec <= 0) {
+                rentTimerSec = 60;
+                const rCar = CARS_DB.find(c => c.id === rentedCarId);
+                const fee = rCar ? rCar.rentPerMin : 500;
+                if (money >= fee) { money -= fee; syncAllWalletUI(); saveGameProgress(); showToast(`КАРШЕРИНГ: -${fee} ₽/МИН`); }
+                else window.stopCarsharingRent();
+            }
+        }
+
+        if (isOnDuty && !activeOrder) {
+            if (!incomingOffer) {
+                nextOfferCountdown -= dt;
+                if (nextOfferCountdown <= 0) {
+                    incomingOffer = createSingleOrder(); incomingOfferTimer = 15.0;
+                    if (autoAcceptOrders) { window.acceptIncomingOffer(); showToast('АВТОПРИЁМ: НОВЫЙ ЗАКАЗ ПРИНЯТ!', true); }
+                    else { playOrderPing(); isPhoneOpen = true; document.getElementById('driver-phone').classList.add('open'); window.openPhoneApp('pro', 'orders'); }
+                }
+            } else {
+                incomingOfferTimer -= dt;
+                if (incomingOfferTimer <= 0) { incomingOffer = null; nextOfferCountdown = 4.0; renderProApp(); }
+                else if (isPhoneOpen && activeProSubTab === 'orders') renderProApp();
+            }
+        }
+
+        if (ownedEstateIds.length > 0 || leasedOutCarIds.length > 0) {
+            passiveTimer += dt;
+            if (passiveTimer >= 60) {
+                passiveTimer = 0; let inc = 0;
+                ownedEstateIds.forEach(oid => { const it = ESTATE_DB.find(e => e.id === oid); if (it) inc += Math.round(it.income * (leasedOutEstateIds.includes(oid) ? 1.5 : 1.0)); });
+                leasedOutCarIds.forEach(cid => { const cObj = CARS_DB.find(c => c.id === cid); if (cObj) inc += Math.max(400, Math.round((cObj.rentPerMin || 400) * 0.7)); });
+                pendingPassiveIncome += inc; saveGameProgress();
+            }
+        }
+
+        if (isOnFoot) {
+            if (engineGain && soundEnabled) engineGain.gain.setTargetAtTime(0.0, audioCtx.currentTime, 0.05);
+            const btnSteer = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+            playerHeading += (btnSteer !== 0 ? btnSteer : steerInputVal) * 2.8 * dt;
+            let walkSpd = input.gas ? 5.4 : (input.brake ? -3.2 : 0);
+            const nx = playerPedMesh.position.x + Math.sin(playerHeading) * walkSpd * dt;
+            const nz = playerPedMesh.position.z + Math.cos(playerHeading) * walkSpd * dt;
+
+            if (activeInterior) {
+                playerPedMesh.position.x = Math.max(-11.5, Math.min(11.5, nx)); playerPedMesh.position.z = Math.max(-9.5, Math.min(9.5, nz));
+                if (Math.hypot(playerPedMesh.position.x, playerPedMesh.position.z + 4.0) < 1.8 && Math.abs(walkSpd) > 0.1) openInteriorTerminal(activeInterior);
+            } else {
+                let blocked = Math.abs(nx) > HALF_CITY - 6 || Math.abs(nz) > HALF_CITY - 6;
+                if (!blocked) { for (let i = 0; i < colliders.length; i++) { const c = colliders[i]; if (nx > c.minX && nx < c.maxX && nz > c.minZ && nz < c.maxZ) { blocked = true; break; } } }
+                if (!blocked) { playerPedMesh.position.x = nx; playerPedMesh.position.z = nz; }
+                let nearDoor = null;
+                for (let dIdx = 0; dIdx < interiorDoors.length; dIdx++) { if (Math.hypot(playerPedMesh.position.x - interiorDoors[dIdx].x, playerPedMesh.position.z - interiorDoors[dIdx].z) < 4.5) { nearDoor = interiorDoors[dIdx]; break; } }
+                const enterBtn = document.getElementById('btn-enter-interior');
+                if (nearDoor) { enterBtn.style.display = 'block'; enterBtn.textContent = `🚪 ВОЙТИ: ${nearDoor.title.toUpperCase()} [E]`; } else enterBtn.style.display = 'none';
+            }
+
+            playerPedMesh.rotation.y = playerHeading; walkPhase += Math.abs(walkSpd) * dt * 2.4; animateHumanStep(playerPedMesh, walkPhase, Math.abs(walkSpd) > 0.1);
+            document.getElementById('speed-val').textContent = Math.round(Math.abs(walkSpd) * 3.6);
+            const camDist = activeInterior ? 3.8 : 4.6, camH = activeInterior ? INTERIOR_Y + 2.2 : 2.3;
+            camera.position.lerp(new THREE.Vector3(playerPedMesh.position.x - Math.sin(playerHeading) * camDist, camH, playerPedMesh.position.z - Math.cos(playerHeading) * camDist), Math.min(1, dt * 10));
+            camera.lookAt(playerPedMesh.position.x, playerPedMesh.position.y + 1.35, playerPedMesh.position.z);
+            renderer.render(scene, camera);
+            return;
+        }
+
+        if (passengerAnim) {
+            passengerAnim.progress += dt * 1.4;
+            const t = Math.min(1, passengerAnim.progress);
+            passengerGroup.position.x = passengerAnim.startX + (passengerAnim.endX - passengerAnim.startX) * t;
+            passengerGroup.position.z = passengerAnim.startZ + (passengerAnim.endZ - passengerAnim.startZ) * t;
+            passengerGroup.position.y = passengerAnim.startY + (passengerAnim.endY - passengerAnim.startY) * t;
+            passengerGroup.rotation.y = Math.atan2(passengerAnim.endX - passengerAnim.startX, passengerAnim.endZ - passengerAnim.startZ);
+            animateHumanStep(passengerGroup, t * Math.PI * 6, true);
+            if (t >= 1) { animateHumanStep(passengerGroup, 0, false); const cb = passengerAnim.onDone; passengerAnim = null; cb(); }
+        } else if (passengerGroup.visible) animateHumanStep(passengerGroup, 0, false);
+
+        const baseSpec = CARS_DB.find(c => c.id === activeCarId) || CARS_DB[0];
+        const tune = getCarTuning(activeCarId);
+        const effMaxSpd = baseSpec.maxSpd * (1 + tune.engineStage * 0.14);
+        const effAccel = baseSpec.accel * (1 + tune.engineStage * 0.16);
+        const fuelBurn = (baseSpec.fuelRate || 1.0) * (kcShopOwned.includes('eco_chip') ? 0.35 : 1.0);
+
+        const hasFuel = fuel > 0.05;
+        const towBtn = document.getElementById('tow-truck-btn');
+        let targetPitch = 0;
+
+        if (!hasFuel) { fuel = 0; speed *= Math.pow(0.05, dt); if (Math.abs(speed) < 0.2) speed = 0; towBtn.style.display = 'block'; }
+        else {
+            towBtn.style.display = 'none';
+            if (input.gas && !passengerAnim) { speed += effAccel * dt; fuel = Math.max(0, fuel - dt * 0.36 * fuelBurn); if (speed < effMaxSpd * 0.9) targetPitch = -0.025; }
+            else if (input.brake && !passengerAnim) { speed -= 38 * dt; if (speed > 1) targetPitch = 0.032; if (speed < 0) fuel = Math.max(0, fuel - dt * 0.2 * fuelBurn); }
+            else speed *= Math.pow(0.24, dt);
+        }
+
+        pedal3DGas.rotation.x = input.gas ? -0.68 : -0.35;
+        pedal3DBrake.rotation.x = input.brake ? -0.68 : -0.35;
+        const rpmRatio = hasFuel ? Math.min(1, Math.abs(speed) / effMaxSpd) : 0;
+        g29Leds.forEach((led, idx) => { led.mat.color.setHex(rpmRatio > (idx + 0.5) / 6 ? led.activeColor : 0x1e293b); });
+
+        brakeLightMat.color.setHex(input.brake ? 0xef4444 : 0x991b1b);
+        document.getElementById('hud-fuel').textContent = Math.ceil(fuel) + '%';
+        document.getElementById('rpm-fill').style.width = (hasFuel ? (12 + rpmRatio * 88) : 0) + '%';
+
+        if (engineOsc && engineGain && soundEnabled) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            if (!hasFuel) engineGain.gain.setTargetAtTime(0.0, audioCtx.currentTime, 0.05);
+            else { engineOsc.frequency.setTargetAtTime(46 + rpmRatio * 98 + (input.gas ? 14 : 0), audioCtx.currentTime, 0.06); engineGain.gain.setTargetAtTime(0.035 + rpmRatio * 0.045, audioCtx.currentTime, 0.06); }
+        }
+
+        speed = Math.max(-15, Math.min(effMaxSpd, speed));
+        if (Math.abs(speed) < 0.05 && (!hasFuel || (!input.gas && !input.brake))) speed = 0;
+
+        const btnSteer = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+        steerAngle += ((btnSteer !== 0 ? btnSteer : steerInputVal) * 0.55 - steerAngle) * Math.min(1, dt * (tune.sportSusp ? 12 : 9));
+        if (Math.abs(speed) > 0.2) heading += steerAngle * (tune.sportSusp ? 2.6 : 2.3) * dt * (speed >= 0 ? 1 : -1) * Math.min(1, Math.abs(speed) / 8);
+
+        const nextX = carGroup.position.x + Math.sin(heading) * speed * dt;
+        const nextZ = carGroup.position.z + Math.cos(heading) * speed * dt;
+
+        let inRiver = false;
+        if (Math.abs(nextX - RIVER_X) < RIVER_WIDTH / 2 - 1.2) {
+            let onBridge = false;
+            for (let b = 0; b < BRIDGE_GZ_LIST.length; b++) { if (Math.abs(nextZ - (BRIDGE_GZ_LIST[b] * BLOCK_SIZE + BLOCK_SIZE / 2)) < 8.2) { onBridge = true; break; } }
+            if (!onBridge) inRiver = true;
+        }
+
+        let hit = inRiver || Math.abs(nextX) > HALF_CITY - 6 || Math.abs(nextZ) > HALF_CITY - 6;
+        if (!hit) { for (let i = 0; i < colliders.length; i++) { const c = colliders[i]; if (nextX > c.minX && nextX < c.maxX && nextZ > c.minZ && nextZ < c.maxZ) { hit = true; break; } } }
+        if (!hit) {
+            distAccumMeters += Math.hypot(nextX - carGroup.position.x, nextZ - carGroup.position.z);
+            if (distAccumMeters >= 1000) { distAccumMeters -= 1000; questProgress.distanceKm = (questProgress.distanceKm || 0) + 1; }
+            carGroup.position.x = nextX; carGroup.position.z = nextZ;
+        } else { if (Math.abs(speed) > 8) issueFine('ДТП', now); speed = -speed * 0.35; }
+
+        pitchAngle += (targetPitch - pitchAngle) * Math.min(1, dt * 7);
+        carGroup.rotation.y = heading; chassisPivot.rotation.z = -steerAngle * (speed / effMaxSpd) * (tune.sportSusp ? 0.055 : 0.115); chassisPivot.rotation.x = pitchAngle;
+        steeringGroup.rotation.z = -steerAngle * 2.6;
+        wheels.forEach((w, idx) => { w.rotation.x += speed * dt * 2.2; if (idx < 2) w.rotation.y = steerAngle * 0.5; });
+
+        const kmh = Math.round(Math.abs(speed) * 3.6);
+        const gearTxt = !hasFuel ? 'N' : (speed < -0.2 ? 'R' : (kmh === 0 ? 'P' : 'D'));
+        document.getElementById('speed-val').textContent = kmh;
+        const gEl = document.getElementById('gear-val'); if (gEl) gEl.textContent = gearTxt;
+        if (camMode === 1) update3DCockpitCluster(kmh, gearTxt, Math.ceil(fuel));
+
+        gasStations.forEach(gs => {
+            if (Math.hypot(carGroup.position.x - gs.x, carGroup.position.z - (gs.z + 8.5)) < 4.6 && kmh < 8 && fuel < 99) {
+                const cost = Math.round((100 - fuel) * 35 * 0.9);
+                if (money >= cost) { money -= cost; fuel = 100; syncAllWalletUI(); saveGameProgress(); showToast(`БАК 100% (-${cost.toLocaleString('ru-RU')} ₽ · КЕШБЭК 10%)`, true); }
+            }
+        });
+
+        tuningStations.forEach(ts => {
+            if (Math.hypot(carGroup.position.x - ts.x, carGroup.position.z - (ts.z + 8.5)) < 4.8 && kmh < 4 && now - lastStoPopupTime > 8000) { lastStoPopupTime = now; openGameModal('tuning'); }
+        });
+
+        const turnPill = document.getElementById('navi-turn-pill');
+        if (targetMarker.visible && !passengerAnim) {
+            targetMarker.scale.setScalar(1 + Math.sin(now * 0.006) * 0.12);
+            if (now - lastRouteCalcTime > 120) {
+                lastRouteCalcTime = now;
+                recalculateProRoute(carGroup.position.x, carGroup.position.z, targetMarker.position.x, targetMarker.position.z);
+                if (fullMapModal.classList.contains('open')) drawFullMapCanvas();
+            }
+
+            let totalRouteMeters = 0;
+            for (let k = 1; k < dynamicRoutePoints.length; k++) totalRouteMeters += Math.hypot(dynamicRoutePoints[k].x - dynamicRoutePoints[k - 1].x, dynamicRoutePoints[k].z - dynamicRoutePoints[k - 1].z);
+            const distToM = Math.hypot(targetMarker.position.x - carGroup.position.x, targetMarker.position.z - carGroup.position.z);
+
+            let arrowIcon = '↑ ПРЯМО', maneuverDistM = Math.round(totalRouteMeters);
+            if (dynamicRoutePoints.length >= 2) {
+                const wp1 = dynamicRoutePoints[1];
+                const dToWp1 = Math.round(Math.hypot(wp1.x - carGroup.position.x, wp1.z - carGroup.position.z));
+                let relCar = Math.atan2(wp1.x - carGroup.position.x, wp1.z - carGroup.position.z) - heading;
+                while (relCar > Math.PI) relCar -= Math.PI * 2; while (relCar < -Math.PI) relCar += Math.PI * 2;
+                if (Math.abs(relCar) > 2.2) { arrowIcon = '↺ РАЗВОРОТ'; maneuverDistM = dToWp1; }
+                else if (relCar > 0.65) { arrowIcon = '↰ НАЛЕВО'; maneuverDistM = dToWp1; }
+                else if (relCar < -0.65) { arrowIcon = '↱ НАПРАВО'; maneuverDistM = dToWp1; }
+            }
+            turnPill.style.display = 'block'; turnPill.textContent = `${arrowIcon} · ${maneuverDistM} М`;
+
+            if (missionStage === 'custom' && distToM < 6.5) { showToast('ВЫ ПРИБЫЛИ · ВЫЙДИТЕ ИЗ АВТО [F]', true); window.clearCustomWaypoint(); }
+            else if (missionStage === 'pickup' && distToM < 5.5 && kmh < 10) {
+                missionStage = 'anim_in'; speed = 0; setNavBanner('ПОСАДКА...');
+                passengerAnim = {
+                    mode: 'enter', progress: 0, startX: passengerGroup.position.x, startY: 0.22, startZ: passengerGroup.position.z, endX: carGroup.position.x, endY: 0.0, endZ: carGroup.position.z,
+                    onDone: () => {
+                        passengerGroup.visible = false; missionStage = 'dropoff'; markerMat.color.setHex(0xfacc15);
+                        targetMarker.position.set(activeOrder.dropoff.curbX, 0.08, activeOrder.dropoff.curbZ);
+                        recalculateProRoute(carGroup.position.x, carGroup.position.z, activeOrder.dropoff.curbX, activeOrder.dropoff.curbZ);
+                        setNavBanner(`В ПУТИ: ${activeOrder.dropoff.area.toUpperCase()}`); saveGameProgress();
+                    }
+                };
+            } else if (missionStage === 'dropoff' && distToM < 5.5 && kmh < 10) {
+                missionStage = 'anim_out'; speed = 0;
+                const completedOrder = activeOrder;
+                const cleanTips = tripFines === 0 ? Math.round(completedOrder.reward * 0.15) : 0;
+                const grossPay = completedOrder.reward + cleanTips;
+                const taxFee = autoTaxEnabled ? Math.round(grossPay * 0.04) : 0;
+                const bankDeduction = bankDebt > 0 ? Math.min(bankDebt, Math.round(grossPay * 0.35)) : 0;
+                const netPay = Math.max(100, grossPay - bankDeduction - taxFee);
+
+                activeOrder = null; targetMarker.visible = false; dynamicRoutePoints = []; turnPill.style.display = 'none';
+                passengerGroup.position.set(carGroup.position.x, 0, carGroup.position.z); passengerGroup.visible = true;
+                passengerAnim = {
+                    mode: 'exit', progress: 0, startX: carGroup.position.x, startY: 0.0, startZ: carGroup.position.z, endX: completedOrder.dropoff.pedX, endY: 0.22, endZ: completedOrder.dropoff.pedZ,
+                    onDone: () => {
+                        passengerGroup.visible = false; missionStage = 'none';
+                        money += netPay; todayEarnings += netPay; todayTips += cleanTips; bankDebt = Math.max(0, bankDebt - bankDeduction);
+                        playerXP += 90; coins += 15; questProgress.trips = (questProgress.trips || 0) + 1; questProgress.earnedMoney = (questProgress.earnedMoney || 0) + netPay;
+                        addPassengerReview(completedOrder.client, tripFines); syncAllWalletUI(); saveGameProgress(); playCashSound();
+                        showToast(`ВЫПОЛНЕНО: +${netPay.toLocaleString('ru-RU')} ₽ · +15 KC`, true);
+                        nextOfferCountdown = 4.0; setNavBanner(isOnDuty ? 'КИКЛАУД ПРО: ПОИСК ЗАКАЗА...' : ''); renderProApp();
+                    }
+                };
+            } else if (missionStage === 'checkpoint' && distToM < 5.8) { money += 1500; todayEarnings += 1500; playerXP += 40; coins += 5; syncAllWalletUI(); saveGameProgress(); playCashSound(); spawnNextCheckpoint(); }
+        } else if (!targetMarker.visible) turnPill.style.display = 'none';
+
+        if (camMode === 0) {
+            camera.position.lerp(new THREE.Vector3(carGroup.position.x - Math.sin(heading) * 7.8, 3.4, carGroup.position.z - Math.cos(heading) * 7.8), Math.min(1, dt * 8));
+            camera.lookAt(carGroup.position.x + Math.sin(heading) * 6, 1.2, carGroup.position.z + Math.cos(heading) * 6);
+        } else if (camMode === 1) {
+            const dX = Math.cos(heading) * 0.42 + Math.sin(heading) * 0.16, dZ = -Math.sin(heading) * 0.42 + Math.cos(heading) * 0.16;
+            camera.position.set(carGroup.position.x + dX, 1.26, carGroup.position.z + dZ);
+            camera.lookAt(carGroup.position.x + dX + Math.sin(heading) * 20, 0.92, carGroup.position.z + dZ + Math.cos(heading) * 20);
+        } else {
+            camera.position.lerp(new THREE.Vector3(carGroup.position.x - Math.sin(heading) * 14.5, 7.6, carGroup.position.z - Math.cos(heading) * 14.5), Math.min(1, dt * 7));
+            camera.lookAt(carGroup.position.x, 1.0, carGroup.position.z);
+        }
+
+        // МИНИ-КАРТА
+        mctx.clearRect(0, 0, 142, 142); mctx.fillStyle = '#141c27'; mctx.fillRect(0, 0, 142, 142);
+        mctx.save(); mctx.translate(71, 71); mctx.rotate(heading - Math.PI);
+        const scale = 0.24;
+        mctx.fillStyle = '#242f3f'; mctx.fillRect(-600, -600, 1200, 1200);
+        mctx.fillStyle = '#074366'; mctx.fillRect((RIVER_X - RIVER_WIDTH / 2 - carGroup.position.x) * scale, -600, RIVER_WIDTH * scale, 1200);
+        if (buildingFootprints) {
+            for (let b = 0; b < buildingFootprints.length; b++) {
+                const fp = buildingFootprints[b];
+                const bx = (fp.x - carGroup.position.x) * scale, bz = (fp.z - carGroup.position.z) * scale;
+                if (Math.abs(bx) > 95 || Math.abs(bz) > 95) continue;
+                mctx.fillStyle = fp.isPark ? '#165336' : '#334155';
+                mctx.fillRect(bx - (fp.w * scale) / 2, bz - (fp.d * scale) / 2, fp.w * scale, fp.d * scale);
+            }
+        }
+        if (targetMarker.visible && dynamicRoutePoints.length > 1) {
+            mctx.strokeStyle = missionStage === 'pickup' ? '#22c55e' : (missionStage === 'custom' ? '#f97316' : '#facc15');
+            mctx.lineWidth = 3.2; mctx.beginPath();
+            dynamicRoutePoints.forEach((pt, idx) => { const rx = (pt.x - carGroup.position.x) * scale, rz = (pt.z - carGroup.position.z) * scale; if (idx === 0) mctx.moveTo(rx, rz); else mctx.lineTo(rx, rz); });
+            mctx.stroke();
+        }
+        mctx.restore();
+        mctx.save(); mctx.translate(71, 71); drawPlayerCursorIcon(mctx, cursorStyle); mctx.restore();
+
+        renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+    requestAnimationFrame(animate);
+}
