@@ -49,9 +49,10 @@ function initGameLoop() {
     }
 
     const skyPresets = [
-        { top: '#1e3a8a', mid: '#60a5fa', bot: '#fde68a', fog: 0x93c5fd, sunCol: 0xfff7ed, sunInt: 2.0, hemiInt: 1.2 },
-        { top: '#020617', mid: '#0f172a', bot: '#1e293b', fog: 0x091124, sunCol: 0x7dd3fc, sunInt: 0.72, hemiInt: 0.55 },
-        { top: '#0f172a', mid: '#334155', bot: '#ea580c', fog: 0x475569, sunCol: 0xfdba74, sunInt: 1.65, hemiInt: 0.92 }
+        { top: '#1e3a8a', mid: '#60a5fa', bot: '#fde68a', fog: 0x93c5fd, sunCol: 0xfff7ed, sunInt: 2.0, hemiInt: 1.2 },   // 0: День
+        { top: '#0f172a', mid: '#334155', bot: '#ea580c', fog: 0x475569, sunCol: 0xfdba74, sunInt: 1.55, hemiInt: 0.88 }, // 1: Вечер / Закат
+        { top: '#020617', mid: '#0f172a', bot: '#1e293b', fog: 0x091124, sunCol: 0x7dd3fc, sunInt: 0.72, hemiInt: 0.55 }, // 2: Ночь
+        { top: '#1e1b4b', mid: '#4f46e5', bot: '#fb923c', fog: 0x64748b, sunCol: 0xfed7aa, sunInt: 1.45, hemiInt: 0.85 }  // 3: Рассвет
     ];
 
     scene.background = new THREE.Color(skyPresets[0].fog);
@@ -77,8 +78,37 @@ function initGameLoop() {
     dirLight.shadow.camera.top = d; dirLight.shadow.camera.bottom = -d;
     scene.add(dirLight);
 
+    // АВТОМАТИЧЕСКИЕ ИГРОВЫЕ ЧАСЫ (СТАРТ В 08:00 УТРА, 1 ИГРОВОЙ ЧАС = 45 СЕК РЕАЛЬНОГО ВРЕМЕНИ)
+    let gameMinutes = 8 * 60;
+    let lastSkyPhase = -1;
+
+    function updateAutoTimeOfDay(dt) {
+        gameMinutes = (gameMinutes + dt * (60 / 45)) % 1440;
+        const hrs = Math.floor(gameMinutes / 60);
+        const mins = Math.floor(gameMinutes % 60);
+        const clockEl = document.getElementById('hud-clock');
+        if (clockEl) clockEl.textContent = String(hrs).padStart(2, '0') + ':' + String(mins).padStart(2, '0');
+
+        let phaseIdx = 0; // День (08:00 - 17:59)
+        if (hrs >= 18 && hrs < 21) phaseIdx = 1;      // Вечер (18:00 - 20:59)
+        else if (hrs >= 21 || hrs < 5) phaseIdx = 2;  // Ночь (21:00 - 04:59)
+        else if (hrs >= 5 && hrs < 8) phaseIdx = 3;   // Рассвет (05:00 - 07:59)
+
+        if (phaseIdx !== lastSkyPhase) {
+            lastSkyPhase = phaseIdx;
+            const sp = skyPresets[phaseIdx];
+            skyDome.material.map = createSkyTexture(sp.top, sp.mid, sp.bot);
+            skyDome.material.needsUpdate = true;
+            scene.background.setHex(sp.fog);
+            scene.fog.color.setHex(sp.fog);
+            dirLight.color.setHex(sp.sunCol);
+            dirLight.intensity = sp.sunInt;
+            hemiLight.intensity = sp.hemiInt;
+        }
+    }
+
     const world = buildCityEnvironment(scene, renderer);
-    const { BLOCK_SIZE, GRID_RADIUS, HALF_CITY, RIVER_GX, RIVER_X, RIVER_WIDTH, BRIDGE_GZ_LIST, HIGHWAY_Z, taxiBaseCenter, salonCenter, estateCenter, gasStations, tuningStations, estateMarkers, roadWorks, colliders, roadNodes, trafficLights, buildingFootprints } = world;
+    const { BLOCK_SIZE, GRID_RADIUS, HALF_CITY, RIVER_GX, RIVER_X, RIVER_WIDTH, BRIDGE_GZ_LIST, HIGHWAY_Z, taxiBaseCenter, carsharingCenter, salonCenter, estateCenter, gasStations, tuningStations, estateMarkers, roadWorks, colliders, roadNodes, trafficLights, buildingFootprints } = world;
 
     function createSideCheckersTexture() {
         const c = document.createElement('canvas'); c.width = 256; c.height = 64;
@@ -119,7 +149,6 @@ function initGameLoop() {
     }
     const glowTex = createHeadlightGlowTexture();
 
-    // СТАРТ НА ПАРКОВКЕ БАЗЫ ТАКСОПАРКА KIKLAUD TAXI BASE
     const carGroup = new THREE.Group();
     carGroup.position.set(taxiBaseCenter.spawnX, 0.24, taxiBaseCenter.spawnZ);
     scene.add(carGroup);
@@ -310,7 +339,15 @@ function initGameLoop() {
 
     function applyBrandBodyKit(car) {
         while (brandKitGroup.children.length > 0) brandKitGroup.remove(brandKitGroup.children[0]);
-        bodyMat.color.setHex(car.color);
+        if (kcShopOwned.includes('gold_wrap') && (car.owned || car.id === rentedCarId)) {
+            bodyMat.color.setHex(0xfacc15);
+            bodyMat.metalness = 0.94;
+            bodyMat.roughness = 0.10;
+        } else {
+            bodyMat.color.setHex(car.color);
+            bodyMat.metalness = car.id === 'vaz2107' ? 0.35 : 0.72;
+            bodyMat.roughness = car.id === 'vaz2107' ? 0.42 : 0.16;
+        }
         const isSuv = car.bodyType === 'suv';
         const isCoupe = car.bodyType === 'coupe';
 
@@ -461,6 +498,7 @@ function initGameLoop() {
     });
 // --- END GAME PART 1 ---
     window.paintCar = function(hex) {
+        if (rentedCarId) { showToast('НЕЛЬЗЯ ПЕРЕКРАСИТЬ АРЕНДОВАННОЕ АВТО КАРШЕРИНГА'); return; }
         bodyMat.color.setHex(hex);
         const cur = CARS_DB.find(c => c.id === activeCarId);
         if (cur) cur.color = hex;
@@ -597,7 +635,7 @@ function initGameLoop() {
     };
     window.setTrafficDensity(trafficCount);
 
-    // --- 5. A* НАВИГАТОР ПО ДОРОГАМ ---
+    // A* НАВИГАТОР ПО ДОРОГАМ
     const markerGeo = new THREE.RingGeometry(2.3, 3.6, 24).rotateX(-Math.PI / 2);
     const markerMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide });
     const targetMarker = new THREE.Mesh(markerGeo, markerMat);
@@ -713,6 +751,12 @@ function initGameLoop() {
         showToast('МАРШРУТ: БАЗА ТАКСОПАРКА KIKLAUD', true);
     };
 
+    window.routeToCarsharingBuilding = function() {
+        closeFullMap();
+        setCustomWaypoint(carsharingCenter.x, carsharingCenter.z + 16.0, carsharingCenter.name);
+        showToast('МАРШРУТ: КАРШЕРИНГ KIKLAUD DRIVE', true);
+    };
+
     window.routeToSalonBuilding = function() {
         closeFullMap();
         setCustomWaypoint(salonCenter.x, salonCenter.z + 18.0, salonCenter.name);
@@ -752,8 +796,8 @@ function initGameLoop() {
     function createSingleOrder() {
         if (!roadNodes || roadNodes.length === 0) return null;
         const curCar = CARS_DB.find(c => c.id === activeCarId) || CARS_DB[0];
-        const rankMap = { 'Эконом': 1, 'Комфорт': 2, 'Комфорт+': 3, 'Бизнес': 4, 'Премиум': 5 };
-        const curRank = rankMap[curCar.tariff] || 1;
+        const rankMap = { 'Эконом-': 0, 'Эконом': 1, 'Комфорт': 2, 'Комфорт+': 3, 'Бизнес': 4, 'Премиум': 5 };
+        const curRank = rankMap[curCar.tariff] || 0;
         const allowedTariffs = ['Эконом'];
         if (curRank >= 2) allowedTariffs.push('Комфорт');
         if (curRank >= 4) allowedTariffs.push('Бизнес');
@@ -771,12 +815,16 @@ function initGameLoop() {
         const distMeters = Math.round(Math.hypot(dNode.curbX - pNode.curbX, dNode.curbZ - pNode.curbZ));
         const pickupMeters = Math.round(Math.hypot(pNode.curbX - carGroup.position.x, pNode.curbZ - carGroup.position.z));
         const tariff = allowedTariffs[Math.floor(Math.random() * allowedTariffs.length)];
-        const mult = tariff === 'Премиум' ? 2.6 : (tariff === 'Бизнес' ? 1.9 : (tariff === 'Комфорт' ? 1.4 : 1.0));
-        const reward = Math.round((320 + distMeters * 0.65) * mult);
+
+        // Старый ВАЗ-2107 (Эконом-) получает урезанную ставку 0.65x
+        const carPenalty = curRank === 0 ? 0.65 : 1.0;
+        const vipBonus = kcShopOwned.includes('vip_tax') ? 1.25 : 1.0;
+        const mult = tariff === 'Премиум' ? 3.2 : (tariff === 'Бизнес' ? 2.2 : (tariff === 'Комфорт' ? 1.5 : 1.0));
+        const reward = Math.round((250 + distMeters * 0.55) * mult * carPenalty * vipBonus);
         const pProfile = PASSENGERS_DB[Math.floor(Math.random() * PASSENGERS_DB.length)];
 
         return {
-            client: pProfile.name, profile: pProfile, tariff,
+            client: pProfile.name, profile: pProfile, tariff: curRank === 0 ? 'Эконом (Старое авто)' : tariff,
             pickup: pNode, dropoff: dNode, dist: distMeters, pickupDist: pickupMeters, reward
         };
     }
@@ -839,7 +887,7 @@ function initGameLoop() {
     window.callTowTruck = function() {
         let nearest = gasStations[0], bestDist = Infinity;
         gasStations.forEach(gs => { const d = Math.hypot(gs.x - carGroup.position.x, gs.z - carGroup.position.z); if (d < bestDist) { bestDist = d; nearest = gs; } });
-        const towFee = Math.min(money, 150);
+        const towFee = Math.min(money, 1500);
         money -= towFee; fuel = 35; speed = 0;
         carGroup.position.set(nearest.x, 0, nearest.z + 8.5);
         syncAllWalletUI();
@@ -925,9 +973,8 @@ function initGameLoop() {
     };
 
     function updatePhoneHomeWidget() {
-        const lvlInfo = getPlayerLevelInfo();
         const elName = document.getElementById('phone-home-driver');
-        if (elName) elName.textContent = `${driverName} · LVL ${lvlInfo.lvl}`;
+        if (elName) elName.textContent = driverName;
         const elMoney = document.getElementById('phone-home-money');
         if (elMoney) elMoney.textContent = money.toLocaleString('ru-RU') + ' ₽';
         const elCoins = document.getElementById('phone-home-coins');
@@ -940,24 +987,24 @@ function initGameLoop() {
         const totalWithInterest = Math.round(amount * 1.25);
         money += amount; bankDebt += totalWithInterest;
         syncAllWalletUI(); saveGameProgress(); playCashSound();
-        showToast(`КРЕДИТ ОДОБРЕН: +${amount} ₽ (ВОЗВРАТ ${totalWithInterest} ₽)`, true);
+        showToast(`КРЕДИТ ОДОБРЕН: +${amount.toLocaleString('ru-RU')} ₽ (ВОЗВРАТ ${totalWithInterest.toLocaleString('ru-RU')} ₽)`, true);
         renderBankApp(); updatePhoneHomeWidget();
     };
 
     window.buyCarInstallment = function(carId) {
-        if (completedTrips < 5) { showToast('РАССРОЧКА ДОСТУПНА ПОСЛЕ 5 ПОЕЗДОК В ТАКСИ'); return; }
+        if (completedTrips < 5) { showToast('АВТОКРЕДИТ ДОСТУПЕН ПОСЛЕ 5 ПОЕЗДОК В ТАКСИ'); return; }
         if (bankDebt > 0) { showToast('СНАЧАЛА ЗАКРОЙТЕ ТЕКУЩИЙ ДОЛГ В БАНКЕ'); return; }
-        const car = CARS_DB.find(c => c.id === carId);
+        const car = CARS_DB.find(c => c.id === carId && !c.kcOnly);
         if (!car || car.owned) return;
-        const downPayment = Math.round(car.price * 0.40);
-        if (money < downPayment) { showToast(`НУЖЕН ПЕРВЫЙ ВЗНОС 40% (${downPayment} ₽)`); return; }
+        const downPayment = Math.round(car.price * 0.30);
+        if (money < downPayment) { showToast(`НУЖЕН ПЕРВЫЙ ВЗНОС 30% (${downPayment.toLocaleString('ru-RU')} ₽)`); return; }
         money -= downPayment;
-        bankDebt += Math.round((car.price - downPayment) * 1.15);
-        car.owned = true; activeCarId = car.id;
+        bankDebt += Math.round((car.price - downPayment) * 1.18);
+        car.owned = true; rentedCarId = null; activeCarId = car.id;
         showcaseIdx = CARS_DB.findIndex(c => c.id === car.id);
         applyBrandBodyKit(car);
         syncAllWalletUI(); saveGameProgress(); playCashSound();
-        showToast(`${car.name} ВЗЯТ В РАССРОЧКУ!`, true);
+        showToast(`${car.name} ОФОРМЛЕН В АВТОКРЕДИТ!`, true);
         renderBankApp(); updatePhoneHomeWidget();
     };
 
@@ -967,39 +1014,39 @@ function initGameLoop() {
         if (pay <= 0) { showToast('НЕДОСТАТОЧНО СРЕДСТВ НА БАЛАНСЕ'); return; }
         money -= pay; bankDebt -= pay;
         syncAllWalletUI(); saveGameProgress();
-        showToast(`ПОГАШЕНО ${pay} ₽ · ОСТАТОК ДОЛГА: ${bankDebt} ₽`, true);
+        showToast(`ПОГАШЕНО ${pay.toLocaleString('ru-RU')} ₽ · ОСТАТОК ДОЛГА: ${bankDebt.toLocaleString('ru-RU')} ₽`, true);
         renderBankApp(); updatePhoneHomeWidget();
     };
 
     function renderBankApp() {
         const box = document.getElementById('bank-sec-body');
         if (!box) return;
-        const lockedCars = CARS_DB.filter(c => !c.owned);
+        const lockedCars = CARS_DB.filter(c => !c.owned && !c.kcOnly);
         box.innerHTML = `
             <div class="job-item" style="border-color:#10b981;">
                 <div style="font-size:11px; color:#94a3b8;">ТЕКУЩИЙ БАЛАНС · ПОЕЗДОК: ${completedTrips}</div>
                 <div style="font-size:20px; font-weight:900; color:#4ade80;">${money.toLocaleString('ru-RU')} ₽</div>
                 <div style="font-size:12px; color:${bankDebt > 0 ? '#f87171' : '#94a3b8'}; margin-top:4px; font-weight:800;">Задолженность: ${bankDebt.toLocaleString('ru-RU')} ₽</div>
-                ${bankDebt > 0 ? `<button class="bank-btn" onclick="repayBankDebt(2500)">Погасить 2 500 ₽</button>` : ''}
+                ${bankDebt > 0 ? `<button class="bank-btn" onclick="repayBankDebt(50000)">Погасить 50 000 ₽</button>` : ''}
             </div>
             <div class="job-item">
-                <div style="font-weight:900; font-size:13px; color:#10b981;">КРЕДИТ ПОД 25% (ОТ 3 ПОЕЗДОК)</div>
+                <div style="font-weight:900; font-size:13px; color:#10b981;">ПОТРЕБИТЕЛЬСКИЙ КРЕДИТ ПОД 25%</div>
                 <div style="display:flex; gap:6px;">
-                    <button class="bank-btn" onclick="takeBankLoan(3000)">+3 000 ₽</button>
-                    <button class="bank-btn" onclick="takeBankLoan(8000)">+8 000 ₽</button>
+                    <button class="bank-btn" onclick="takeBankLoan(100000)">+100 000 ₽</button>
+                    <button class="bank-btn" onclick="takeBankLoan(500000)">+500 000 ₽</button>
                 </div>
             </div>
             ${lockedCars.map(c => `
                 <div class="job-item">
                     <strong>${c.name}</strong> <span style="color:#facc15; font-size:11px;">[${c.tariff}]</span>
-                    <div style="font-size:11px; color:#94a3b8;">Первый взнос: ${Math.round(c.price * 0.4)} ₽</div>
-                    <button class="bank-btn" onclick="buyCarInstallment('${c.id}')">Оформить рассрочку</button>
+                    <div style="font-size:11px; color:#94a3b8;">Цена: ${c.price.toLocaleString('ru-RU')} ₽ · Взнос 30%: ${Math.round(c.price * 0.3).toLocaleString('ru-RU')} ₽</div>
+                    <button class="bank-btn" onclick="buyCarInstallment('${c.id}')">Оформить автокредит</button>
                 </div>
             `).join('')}
         `;
     }
 // --- END GAME PART 2 ---
-    // --- 8. BATTLE PASS, НЕДВИЖИМОСТЬ, ГАРАЖ И ТЮНИНГ ---
+    // --- 8. BATTLE PASS, МАГАЗИН ЗА МОНЕТЫ KC, КАРШЕРИНГ, НЕДВИЖИМОСТЬ И АВТОСАЛОН ---
     window.buyBattlePassPremium = function() {
         if (bpPremium) return;
         const costCoins = 250;
@@ -1010,10 +1057,28 @@ function initGameLoop() {
         renderBattlePass();
     };
 
+    window.buyKcExclusive = function(itemId) {
+        if (kcShopOwned.includes(itemId)) return;
+        const item = KC_SHOP_DB.find(x => x.id === itemId);
+        if (!item) return;
+        if (coins < item.cost) { showToast(`НЕДОСТАТОЧНО МОНЕТ (НУЖНО ${item.cost} KC)`); return; }
+        coins -= item.cost;
+        kcShopOwned.push(itemId);
+        if (itemId === 'jesko') {
+            const jCar = CARS_DB.find(c => c.id === 'jesko');
+            if (jCar) { jCar.owned = true; rentedCarId = null; activeCarId = 'jesko'; }
+        }
+        const curCar = CARS_DB.find(c => c.id === activeCarId) || CARS_DB[0];
+        applyBrandBodyKit(curCar);
+        syncAllWalletUI(); saveGameProgress(); playCashSound();
+        showToast(`КУПЛЕНО ЗА МОНЕТЫ: ${item.name}!`, true);
+        renderBattlePass();
+    };
+
     window.claimBpReward = function(lvlNum, isPrem) {
         const lvl = Number(lvlNum);
         const lvlInfo = getPlayerLevelInfo();
-        if (lvlInfo.lvl < lvl) { showToast(`ДОСТИГНИТЕ УРОВНЯ ${lvl} ДЛЯ ПОЛУЧЕНИЯ НАГРАДЫ`); return; }
+        if (lvlInfo.lvl < lvl) { showToast(`НАБЕРИТЕ БОЛЬШЕ ОПЫТА В ПОЕЗДКАХ ДЛЯ ЭТОГО ЭТАПА`); return; }
         if (isPrem && !bpPremium) { showToast('ТРЕБУЕТСЯ PREMIUM BATTLE PASS'); return; }
         const list = isPrem ? bpClaimedPrem : bpClaimedFree;
         if (list.includes(lvl)) { showToast('ЭТА НАГРАДА УЖЕ ПОЛУЧЕНА'); return; }
@@ -1032,7 +1097,7 @@ function initGameLoop() {
             applyBrandBodyKit(curCar);
         } else if (rType === 'car') {
             const car = CARS_DB.find(c => c.id === rVal);
-            if (car) { car.owned = true; activeCarId = car.id; applyBrandBodyKit(car); }
+            if (car) { car.owned = true; rentedCarId = null; activeCarId = car.id; applyBrandBodyKit(car); }
         }
 
         list.push(lvl);
@@ -1046,15 +1111,38 @@ function initGameLoop() {
         if (!box) return;
         const lvlInfo = getPlayerLevelInfo();
         box.innerHTML = `
-            <div class="job-item" style="border-color:#a855f7; background:linear-gradient(135deg,rgba(99,102,241,0.28),rgba(168,85,247,0.22));">
+            <div class="job-item" style="border-color:#c084fc; background:linear-gradient(135deg,rgba(88,28,135,0.45),rgba(30,27,75,0.65));">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                    <div>
+                        <div style="font-size:12px; color:#e879f9; font-weight:900;">ЭКСКЛЮЗИВНЫЙ МАГАЗИН ЗА МОНЕТЫ KC</div>
+                        <div style="font-size:11px; color:#cbd5e1;">Ваши монеты: <strong style="color:#c084fc;">${coins} KC</strong></div>
+                    </div>
+                </div>
+                ${KC_SHOP_DB.map(ex => {
+                    const has = kcShopOwned.includes(ex.id);
+                    return `
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:rgba(15,23,42,0.75); padding:8px; border-radius:8px; margin-bottom:6px; border:1px solid ${has ? '#22c55e' : 'rgba(255,255,255,0.12)'};">
+                            <div>
+                                <strong style="font-size:12px; color:#facc15;">${ex.name}</strong>
+                                <div style="font-size:10px; color:#94a3b8;">${ex.desc}</div>
+                            </div>
+                            <button type="button" class="fmap-btn" style="background:${has ? '#166534' : '#9333ea'}; border:none; white-space:nowrap;" onclick="buyKcExclusive('${ex.id}')">
+                                ${has ? 'КУПЛЕНО ✓' : ex.cost + ' KC'}
+                            </button>
+                        </div>
+                    `;
+                }).join('')}
+            </div>
+
+            <div class="job-item" style="border-color:#a855f7;">
                 <div style="display:flex; justify-content:space-between; align-items:center;">
                     <div>
-                        <div style="font-size:11px; color:#c084fc; font-weight:900;">СЕЗОН 1 · УРОВЕНЬ ${lvlInfo.lvl} / 15</div>
-                        <div style="font-size:12px; color:#e2e8f0; margin-top:2px;">Опыт: ${lvlInfo.curLvlXp} / ${lvlInfo.xpPerLvl} XP</div>
+                        <div style="font-size:11px; color:#c084fc; font-weight:900;">СЕЗОН 1 · ЭТАП ${lvlInfo.lvl} / 15</div>
+                        <div style="font-size:11px; color:#e2e8f0; margin-top:2px;">Прогресс этапа: ${lvlInfo.curLvlXp} / ${lvlInfo.xpPerLvl} XP</div>
                     </div>
                     ${bpPremium
-                        ? '<span style="background:#facc15; color:#090d16; padding:5px 10px; border-radius:8px; font-weight:900; font-size:11px;">PREMIUM АКТИВЕН ★</span>'
-                        : '<button class="job-btn" style="width:auto; margin:0; padding:8px 12px;" onclick="buyBattlePassPremium()">Купить Premium (250 KC)</button>'}
+                        ? '<span style="background:#facc15; color:#090d16; padding:5px 10px; border-radius:8px; font-weight:900; font-size:11px;">PREMIUM ★</span>'
+                        : '<button class="job-btn" style="width:auto; margin:0; padding:8px 12px;" onclick="buyBattlePassPremium()">Premium (250 KC)</button>'}
                 </div>
             </div>
             ${BATTLEPASS_DB.map(b => {
@@ -1063,7 +1151,7 @@ function initGameLoop() {
                 const premGot = bpClaimedPrem.includes(b.lvl);
                 return `
                     <div class="job-item" style="opacity:${unlocked ? '1' : '0.68'};">
-                        <div style="font-size:11px; font-weight:900; color:#facc15; margin-bottom:6px;">УРОВЕНЬ ${b.lvl}</div>
+                        <div style="font-size:11px; font-weight:900; color:#facc15; margin-bottom:6px;">ЭТАП ${b.lvl}</div>
                         <div style="display:flex; gap:8px;">
                             <div style="flex:1; background:rgba(15,23,42,0.75); padding:8px; border-radius:8px; border:1px solid rgba(255,255,255,0.12);">
                                 <div style="font-size:9px; color:#94a3b8;">БЕСПЛАТНО</div>
@@ -1086,14 +1174,70 @@ function initGameLoop() {
         `;
     }
 
+    // КАРШЕРИНГ «KIKLAUD DRIVE» (ОТКРЫВАЕТСЯ ТОЛЬКО ПРИ ЗАЕЗДЕ В ЗДАНИЕ КАРШЕРИНГА)
+    window.rentCarsharingCar = function(carId) {
+        const car = CARS_DB.find(c => c.id === carId && c.rentPerMin > 0);
+        if (!car) return;
+        if (money < car.rentPerMin) { showToast(`НУЖНО МИНИМУМ ${car.rentPerMin} ₽ НА БАЛАНСЕ ДЛЯ АРЕНДЫ`); return; }
+        money -= car.rentPerMin;
+        rentedCarId = car.id;
+        activeCarId = car.id;
+        rentTimerSec = 60;
+        fuel = 100;
+        applyBrandBodyKit(car);
+        syncAllWalletUI(); saveGameProgress(); playCashSound();
+        showToast(`АРЕНДОВАНО: ${car.name} (-${car.rentPerMin} ₽/МИН · ПОЛНЫЙ БАК)`, true);
+        renderCarsharingModal();
+    };
+
+    window.stopCarsharingRent = function() {
+        if (!rentedCarId) return;
+        rentedCarId = null;
+        const ownedFirst = CARS_DB.find(c => c.owned) || CARS_DB[0];
+        activeCarId = ownedFirst.id;
+        applyBrandBodyKit(ownedFirst);
+        syncAllWalletUI(); saveGameProgress();
+        showToast('АРЕНДА КАРШЕРИНГА ЗАВЕРШЕНА · ВОЗВРАТ НА ЛИЧНОЕ АВТО');
+        renderCarsharingModal();
+    };
+
+    function renderCarsharingModal() {
+        const box = document.getElementById('msec-carsharing');
+        if (!box) return;
+        const rentList = CARS_DB.filter(c => c.rentPerMin > 0 && !c.owned && !c.kcOnly);
+        box.innerHTML = `
+            <div class="job-item" style="border-color:#f43f5e;">
+                <div style="font-size:12px; font-weight:900; color:#fb7185;">КАРШЕРИНГ И АРЕНДА ПОД ТАКСИ «KIKLAUD DRIVE»</div>
+                <div style="font-size:11px; color:#cbd5e1; margin-top:3px;">
+                    Арендуйте современный автомобиль с полным баком для работы в высоких тарифах. Оплата списывается каждую минуту поездки.
+                </div>
+                ${rentedCarId ? `<button type="button" class="game-action-btn" style="width:100%; margin-top:8px;" onclick="stopCarsharingRent()">Завершить текущую аренду</button>` : ''}
+            </div>
+            ${rentList.map(c => {
+                const isCur = rentedCarId === c.id;
+                return `
+                    <div class="opt-card ${isCur ? 'selected' : ''}" onclick="rentCarsharingCar('${c.id}')">
+                        <div>
+                            <strong>${c.name}</strong> <span style="font-size:11px; color:#38bdf8;">[${c.tariff}]</span>
+                            <div style="font-size:11px; color:#94a3b8;">Макс. скорость: ${Math.round(c.maxSpd * 3.6)} км/ч · Полный бак включён</div>
+                        </div>
+                        <div style="font-weight:900; color:${isCur ? '#4ade80' : '#fb7185'}; white-space:nowrap;">
+                            ${isCur ? 'АРЕНДОВАНО' : c.rentPerMin + ' ₽/мин'}
+                        </div>
+                    </div>
+                `;
+            }).join('')}
+        `;
+    }
+
     window.buyEstateItem = function(id) {
         if (ownedEstateIds.includes(id)) return;
         const item = ESTATE_DB.find(e => e.id === id);
         if (!item) return;
-        if (money < item.price) { showToast(`НЕДОСТАТОЧНО СРЕДСТВ (НУЖНО ${item.price} ₽)`); return; }
+        if (money < item.price) { showToast(`НЕДОСТАТОЧНО СРЕДСТВ (НУЖНО ${item.price.toLocaleString('ru-RU')} ₽)`); return; }
         money -= item.price; ownedEstateIds.push(item.id); playerXP += 120;
         syncAllWalletUI(); saveGameProgress(); playCashSound();
-        showToast(`ПРИОБРЕТЕНО: ${item.name} (+120 XP)!`, true);
+        showToast(`ПРИОБРЕТЕНО: ${item.name}!`, true);
         renderEstateModal();
     };
 
@@ -1116,7 +1260,7 @@ function initGameLoop() {
                 <div style="display:flex; justify-content:space-between; align-items:center;">
                     <div>
                         <div style="font-size:11px; color:#94a3b8;">ОБЪЕКТОВ В СОБСТВЕННОСТИ: ${ownedEstateIds.length}</div>
-                        <div style="font-size:14px; font-weight:900; color:#4ade80;">Доход: +${totalHourly} ₽ / мин · Накоплено: ${pendingPassiveIncome} ₽</div>
+                        <div style="font-size:13px; font-weight:900; color:#4ade80;">Доход: +${totalHourly.toLocaleString('ru-RU')} ₽ / мин · Накоплено: ${pendingPassiveIncome.toLocaleString('ru-RU')} ₽</div>
                     </div>
                     <button type="button" class="bank-btn" style="width:auto; margin:0; padding:8px 12px;" onclick="collectPassiveIncome()">Собрать прибыль</button>
                 </div>
@@ -1129,7 +1273,7 @@ function initGameLoop() {
                             <div>
                                 <span style="font-size:10px; font-weight:900; color:${e.type === 'Бизнес' ? '#facc15' : '#38bdf8'};">[${e.type.toUpperCase()}]</span>
                                 <strong>${e.name}</strong>
-                                <div style="font-size:11px; color:#94a3b8;">${e.desc} · Доход: +${e.income} ₽/мин</div>
+                                <div style="font-size:11px; color:#94a3b8;">${e.desc} · Доход: +${e.income.toLocaleString('ru-RU')} ₽/мин</div>
                             </div>
                             <div style="font-weight:900; color:${owned ? '#4ade80' : '#f59e0b'}; white-space:nowrap;">
                                 ${owned ? 'В СОБСТВЕННОСТИ' : e.price.toLocaleString('ru-RU') + ' ₽'}
@@ -1137,7 +1281,7 @@ function initGameLoop() {
                         </div>
                         <div style="display:flex; gap:6px; margin-top:8px;">
                             <button type="button" class="fmap-btn sto" style="flex:1;" onclick="routeToEstate('${e.id}')">📍 Показать у дома</button>
-                            ${owned ? '' : `<button type="button" class="bank-btn" style="flex:1; margin:0;" onclick="buyEstateItem('${e.id}')">Купить за ${e.price} ₽</button>`}
+                            ${owned ? '' : `<button type="button" class="bank-btn" style="flex:1; margin:0;" onclick="buyEstateItem('${e.id}')">Купить за ${e.price.toLocaleString('ru-RU')} ₽</button>`}
                         </div>
                     </div>
                 `;
@@ -1146,16 +1290,12 @@ function initGameLoop() {
     }
 
     function syncAllWalletUI() {
-        const lvlInfo = getPlayerLevelInfo();
         document.getElementById('hud-money').textContent = money.toLocaleString('ru-RU') + ' ₽';
         document.getElementById('title-money').textContent = money.toLocaleString('ru-RU') + ' ₽';
-        document.getElementById('hud-coins').textContent = coins + ' KC';
         document.getElementById('title-coins').textContent = coins + ' KC';
-        document.getElementById('hud-lvl').textContent = 'LVL ' + lvlInfo.lvl;
-        document.getElementById('title-driver-name').textContent = `${driverName} · LVL ${lvlInfo.lvl}`;
+        document.getElementById('title-driver-name').textContent = driverName;
         document.getElementById('title-rating').textContent = '★ ' + driverRating.toFixed(2);
         document.getElementById('title-assets').textContent = 'Имущество: ' + ownedEstateIds.length;
-        document.getElementById('title-xp-fill').style.width = lvlInfo.pct + '%';
     }
 
     window.switchProTab = function(tab) {
@@ -1170,7 +1310,7 @@ function initGameLoop() {
     function renderProApp() {
         const ratingStr = driverRating.toFixed(2);
         document.getElementById('pro-rating-header').textContent = `★ ${ratingStr}`;
-        document.getElementById('pro-debt-hint').textContent = bankDebt > 0 ? `Долг банку: ${bankDebt} ₽` : 'Долг банку: 0 ₽';
+        document.getElementById('pro-debt-hint').textContent = bankDebt > 0 ? `Долг банку: ${bankDebt.toLocaleString('ru-RU')} ₽` : 'Долг банку: 0 ₽';
         document.getElementById('reviews-count').textContent = driverReviews.length;
         document.getElementById('orders-badge').textContent = incomingOffer ? '!' : (isOnDuty ? '●' : '0');
 
@@ -1182,7 +1322,7 @@ function initGameLoop() {
                     <div style="font-weight:900; font-size:15px; margin:4px 0;">${activeOrder.client}</div>
                     <div style="font-size:11px; color:#cbd5e1;">Подача к тротуару: ${activeOrder.pickup.area}</div>
                     <div style="font-size:11px; color:#facc15;">Куда: ${activeOrder.dropoff.area} (${activeOrder.dist} м)</div>
-                    <div style="font-weight:900; color:#4ade80; font-size:15px; margin-top:6px;">${activeOrder.reward} ₽ · +90 XP</div>
+                    <div style="font-weight:900; color:#4ade80; font-size:15px; margin-top:6px;">${activeOrder.reward.toLocaleString('ru-RU')} ₽</div>
                     <button type="button" class="job-btn" style="background:#ef4444; color:#fff;" onclick="cancelOrder()">Отменить заказ</button>
                 </div>`;
         } else if (incomingOffer) {
@@ -1196,7 +1336,7 @@ function initGameLoop() {
                     <div style="font-weight:900; font-size:15px; margin:4px 0;">${incomingOffer.client} · Подача ${incomingOffer.pickupDist} м</div>
                     <div style="font-size:11px; color:#cbd5e1;">Откуда (тротуар): ${incomingOffer.pickup.area}</div>
                     <div style="font-size:11px; color:#facc15;">Куда: ${incomingOffer.dropoff.area} (${incomingOffer.dist} м)</div>
-                    <div style="font-weight:900; color:#4ade80; font-size:16px; margin-top:6px;">+${incomingOffer.reward} ₽</div>
+                    <div style="font-weight:900; color:#4ade80; font-size:16px; margin-top:6px;">+${incomingOffer.reward.toLocaleString('ru-RU')} ₽</div>
                     <div style="display:flex; gap:6px; margin-top:8px;">
                         <button type="button" class="job-btn" style="flex:2; margin:0; background:#22c55e;" onclick="acceptIncomingOffer()">ПРИНЯТЬ ЗАКАЗ</button>
                         <button type="button" class="job-btn" style="flex:1; margin:0; background:#334155; color:#fff;" onclick="declineIncomingOffer()">Пропустить</button>
@@ -1209,7 +1349,7 @@ function initGameLoop() {
                         ${isOnDuty ? '● ВЫ НА ЛИНИИ · ИЩЕМ ПАССАЖИРА...' : 'ВЫ НЕ НА ЛИНИИ'}
                     </div>
                     <div style="font-size:11px; color:#94a3b8; margin-bottom:12px;">
-                        ${isOnDuty ? 'Заказ поступит автоматически через пару секунд' : 'Нажмите кнопку ниже, чтобы выйти на линию и получать заказы в обоих городах'}
+                        ${isOnDuty ? 'Заказ поступит автоматически через пару секунд' : 'Нажмите кнопку ниже, чтобы выйти на линию и получать заказы'}
                     </div>
                     <button type="button" class="job-btn" style="background:${isOnDuty ? '#ef4444' : '#facc15'}; color:${isOnDuty ? '#fff' : '#090d16'};" onclick="toggleDutyLine()">
                         ${isOnDuty ? 'УЙТИ С ЛИНИИ' : 'ВЫЙТИ НА ЛИНИЮ ▶'}
@@ -1238,8 +1378,8 @@ function initGameLoop() {
             </div>
             <div class="job-item">
                 <div style="font-size:11px; color:#94a3b8;">АВТОМОБИЛЬ НА ЛИНИИ</div>
-                <div style="font-size:14px; font-weight:800;">${curCar.name}</div>
-                <div style="font-size:11px; color:#38bdf8;">Доступный тариф: ${curCar.tariff}</div>
+                <div style="font-size:14px; font-weight:800;">${curCar.name} ${rentedCarId ? '(КАРШЕРИНГ)' : ''}</div>
+                <div style="font-size:11px; color:#38bdf8;">Тариф: ${curCar.tariff}</div>
             </div>
         `;
     }
@@ -1267,32 +1407,33 @@ function initGameLoop() {
     }
 
     window.buyOrToggleTuning = function(type) {
+        if (rentedCarId) { showToast('НЕЛЬЗЯ ТЮНИНГОВАТЬ АРЕНДОВАННОЕ АВТО КАРШЕРИНГА'); return; }
         const tune = getCarTuning(activeCarId);
         if (type === 'engine') {
             if (tune.engineStage >= 2) return;
-            const cost = tune.engineStage === 0 ? 1800 : 3500;
-            if (money < cost) { showToast(`НУЖНО ${cost} ₽ ДЛЯ ЧИП-ТЮНИНГА`); return; }
+            const cost = tune.engineStage === 0 ? 45000 : 120000;
+            if (money < cost) { showToast(`НУЖНО ${cost.toLocaleString('ru-RU')} ₽ ДЛЯ ЧИП-ТЮНИНГА`); return; }
             money -= cost; tune.engineStage++;
             showToast(`УСТАНОВЛЕН STAGE ${tune.engineStage}!`, true);
         } else if (type === 'susp') {
             if (tune.sportSusp) return;
-            if (money < 1400) { showToast('НУЖНО 1 400 ₽ ДЛЯ СПОРТ-ПОДВЕСКИ'); return; }
-            money -= 1400; tune.sportSusp = true;
+            if (money < 38000) { showToast('НУЖНО 38 000 ₽ ДЛЯ СПОРТ-ПОДВЕСКИ'); return; }
+            money -= 38000; tune.sportSusp = true;
             showToast('УСТАНОВЛЕНА ПНЕВМО-ПОДВЕСКА!', true);
         } else if (type === 'spoiler') {
             if (tune.spoiler) return;
-            if (money < 950) { showToast('НУЖНО 950 ₽ ДЛЯ СПОЙЛЕРА'); return; }
-            money -= 950; tune.spoiler = true;
+            if (money < 22000) { showToast('НУЖНО 22 000 ₽ ДЛЯ СПОЙЛЕРА'); return; }
+            money -= 22000; tune.spoiler = true;
             showToast('УСТАНОВЛЕН КАРБОНОВЫЙ СПОЙЛЕР!', true);
         } else if (type === 'tint') {
             if (tune.tint) return;
-            if (money < 650) { showToast('НУЖНО 650 ₽ ДЛЯ ТОНИРОВКИ'); return; }
-            money -= 650; tune.tint = true;
+            if (money < 12000) { showToast('НУЖНО 12 000 ₽ ДЛЯ ТОНИРОВКИ'); return; }
+            money -= 12000; tune.tint = true;
             showToast('УСТАНОВЛЕНА ТОНИРОВКА СТЁКОЛ!', true);
         } else if (type === 'neon') {
             if (tune.neon) return;
-            if (money < 1200) { showToast('НУЖНО 1 200 ₽ ДЛЯ НЕОНА'); return; }
-            money -= 1200; tune.neon = true;
+            if (money < 28000) { showToast('НУЖНО 28 000 ₽ ДЛЯ НЕОНА'); return; }
+            money -= 28000; tune.neon = true;
             showToast('УСТАНОВЛЕН НЕОН ДНИЩА!', true);
         }
         const curCar = CARS_DB.find(c => c.id === activeCarId) || CARS_DB[0];
@@ -1302,7 +1443,7 @@ function initGameLoop() {
 
     function renderTuning() {
         const tune = getCarTuning(activeCarId);
-        const engCost = tune.engineStage === 0 ? '1 800 ₽' : (tune.engineStage === 1 ? '3 500 ₽' : 'МАКС. (STAGE 2)');
+        const engCost = tune.engineStage === 0 ? '45 000 ₽' : (tune.engineStage === 1 ? '120 000 ₽' : 'МАКС. (STAGE 2)');
         document.getElementById('tuning-list').innerHTML = `
             <div class="opt-card ${tune.engineStage > 0 ? 'selected' : ''}" onclick="buyOrToggleTuning('engine')">
                 <div><strong>Чип-тюнинг двигателя (Stage ${tune.engineStage}/2)</strong><div style="font-size:11px; color:#94a3b8;">+15% к ускорению и максимальной скорости</div></div>
@@ -1310,19 +1451,19 @@ function initGameLoop() {
             </div>
             <div class="opt-card ${tune.sportSusp ? 'selected' : ''}" onclick="buyOrToggleTuning('susp')">
                 <div><strong>Спортивная подвеска</strong><div style="font-size:11px; color:#94a3b8;">Уменьшает крен кузова и улучшает управляемость</div></div>
-                <div style="font-weight:800; color:#4ade80;">${tune.sportSusp ? 'УСТАНОВЛЕНО' : '1 400 ₽'}</div>
+                <div style="font-weight:800; color:#4ade80;">${tune.sportSusp ? 'УСТАНОВЛЕНО' : '38 000 ₽'}</div>
             </div>
             <div class="opt-card ${tune.spoiler ? 'selected' : ''}" onclick="buyOrToggleTuning('spoiler')">
-                <div><strong>Аэродинамический спойлер</strong><div style="font-size:11px; color:#94a3b8;">Спортивный антикрыло-спойлер на багажник</div></div>
-                <div style="font-weight:800; color:#4ade80;">${tune.spoiler ? 'УСТАНОВЛЕНО' : '950 ₽'}</div>
+                <div><strong>Аэродинамический спойлер</strong><div style="font-size:11px; color:#94a3b8;">Спортивный спойлер на багажник</div></div>
+                <div style="font-weight:800; color:#4ade80;">${tune.spoiler ? 'УСТАНОВЛЕНО' : '22 000 ₽'}</div>
             </div>
             <div class="opt-card ${tune.tint ? 'selected' : ''}" onclick="buyOrToggleTuning('tint')">
                 <div><strong>Тонировка стёкол (95%)</strong><div style="font-size:11px; color:#94a3b8;">Тёмная тонировка салона</div></div>
-                <div style="font-weight:800; color:#4ade80;">${tune.tint ? 'УСТАНОВЛЕНО' : '650 ₽'}</div>
+                <div style="font-weight:800; color:#4ade80;">${tune.tint ? 'УСТАНОВЛЕНО' : '12 000 ₽'}</div>
             </div>
             <div class="opt-card ${tune.neon ? 'selected' : ''}" onclick="buyOrToggleTuning('neon')">
                 <div><strong>Неоновая подсветка днища</strong><div style="font-size:11px; color:#94a3b8;">Яркий голубой неон под кузовом</div></div>
-                <div style="font-weight:800; color:#4ade80;">${tune.neon ? 'УСТАНОВЛЕНО' : '1 200 ₽'}</div>
+                <div style="font-weight:800; color:#4ade80;">${tune.neon ? 'УСТАНОВЛЕНО' : '28 000 ₽'}</div>
             </div>
         `;
     }
@@ -1333,11 +1474,11 @@ function initGameLoop() {
         document.getElementById('driver-name-input').value = driverName;
         document.getElementById('hud-fuel').textContent = Math.ceil(fuel) + '%';
         document.getElementById('showcase-car-name').textContent = c.name;
-        const statusTxt = c.owned ? (c.id === activeCarId ? 'ВЫБРАНО' : 'В ГАРАЖЕ') : (c.price + ' ₽');
+        const statusTxt = c.owned ? (c.id === activeCarId ? 'ВЫБРАНО' : 'В ГАРАЖЕ') : (c.kcOnly ? 'ТОЛЬКО ЗА KC' : (c.price.toLocaleString('ru-RU') + ' ₽'));
         document.getElementById('showcase-car-meta').textContent = `${c.tariff.toUpperCase()} · ${Math.round(c.maxSpd * 3.6)} КМ/Ч · ${statusTxt}`;
         syncAllWalletUI();
         applyBrandBodyKit(c);
-        if (c.owned) { activeCarId = c.id; saveGameProgress(); renderProApp(); }
+        if (c.owned) { rentedCarId = null; activeCarId = c.id; saveGameProgress(); renderProApp(); }
     };
 
     window.cycleShowcaseCar = function(dir) { showcaseIdx = (showcaseIdx + dir + CARS_DB.length) % CARS_DB.length; window.updateShowcaseUI(); };
@@ -1360,7 +1501,20 @@ function initGameLoop() {
         saveGameProgress(); renderProApp();
     };
 
-    window.openGameModal = function(tab) { document.getElementById('main-modal').classList.add('open'); switchModalTab(tab || 'modes'); };
+    // ОТКРЫТИЕ МЕНЮ ИЛИ ИНТЕРФЕЙСА КОНКРЕТНОГО ЗДАНИЯ НА КАРТЕ
+    window.openGameModal = function(tab) {
+        document.getElementById('main-modal').classList.add('open');
+        const isBuildingUI = (tab === 'carsharing' || tab === 'estate' || tab === 'garage' || tab === 'tuning');
+        document.getElementById('main-menu-tabs').style.display = isBuildingUI ? 'none' : 'flex';
+        const titles = {
+            carsharing: 'КАРШЕРИНГ «KIKLAUD DRIVE»',
+            estate: 'АГЕНТСТВО «KIKLAUD ESTATE»',
+            garage: 'АВТОСАЛОН «KIKLAUD MOTORS»',
+            tuning: 'СТО ТЮНИНГ-АТЕЛЬЕ'
+        };
+        document.getElementById('modal-main-title').textContent = titles[tab] || 'KIKLAUD RP';
+        switchModalTab(tab || 'modes');
+    };
     window.closeGameModal = function() { document.getElementById('main-modal').classList.remove('open'); };
     window.switchModalTab = function(tab) {
         document.querySelectorAll('.m-sec').forEach(el => el.style.display = 'none');
@@ -1368,6 +1522,7 @@ function initGameLoop() {
         document.querySelectorAll('.t-btn').forEach(b => b.classList.remove('active'));
         const tabBtn = document.getElementById('mtab-' + tab);
         if (tabBtn) tabBtn.classList.add('active');
+        if (tab === 'carsharing') renderCarsharingModal();
         if (tab === 'garage') renderGarage();
         if (tab === 'tuning') renderTuning();
         if (tab === 'battlepass') renderBattlePass();
@@ -1403,18 +1558,19 @@ function initGameLoop() {
         targetMarker.visible = true; markerMat.color.setHex(0x38bdf8);
         targetMarker.position.set(cp.x, 0.08, cp.z);
         recalculateProRoute(carGroup.position.x, carGroup.position.z, cp.x, cp.z);
-        setNavBanner('ЧЕКПОИНТ ОТМЕЧЕН НА НАВИГАТОРЕ (+350 ₽ · +40 XP)');
+        setNavBanner('ЧЕКПОИНТ ОТМЕЧЕН НА НАВИГАТОРЕ (+1 500 ₽ · +40 XP)');
     }
 
     function renderGarage() {
-        document.getElementById('cars-list').innerHTML = CARS_DB.map(c => `
-            <div class="opt-card ${c.id === activeCarId ? 'selected' : ''}" onclick="selectOrBuyCar('${c.id}')">
+        const salonCars = CARS_DB.filter(c => !c.kcOnly);
+        document.getElementById('cars-list').innerHTML = salonCars.map(c => `
+            <div class="opt-card ${c.id === activeCarId && !rentedCarId ? 'selected' : ''}" onclick="selectOrBuyCar('${c.id}')">
                 <div>
                     <strong>${c.name}</strong> <span style="font-size:11px; color:#38bdf8;">[${c.tariff}]</span>
                     <div style="font-size:11px; color:#94a3b8;">Макс. скорость: ${Math.round(c.maxSpd * 3.6)} км/ч</div>
                 </div>
-                <div style="font-weight:800; color:${c.owned ? '#4ade80' : '#f59e0b'};">
-                    ${c.id === activeCarId ? 'В ГАРАЖЕ' : (c.owned ? 'ВЫБРАТЬ' : c.price + ' ₽')}
+                <div style="font-weight:800; color:${c.owned ? '#4ade80' : '#f59e0b'}; white-space:nowrap;">
+                    ${c.id === activeCarId && !rentedCarId ? 'ВЫБРАНО' : (c.owned ? 'В ГАРАЖЕ' : c.price.toLocaleString('ru-RU') + ' ₽')}
                 </div>
             </div>
         `).join('');
@@ -1424,9 +1580,10 @@ function initGameLoop() {
         const car = CARS_DB.find(c => c.id === id);
         if (!car) return;
         if (!car.owned) {
-            if (money < car.price) { showToast('НЕДОСТАТОЧНО СРЕДСТВ'); return; }
-            money -= car.price; car.owned = true; syncAllWalletUI();
+            if (money < car.price) { showToast(`НЕДОСТАТОЧНО СРЕДСТВ (НУЖНО ${car.price.toLocaleString('ru-RU')} ₽)`); return; }
+            money -= car.price; car.owned = true; syncAllWalletUI(); playCashSound();
         }
+        rentedCarId = null;
         activeCarId = id; showcaseIdx = CARS_DB.findIndex(c => c.id === id);
         applyBrandBodyKit(car); saveGameProgress(); renderGarage(); renderProApp();
     };
@@ -1491,15 +1648,6 @@ function initGameLoop() {
         if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = false;
     });
 
-    let timeMode = 0;
-    window.cycleTimeOfDay = function() {
-        timeMode = (timeMode + 1) % 3;
-        const sp = skyPresets[timeMode];
-        skyDome.material.map = createSkyTexture(sp.top, sp.mid, sp.bot); skyDome.material.needsUpdate = true;
-        scene.background.setHex(sp.fog); scene.fog.color.setHex(sp.fog);
-        dirLight.color.setHex(sp.sunCol); dirLight.intensity = sp.sunInt; hemiLight.intensity = sp.hemiInt;
-    };
-
     window.cycleCamera = function() {
         camMode = (camMode + 1) % 3;
         exteriorBodyGroup.visible = (camMode !== 1);
@@ -1533,7 +1681,6 @@ function initGameLoop() {
             fmCtx.beginPath(); fmCtx.moveTo(cx - HALF_CITY * scale, cy + rPos); fmCtx.lineTo(cx + HALF_CITY * scale, cy + rPos); fmCtx.stroke();
         }
 
-        // Главное междугороднее шоссе между двумя городами
         fmCtx.strokeStyle = '#64748b'; fmCtx.lineWidth = Math.max(3, 16 * scale);
         fmCtx.beginPath(); fmCtx.moveTo(cx - HALF_CITY * scale, cy + HIGHWAY_Z * scale); fmCtx.lineTo(cx + HALF_CITY * scale, cy + HIGHWAY_Z * scale); fmCtx.stroke();
 
@@ -1548,7 +1695,6 @@ function initGameLoop() {
             }
         }
 
-        // ПОДПИСИ ВСЕХ 15 РАЙОНОВ В ДВУХ ГОРОДАХ
         fmCtx.fillStyle = 'rgba(248, 250, 252, 0.9)';
         fmCtx.font = '900 9px Arial';
         fmCtx.textAlign = 'center';
@@ -1573,9 +1719,10 @@ function initGameLoop() {
             fmCtx.fillText(dl.name, cx + dl.x * scale, cy + dl.z * scale);
         });
 
-        // Значки ключевых объектов
         fmCtx.fillStyle = '#eab308';
         fmCtx.beginPath(); fmCtx.arc(cx + taxiBaseCenter.x * scale, cy + taxiBaseCenter.z * scale, 6.5, 0, Math.PI * 2); fmCtx.fill();
+        fmCtx.fillStyle = '#f43f5e';
+        fmCtx.beginPath(); fmCtx.arc(cx + carsharingCenter.x * scale, cy + carsharingCenter.z * scale, 6.5, 0, Math.PI * 2); fmCtx.fill();
         fmCtx.fillStyle = '#a855f7';
         fmCtx.beginPath(); fmCtx.arc(cx + salonCenter.x * scale, cy + salonCenter.z * scale, 6.5, 0, Math.PI * 2); fmCtx.fill();
         fmCtx.fillStyle = '#22c55e';
@@ -1620,14 +1767,14 @@ function initGameLoop() {
     const mapCanvas = document.getElementById('minimap');
     const mctx = mapCanvas.getContext('2d');
     let lastTime = performance.now(), frames = 0, fpsAcc = 0, prevBlinkOn = false;
-    let passiveTimer = 0, lastStoPopupTime = 0, lastEstatePopupTime = 0, lastSalonPopupTime = 0;
+    let passiveTimer = 0, lastStoPopupTime = 0, lastEstatePopupTime = 0, lastSalonPopupTime = 0, lastCsPopupTime = 0;
 
     function issueFine(reason, now) {
         if (now - lastFineTime < 4500) return;
         lastFineTime = now; tripFines++;
-        money = Math.max(0, money - 250);
+        money = Math.max(0, money - 1500);
         syncAllWalletUI(); saveGameProgress();
-        showToast(`ШТРАФ ПДД (${reason.toUpperCase()}): -250 ₽`);
+        showToast(`ШТРАФ ПДД (${reason.toUpperCase()}): -1 500 ₽`);
     }
 
     function animateHumanStep(humanGroup, phaseVal, isMoving) {
@@ -1643,6 +1790,9 @@ function initGameLoop() {
         requestAnimationFrame(animate);
         const dt = Math.min((now - lastTime) / 1000, 0.05);
         lastTime = now;
+
+        // Автоматическая смена времени суток и игровых часов
+        updateAutoTimeOfDay(dt);
 
         if (showFps) {
             frames++; fpsAcc += dt;
@@ -1661,7 +1811,6 @@ function initGameLoop() {
         leftTurnMat.color.setHex((blinkOn && (blinkerState === 'left' || blinkerState === 'hazard')) ? 0xf59e0b : 0x451a03);
         rightTurnMat.color.setHex((blinkOn && (blinkerState === 'right' || blinkerState === 'hazard')) ? 0xf59e0b : 0x451a03);
 
-        // 3-СЕКЦИОННЫЕ СВЕТОФОРЫ: КРАСНЫЙ (ВЕРХ), ЖЁЛТЫЙ (СЕРЕДИНА), ЗЕЛЁНЫЙ (НИЗ)
         const cycleTime = (now / 1000) % 12;
         trafficLights.forEach((tl, idx) => {
             const localT = (cycleTime + (idx % 2) * 6) % 12;
@@ -1688,7 +1837,6 @@ function initGameLoop() {
                 if (tc.axis === 'x' && Math.abs(dzP) < 3.4 && dxP * tc.dir > 0 && dxP * tc.dir < 17) targetSpd = 0;
                 if (tc.axis === 'z' && Math.abs(dxP) < 3.4 && dzP * tc.dir > 0 && dzP * tc.dir < 17) targetSpd = 0;
 
-                // Трафик объезжает участки дорожных работ
                 for (let w = 0; w < roadWorks.length; w++) {
                     const rw = roadWorks[w];
                     if (Math.hypot(rw.x - tc.mesh.position.x, rw.z - tc.mesh.position.z) < 12) {
@@ -1726,6 +1874,24 @@ function initGameLoop() {
             return;
         }
 
+        // Поминутное списание аренды каршеринга
+        if (rentedCarId) {
+            rentTimerSec -= dt;
+            if (rentTimerSec <= 0) {
+                rentTimerSec = 60;
+                const rCar = CARS_DB.find(c => c.id === rentedCarId);
+                const fee = rCar ? rCar.rentPerMin : 500;
+                if (money >= fee) {
+                    money -= fee;
+                    syncAllWalletUI(); saveGameProgress();
+                    showToast(`КАРШЕРИНГ: СПИСАНА АРЕНДА -${fee} ₽/МИН`);
+                } else {
+                    showToast('НЕДОСТАТОЧНО СРЕДСТВ ДЛЯ ПРОДЛЕНИЯ КАРШЕРИНГА!');
+                    window.stopCarsharingRent();
+                }
+            }
+        }
+
         if (isOnDuty && !activeOrder) {
             if (!incomingOffer) {
                 nextOfferCountdown -= dt;
@@ -1758,7 +1924,7 @@ function initGameLoop() {
                 ownedEstateIds.forEach(oid => { const it = ESTATE_DB.find(e => e.id === oid); if (it) inc += it.income; });
                 pendingPassiveIncome += inc;
                 saveGameProgress();
-                showToast(`БИЗНЕС ПРИНЁС ПРИБЫЛЬ: +${inc} ₽`, true);
+                showToast(`БИЗНЕС ПРИНЁС ПРИБЫЛЬ: +${inc.toLocaleString('ru-RU')} ₽`, true);
             }
         }
 
@@ -1777,6 +1943,8 @@ function initGameLoop() {
         const tune = getCarTuning(activeCarId);
         const effMaxSpd = baseSpec.maxSpd * (1 + tune.engineStage * 0.14);
         const effAccel = baseSpec.accel * (1 + tune.engineStage * 0.16);
+        const ecoMult = kcShopOwned.includes('eco_chip') ? 0.35 : 1.0;
+        const fuelBurn = (baseSpec.fuelRate || 1.0) * ecoMult;
 
         const hasFuel = fuel > 0.05;
         const towBtn = document.getElementById('tow-truck-btn');
@@ -1789,12 +1957,12 @@ function initGameLoop() {
         } else {
             towBtn.style.display = 'none';
             if (input.gas && !passengerAnim) {
-                speed += effAccel * dt; fuel = Math.max(0, fuel - dt * 0.35);
+                speed += effAccel * dt; fuel = Math.max(0, fuel - dt * 0.36 * fuelBurn);
                 if (speed < effMaxSpd * 0.9) targetPitch = -0.025;
             } else if (input.brake && !passengerAnim) {
                 speed -= 38 * dt;
                 if (speed > 1) targetPitch = 0.032;
-                if (speed < 0) fuel = Math.max(0, fuel - dt * 0.2);
+                if (speed < 0) fuel = Math.max(0, fuel - dt * 0.2 * fuelBurn);
             } else speed *= Math.pow(0.24, dt);
         }
 
@@ -1854,20 +2022,19 @@ function initGameLoop() {
         steeringGroup.rotation.z = -steerAngle * 2.6;
         wheels.forEach((w, idx) => { w.rotation.x += speed * dt * 2.2; if (idx < 2) w.rotation.y = steerAngle * 0.5; });
 
-        const kmh = Math.round(Math.
-abs(speed) * 3.6);
+        const kmh = Math.round(Math.abs(speed) * 3.6);
         const gearTxt = !hasFuel ? 'N' : (speed < -0.2 ? 'R' : (kmh === 0 ? 'P' : 'D'));
         document.getElementById('speed-val').textContent = kmh;
         document.getElementById('gear-val').textContent = gearTxt;
         if (camMode === 1) update3DCockpitCluster(kmh, gearTxt, Math.ceil(fuel));
 
-        // ТРИГГЕРЫ ВХОДА В ЗДАНИЯ (АЗС, СТО ТЮНИНГ, АВТОСАЛОН, НЕДВИЖИМОСТЬ)
+        // ТРИГГЕРЫ ВХОДА В ЗДАНИЯ НА КАРТЕ (АЗС, СТО, КАРШЕРИНГ, АВТОСАЛОН, НЕДВИЖИМОСТЬ)
         gasStations.forEach(gs => {
             if (Math.hypot(carGroup.position.x - gs.x, carGroup.position.z - (gs.z + 8.5)) < 4.6 && kmh < 8 && fuel < 99) {
-                const cost = Math.round((100 - fuel) * 3);
+                const cost = Math.round((100 - fuel) * 35);
                 if (money >= cost) {
                     money -= cost; fuel = 100; syncAllWalletUI(); saveGameProgress();
-                    showToast(`БАК ЗАПРАВЛЕН ДО 100% (-${cost} ₽)`, true);
+                    showToast(`БАК ЗАПРАВЛЕН ДО 100% (-${cost.toLocaleString('ru-RU')} ₽)`, true);
                 }
             }
         });
@@ -1878,6 +2045,11 @@ abs(speed) * 3.6);
                 openGameModal('tuning');
             }
         });
+
+        if (Math.hypot(carGroup.position.x - carsharingCenter.x, carGroup.position.z - (carsharingCenter.z + 16.0)) < 5.5 && kmh < 5 && now - lastCsPopupTime > 8000) {
+            lastCsPopupTime = now;
+            openGameModal('carsharing');
+        }
 
         if (Math.hypot(carGroup.position.x - salonCenter.x, carGroup.position.z - (salonCenter.z + 18.0)) < 5.5 && kmh < 5 && now - lastSalonPopupTime > 8000) {
             lastSalonPopupTime = now;
@@ -1977,17 +2149,17 @@ abs(speed) * 3.6);
                     onDone: () => {
                         passengerGroup.visible = false; missionStage = 'none';
                         money += netPay; bankDebt = Math.max(0, bankDebt - bankDeduction);
-                        playerXP += 90; coins += 10;
+                        playerXP += 90; coins += 15;
                         addPassengerReview(completedOrder.client, tripFines);
                         syncAllWalletUI(); saveGameProgress(); playCashSound();
-                        showToast(`ЗАКАЗ ВЫПОЛНЕН: +${netPay} ₽ · +90 XP · +10 KC`, true);
+                        showToast(`ЗАКАЗ ВЫПОЛНЕН: +${netPay.toLocaleString('ru-RU')} ₽ · +15 KC`, true);
                         nextOfferCountdown = 4.0;
                         setNavBanner(isOnDuty ? 'КИКЛАУД ПРО: ПОИСК НОВОГО ЗАКАЗА...' : '');
                         renderProApp();
                     }
                 };
             } else if (missionStage === 'checkpoint' && distToM < 5.8) {
-                money += 350; playerXP += 40; coins += 5;
+                money += 1500; playerXP += 40; coins += 5;
                 syncAllWalletUI(); saveGameProgress(); playCashSound(); spawnNextCheckpoint();
             }
         } else if (!targetMarker.visible) turnPill.style.display = 'none';
@@ -2029,12 +2201,13 @@ abs(speed) * 3.6);
             }
         }
 
-        // Главное шоссе на мини-карте
         mctx.strokeStyle = '#64748b'; mctx.lineWidth = 4.2;
         mctx.beginPath(); mctx.moveTo(-600, (HIGHWAY_Z - carGroup.position.z) * scale); mctx.lineTo(600, (HIGHWAY_Z - carGroup.position.z) * scale); mctx.stroke();
 
         mctx.fillStyle = '#eab308';
         mctx.beginPath(); mctx.arc((taxiBaseCenter.x - carGroup.position.x) * scale, (taxiBaseCenter.z - carGroup.position.z) * scale, 4.0, 0, Math.PI * 2); mctx.fill();
+        mctx.fillStyle = '#f43f5e';
+        mctx.beginPath(); mctx.arc((carsharingCenter.x - carGroup.position.x) * scale, (carsharingCenter.z - carGroup.position.z) * scale, 4.0, 0, Math.PI * 2); mctx.fill();
         mctx.fillStyle = '#a855f7';
         mctx.beginPath(); mctx.arc((salonCenter.x - carGroup.position.x) * scale, (salonCenter.z - carGroup.position.z) * scale, 4.0, 0, Math.PI * 2); mctx.fill();
         mctx.fillStyle = '#22c55e';
