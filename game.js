@@ -10,11 +10,11 @@ function loadThreeScript(url) {
 
 (async function startEngine() {
     if (typeof THREE === 'undefined') {
-        const mirrors = new Array(
+        const mirrors = [
             ['https:/', 'cloudflare.com', 'ajax', 'libs', 'three.js', 'r128', 'three.min.js'].join('/'),
             ['https:/', 'cdn.jsdelivr.net', 'npm', 'three@0.128.0', 'build', 'three.min.js'].join('/'),
             ['https:/', 'unpkg.com', 'three@0.128.0', 'build', 'three.min.js'].join('/')
-        );
+        ];
         for (let i = 0; i < mirrors.length; i++) {
             try {
                 await loadThreeScript(mirrors[i]);
@@ -48,21 +48,21 @@ function initGameLoop() {
         return new THREE.CanvasTexture(c);
     }
 
-    const skyPresets = new Array(
+    const skyPresets = [
         { top: '#1e3a8a', mid: '#60a5fa', bot: '#fde68a', fog: 0x93c5fd, sunCol: 0xfff7ed, sunInt: 2.0, hemiInt: 1.2 },
         { top: '#020617', mid: '#0f172a', bot: '#1e293b', fog: 0x091124, sunCol: 0x7dd3fc, sunInt: 0.72, hemiInt: 0.55 },
         { top: '#0f172a', mid: '#334155', bot: '#ea580c', fog: 0x475569, sunCol: 0xfdba74, sunInt: 1.65, hemiInt: 0.92 }
-    );
+    ];
 
     scene.background = new THREE.Color(skyPresets[0].fog);
     const skyDome = new THREE.Mesh(
-        new THREE.SphereGeometry(2400, 20, 14),
+        new THREE.SphereGeometry(2200, 18, 12),
         new THREE.MeshBasicMaterial({ map: createSkyTexture(skyPresets[0].top, skyPresets[0].mid, skyPresets[0].bot), side: THREE.BackSide, depthWrite: false, fog: false })
     );
     scene.add(skyDome);
-    scene.fog = new THREE.FogExp2(skyPresets[0].fog, 0.00075);
+    scene.fog = new THREE.FogExp2(skyPresets[0].fog, 0.0008);
 
-    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 2500);
+    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 2300);
 
     const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, skyPresets[0].hemiInt);
     scene.add(hemiLight);
@@ -72,7 +72,7 @@ function initGameLoop() {
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.width = 1024;
     dirLight.shadow.mapSize.height = 1024;
-    const d = 165;
+    const d = 160;
     dirLight.shadow.camera.left = -d; dirLight.shadow.camera.right = d;
     dirLight.shadow.camera.top = d; dirLight.shadow.camera.bottom = -d;
     scene.add(dirLight);
@@ -127,20 +127,17 @@ function initGameLoop() {
     carGroup.add(chassisPivot);
 
     const initCar = CARS_DB.find(c => c.id === activeCarId) || CARS_DB[0];
-    const bodyMat = new THREE.MeshPhysicalMaterial({
+    const bodyMat = new THREE.MeshStandardMaterial({
         color: initCar.color,
         metalness: 0.72,
-        roughness: 0.14,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.07,
-        envMapIntensity: 1.8
+        roughness: 0.16
     });
     const glassMat = new THREE.MeshStandardMaterial({
-        color: 0x070b14, metalness: 0.95, roughness: 0.04, transparent: true, opacity: 0.64, envMapIntensity: 1.9
+        color: 0x070b14, metalness: 0.92, roughness: 0.08, transparent: true, opacity: 0.65
     });
     const trimMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.45 });
     const leatherMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45 });
-    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.96, roughness: 0.08, envMapIntensity: 1.9 });
+    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.94, roughness: 0.12 });
     const caliperMat = new THREE.MeshStandardMaterial({ color: 0xef4444, metalness: 0.65, roughness: 0.25 });
     const rotorMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.88, roughness: 0.28 });
 
@@ -151,7 +148,7 @@ function initGameLoop() {
     const coreShape = new THREE.Shape();
     coreShape.moveTo(-1.35, 0.28); coreShape.lineTo(-1.35, 0.96);
     coreShape.lineTo(1.15, 0.96); coreShape.lineTo(1.15, 0.28); coreShape.closePath();
-    const coreGeo = new THREE.ExtrudeGeometry(coreShape, { depth: 1.72, bevelEnabled: true, bevelSegments: 6, steps: 1, bevelSize: 0.11, bevelThickness: 0.11 });
+    const coreGeo = new THREE.ExtrudeGeometry(coreShape, { depth: 1.72, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.11, bevelThickness: 0.11 });
     coreGeo.translate(0, 0, -0.86); coreGeo.rotateY(-Math.PI / 2);
     const coreBody = new THREE.Mesh(coreGeo, bodyMat); coreBody.castShadow = true;
 
@@ -159,7 +156,7 @@ function initGameLoop() {
     const hoodShape = new THREE.Shape();
     hoodShape.moveTo(1.05, 0.56); hoodShape.lineTo(1.05, 0.96);
     hoodShape.quadraticCurveTo(1.75, 0.92, 2.34, 0.68); hoodShape.lineTo(2.34, 0.54); hoodShape.closePath();
-    const hoodGeo = new THREE.ExtrudeGeometry(hoodShape, { depth: 1.62, bevelEnabled: true, bevelSegments: 6, steps: 1, bevelSize: 0.09, bevelThickness: 0.09 });
+    const hoodGeo = new THREE.ExtrudeGeometry(hoodShape, { depth: 1.62, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.09, bevelThickness: 0.09 });
     hoodGeo.translate(0, 0, -0.81); hoodGeo.rotateY(-Math.PI / 2);
     const hoodMesh = new THREE.Mesh(hoodGeo, bodyMat); hoodMesh.castShadow = true;
 
@@ -170,7 +167,7 @@ function initGameLoop() {
     const fBumperShape = new THREE.Shape();
     fBumperShape.moveTo(2.18, 0.25); fBumperShape.lineTo(2.18, 0.68);
     fBumperShape.quadraticCurveTo(2.48, 0.58, 2.42, 0.25); fBumperShape.closePath();
-    const fBumperGeo = new THREE.ExtrudeGeometry(fBumperShape, { depth: 1.76, bevelEnabled: true, bevelSegments: 6, steps: 1, bevelSize: 0.10, bevelThickness: 0.10 });
+    const fBumperGeo = new THREE.ExtrudeGeometry(fBumperShape, { depth: 1.76, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.10, bevelThickness: 0.10 });
     fBumperGeo.translate(0, 0, -0.88); fBumperGeo.rotateY(-Math.PI / 2);
     const frontBumperMesh = new THREE.Mesh(fBumperGeo, bodyMat);
 
@@ -181,30 +178,30 @@ function initGameLoop() {
     const trunkShape = new THREE.Shape();
     trunkShape.moveTo(-2.36, 0.56); trunkShape.quadraticCurveTo(-2.34, 0.98, -1.68, 0.99);
     trunkShape.lineTo(-1.25, 0.97); trunkShape.lineTo(-1.25, 0.56); trunkShape.closePath();
-    const trunkGeo = new THREE.ExtrudeGeometry(trunkShape, { depth: 1.66, bevelEnabled: true, bevelSegments: 6, steps: 1, bevelSize: 0.09, bevelThickness: 0.09 });
+    const trunkGeo = new THREE.ExtrudeGeometry(trunkShape, { depth: 1.66, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.09, bevelThickness: 0.09 });
     trunkGeo.translate(0, 0, -0.83); trunkGeo.rotateY(-Math.PI / 2);
     const trunkMesh = new THREE.Mesh(trunkGeo, bodyMat);
 
     const rBumperShape = new THREE.Shape();
     rBumperShape.moveTo(-2.40, 0.25); rBumperShape.lineTo(-2.42, 0.64);
     rBumperShape.lineTo(-2.12, 0.64); rBumperShape.lineTo(-2.12, 0.25); rBumperShape.closePath();
-    const rBumperGeo = new THREE.ExtrudeGeometry(rBumperShape, { depth: 1.76, bevelEnabled: true, bevelSegments: 6, steps: 1, bevelSize: 0.10, bevelThickness: 0.10 });
+    const rBumperGeo = new THREE.ExtrudeGeometry(rBumperShape, { depth: 1.76, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.10, bevelThickness: 0.10 });
     rBumperGeo.translate(0, 0, -0.88); rBumperGeo.rotateY(-Math.PI / 2);
     const rearBumperMesh = new THREE.Mesh(rBumperGeo, bodyMat);
 
     const rearDiffuser = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.15, 0.16), trimMat); rearDiffuser.position.set(0, 0.29, -2.46);
-    new Array(-0.68, -0.52, 0.52, 0.68).forEach(ex => {
-        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.22, 12).rotateX(Math.PI / 2), chromeMat);
+    [-0.68, -0.52, 0.52, 0.68].forEach(ex => {
+        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.22, 10).rotateX(Math.PI / 2), chromeMat);
         pipe.position.set(ex, 0.27, -2.51); exteriorBodyGroup.add(pipe);
     });
 
     // 5. Крылья, пороги, ручки дверей и боковые зеркала на ножках
-    new Array(-0.92, 0.92).forEach(fx => {
+    [-0.92, 0.92].forEach(fx => {
         const fFender = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.44, 1.15), bodyMat); fFender.position.set(fx, 0.68, 1.42);
         const rFender = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.48, 1.25), bodyMat); rFender.position.set(fx, 0.72, -1.42);
         const sideSkirt = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.09, 2.10), trimMat); sideSkirt.position.set(fx * 1.06, 0.25, 0);
 
-        new Array(0.28, -0.58).forEach(hz => {
+        [0.28, -0.58].forEach(hz => {
             const handle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.18), chromeMat);
             handle.position.set(fx * 1.07, 0.86, hz); exteriorBodyGroup.add(handle);
         });
@@ -225,7 +222,7 @@ function initGameLoop() {
     sedanCabinShape.moveTo(-1.72, 0.94); sedanCabinShape.quadraticCurveTo(-1.26, 1.44, -0.58, 1.48);
     sedanCabinShape.lineTo(0.26, 1.48); sedanCabinShape.quadraticCurveTo(0.84, 1.24, 1.24, 0.94); sedanCabinShape.closePath();
 
-    const sedanCabinGeo = new THREE.ExtrudeGeometry(sedanCabinShape, { depth: 1.44, bevelEnabled: true, bevelSegments: 5, steps: 1, bevelSize: 0.08, bevelThickness: 0.08 });
+    const sedanCabinGeo = new THREE.ExtrudeGeometry(sedanCabinShape, { depth: 1.44, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.08, bevelThickness: 0.08 });
     sedanCabinGeo.translate(0, 0, -0.72); sedanCabinGeo.rotateY(-Math.PI / 2);
     const cabinGlass = new THREE.Mesh(sedanCabinGeo, glassMat);
 
@@ -253,12 +250,12 @@ function initGameLoop() {
     const leftTurnMat = new THREE.MeshBasicMaterial({ color: 0x451a03 });
     const rightTurnMat = new THREE.MeshBasicMaterial({ color: 0x451a03 });
 
-    new Array(-0.68, 0.68).forEach(lx => {
+    [-0.68, 0.68].forEach(lx => {
         const housing = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.16, 0.14), trimMat);
         housing.position.set(lx, 0.65, 2.41); housing.rotation.y = lx > 0 ? 0.16 : -0.16;
 
-        new Array(-0.11, 0.11).forEach(subX => {
-            const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.06, 14).rotateX(Math.PI / 2), headLightMat);
+        [-0.11, 0.11].forEach(subX => {
+            const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.06, 12).rotateX(Math.PI / 2), headLightMat);
             lens.position.set(lx + subX, 0.66, 2.47); exteriorBodyGroup.add(lens);
         });
 
@@ -292,7 +289,7 @@ function initGameLoop() {
     const spoilerGroup = new THREE.Group();
     const wingBlade = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.05, 0.24), trimMat);
     wingBlade.position.set(0, 1.24, -2.18); wingBlade.rotation.x = 0.14;
-    new Array(-0.62, 0.62).forEach(sx => {
+    [-0.62, 0.62].forEach(sx => {
         const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.24, 0.14), trimMat);
         leg.position.set(sx, 1.12, -2.16); spoilerGroup.add(leg);
     });
@@ -307,8 +304,8 @@ function initGameLoop() {
     carGroup.add(neonMesh);
 
     const sideCheckerMat = new THREE.MeshBasicMaterial({ map: createSideCheckersTexture(), transparent: true });
-    const sideDecals = new Array();
-    new Array(-1.01, 1.01).forEach(sx => {
+    const sideDecals = [];
+    [-1.01, 1.01].forEach(sx => {
         const decal = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 0.34), sideCheckerMat);
         decal.position.set(sx, 0.72, -0.15);
         decal.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2;
@@ -345,15 +342,15 @@ function initGameLoop() {
         const tune = getCarTuning(car.id);
         spoilerGroup.visible = !!tune.spoiler && !isSuv;
         neonMesh.visible = !!tune.neon;
-        glassMat.opacity = tune.tint ? 0.88 : 0.64;
+        glassMat.opacity = tune.tint ? 0.88 : 0.65;
 
         if (isSuv) {
-            const spareTire = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.24, 18).rotateX(Math.PI / 2), trimMat); spareTire.position.set(0, 1.05, -2.36);
-            const spareCover = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.26, 18).rotateX(Math.PI / 2), chromeMat); spareCover.position.set(0, 1.05, -2.37);
+            const spareTire = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.24, 16).rotateX(Math.PI / 2), trimMat); spareTire.position.set(0, 1.05, -2.36);
+            const spareCover = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.26, 16).rotateX(Math.PI / 2), chromeMat); spareCover.position.set(0, 1.05, -2.37);
             const bullBar = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.45, 0.12), chromeMat); bullBar.position.set(0, 0.62, 2.38);
             brandKitGroup.add(spareTire, spareCover, bullBar);
         } else if (car.grill === 'bmw') {
-            new Array(-0.22, 0.22).forEach(kx => {
+            [-0.22, 0.22].forEach(kx => {
                 const rim = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.26, 0.08), chromeMat); rim.position.set(kx, 0.58, 2.46);
                 const core = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.21, 0.09), trimMat); core.position.set(kx, 0.58, 2.465);
                 brandKitGroup.add(rim, core);
@@ -370,7 +367,7 @@ function initGameLoop() {
                 const bar = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.014, 0.095), chromeMat);
                 bar.position.set(0, 0.58 + sy, 2.468); brandKitGroup.add(bar);
             }
-            const emblem = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.02, 16).rotateX(Math.PI / 2), chromeMat);
+            const emblem = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.02, 14).rotateX(Math.PI / 2), chromeMat);
             emblem.position.set(0, 0.58, 2.515); brandKitGroup.add(emblem);
         }
     }
@@ -432,22 +429,22 @@ function initGameLoop() {
     let camMode = 0;
     chassisPivot.add(cockpitGroup);
     applyBrandBodyKit(initCar);
-// --- END PART 1 OF 3 ---
+// --- END GAME PART 1 ---
     // --- МНОГОСПИЦЕВЫЕ ЛИТЫЕ ДИСКИ С ВЕНТИЛИРУЕМЫМИ ТОРМОЗНЫМИ РОТОРАМИ И КРАСНЫМИ СУППОРТАМИ ---
-    const wheels = new Array();
-    const tireGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.30, 26).rotateZ(Math.PI / 2);
+    const wheels = [];
+    const tireGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.30, 22).rotateZ(Math.PI / 2);
     const tireMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85 });
-    const rimBarrelGeo = new THREE.CylinderGeometry(0.29, 0.29, 0.31, 22).rotateZ(Math.PI / 2);
-    const rotorGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.04, 20).rotateZ(Math.PI / 2);
-    const wheelWellGeo = new THREE.CylinderGeometry(0.49, 0.49, 0.36, 20, 1, false, 0, Math.PI).rotateZ(Math.PI / 2);
+    const rimBarrelGeo = new THREE.CylinderGeometry(0.29, 0.29, 0.31, 18).rotateZ(Math.PI / 2);
+    const rotorGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.04, 16).rotateZ(Math.PI / 2);
+    const wheelWellGeo = new THREE.CylinderGeometry(0.49, 0.49, 0.36, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2);
     const wheelWellMat = new THREE.MeshBasicMaterial({ color: 0x04060a });
 
-    new Array(
-        new Array(-0.95, 0.42, 1.42),
-        new Array(0.95, 0.42, 1.42),
-        new Array(-0.95, 0.42, -1.42),
-        new Array(0.95, 0.42, -1.42)
-    ).forEach(pos => {
+    [
+        [-0.95, 0.42, 1.42],
+        [0.95, 0.42, 1.42],
+        [-0.95, 0.42, -1.42],
+        [0.95, 0.42, -1.42]
+    ].forEach(pos => {
         const arch = new THREE.Mesh(wheelWellGeo, wheelWellMat);
         arch.position.set(pos[0] * 0.96, pos[1], pos[2]);
         carGroup.add(arch);
@@ -461,9 +458,9 @@ function initGameLoop() {
         const wGroup = new THREE.Group();
         const tire = new THREE.Mesh(tireGeo, tireMat);
         const rimBarrel = new THREE.Mesh(rimBarrelGeo, trimMat);
-        const outerLip = new THREE.Mesh(new THREE.TorusGeometry(0.285, 0.015, 8, 24).rotateY(Math.PI / 2), chromeMat);
+        const outerLip = new THREE.Mesh(new THREE.TorusGeometry(0.285, 0.015, 8, 20).rotateY(Math.PI / 2), chromeMat);
         outerLip.position.x = pos[0] > 0 ? 0.15 : -0.15;
-        const centerCap = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.33, 14).rotateZ(Math.PI / 2), chromeMat);
+        const centerCap = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.33, 12).rotateZ(Math.PI / 2), chromeMat);
         wGroup.add(tire, rimBarrel, outerLip, centerCap);
 
         for (let sp = 0; sp < 5; sp++) {
@@ -492,9 +489,9 @@ function initGameLoop() {
         const hairMat = new THREE.MeshStandardMaterial({ color: hairHex, roughness: 0.85 });
 
         const torso = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.56, 0.22), shirtMat); torso.position.y = 1.12;
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.135, 10, 10), skinMat); head.position.y = 1.58;
-        const hair = new THREE.Mesh(new THREE.SphereGeometry(0.142, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat); hair.position.set(0, 1.60, -0.01);
-        const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.155, 0.08, 10), new THREE.MeshStandardMaterial({ color: 0x1e293b })); hat.position.y = 1.68; hat.visible = !!hasHat;
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.135, 8, 8), skinMat); head.position.y = 1.58;
+        const hair = new THREE.Mesh(new THREE.SphereGeometry(0.142, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat); hair.position.set(0, 1.60, -0.01);
+        const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.155, 0.08, 8), new THREE.MeshStandardMaterial({ color: 0x1e293b })); hat.position.y = 1.68; hat.visible = !!hasHat;
 
         const leftArmPivot = new THREE.Group(); leftArmPivot.position.set(-0.26, 1.36, 0);
         const lArm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.52, 6), shirtMat); lArm.position.y = -0.26; leftArmPivot.add(lArm);
@@ -503,11 +500,11 @@ function initGameLoop() {
         const rArm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.52, 6), shirtMat); rArm.position.y = -0.26; rightArmPivot.add(rArm);
 
         const leftLegPivot = new THREE.Group(); leftLegPivot.position.set(-0.11, 0.84, 0);
-        const lLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.76, 8), pantsMat); lLeg.position.y = -0.38;
+        const lLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.76, 6), pantsMat); lLeg.position.y = -0.38;
         const lShoe = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.24), shoeMat); lShoe.position.set(0, -0.80, 0.04); leftLegPivot.add(lLeg, lShoe);
 
         const rightLegPivot = new THREE.Group(); rightLegPivot.position.set(0.11, 0.84, 0);
-        const rLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.76, 8), pantsMat); rLeg.position.y = -0.38;
+        const rLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.76, 6), pantsMat); rLeg.position.y = -0.38;
         const rShoe = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.24), shoeMat); rShoe.position.set(0, -0.80, 0.04); rightLegPivot.add(rLeg, rShoe);
 
         person.add(torso, head, hair, hat, leftArmPivot, rightArmPivot, leftLegPivot, rightLegPivot);
@@ -515,7 +512,7 @@ function initGameLoop() {
         return person;
     }
 
-    const PASSENGERS_DB = new Array(
+    const PASSENGERS_DB = [
         { name: "Алексей",   shirt: 0x3b82f6, pants: 0x1e293b, hair: 0x271c19, hat: false },
         { name: "Мария",     shirt: 0xec4899, pants: 0x0f172a, hair: 0x78350f, hat: false },
         { name: "Дмитрий",   shirt: 0x10b981, pants: 0x334155, hair: 0x111827, hat: true  },
@@ -524,7 +521,7 @@ function initGameLoop() {
         { name: "София",     shirt: 0xef4444, pants: 0x1e293b, hair: 0x090d16, hat: false },
         { name: "Максим",    shirt: 0x0ea5e9, pants: 0x334155, hair: 0x57534e, hat: false },
         { name: "Виктория",  shirt: 0xa855f7, pants: 0x0f172a, hair: 0x92400e, hat: false }
-    );
+    ];
 
     const passengerGroup = createHumanMesh(0x38bdf8, 0x1e293b, 0x271c19, false);
     passengerGroup.visible = false;
@@ -538,13 +535,13 @@ function initGameLoop() {
         passengerGroup.userData.hat.visible = !!pData.hat;
     }
 
-    const trafficCars = new Array();
-    const pedestrians = new Array();
-    const tColors = new Array(0x64748b, 0x1d4ed8, 0xb91c1c, 0xe2e8f0, 0x0f766e, 0xd97706, 0x334155, 0x0f172a, 0xf8fafc);
+    const trafficCars = [];
+    const pedestrians = [];
+    const tColors = [0x64748b, 0x1d4ed8, 0xb91c1c, 0xe2e8f0, 0x0f766e, 0xd97706, 0x334155, 0x0f172a, 0xf8fafc];
 
     function createTrafficCarMesh(colorHex, isSuvModel) {
         const tGroup = new THREE.Group();
-        const tMat = new THREE.MeshPhysicalMaterial({ color: colorHex, metalness: 0.7, roughness: 0.16, clearcoat: 0.9, envMapIntensity: 1.5 });
+        const tMat = new THREE.MeshStandardMaterial({ color: colorHex, metalness: 0.7, roughness: 0.18 });
         if (isSuvModel) {
             tGroup.add(new THREE.Mesh(suvLowerGeo, tMat), new THREE.Mesh(suvCabinGeo, glassMat));
         } else {
@@ -553,11 +550,11 @@ function initGameLoop() {
         const tBrakeMat = new THREE.MeshBasicMaterial({ color: 0x7f1d1d });
         const tTail = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.14, 0.08), tBrakeMat); tTail.position.set(0, 0.78, -2.44);
         tGroup.add(tTail);
-        const tWheels = new Array();
-        new Array(
-            new Array(-0.92, 0.42, 1.40), new Array(0.92, 0.42, 1.40),
-            new Array(-0.92, 0.42, -1.40), new Array(0.92, 0.42, -1.40)
-        ).forEach(wp => {
+        const tWheels = [];
+        [
+            [-0.92, 0.42, 1.40], [0.92, 0.42, 1.40],
+            [-0.92, 0.42, -1.40], [0.92, 0.42, -1.40]
+        ].forEach(wp => {
             const wg = new THREE.Group();
             wg.add(new THREE.Mesh(tireGeo, tireMat), new THREE.Mesh(rimBarrelGeo, chromeMat));
             wg.position.set(wp[0], wp[1], wp[2]);
@@ -567,10 +564,10 @@ function initGameLoop() {
         return { tGroup, tBrakeMat, tWheels };
     }
 
-    for (let i = 0; i < 42; i++) {
+    for (let i = 0; i < 32; i++) {
         const { tGroup, tBrakeMat, tWheels } = createTrafficCarMesh(tColors[i % tColors.length], i % 4 === 0);
-        if (i < 10) {
-            const ang = (i / 10) * Math.PI * 2;
+        if (i < 8) {
+            const ang = (i / 8) * Math.PI * 2;
             const laneR = RING_RADIUS + 5.5;
             tGroup.position.set(Math.cos(ang) * laneR, 0, Math.sin(ang) * laneR);
             scene.add(tGroup);
@@ -579,26 +576,26 @@ function initGameLoop() {
         }
         const axis = i % 2 === 0 ? 'x' : 'z';
         const dir = i % 4 < 2 ? 1 : -1;
-        let roadIndex = ((i % 35) - 17) * BLOCK_SIZE + BLOCK_SIZE / 2;
+        let roadIndex = ((i % 29) - 14) * BLOCK_SIZE + BLOCK_SIZE / 2;
         if (axis === 'x') {
             const bGz = BRIDGE_GZ_LIST[i % BRIDGE_GZ_LIST.length];
             roadIndex = bGz * BLOCK_SIZE + BLOCK_SIZE / 2;
-            tGroup.position.set(-1000 + ((i * 113) % 2000), 0, roadIndex + dir * 3.6);
+            tGroup.position.set(-800 + ((i * 113) % 1600), 0, roadIndex + dir * 3.6);
             tGroup.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
         } else {
-            tGroup.position.set(roadIndex - dir * 3.6, 0, -1000 + ((i * 127) % 2000));
+            tGroup.position.set(roadIndex - dir * 3.6, 0, -800 + ((i * 127) % 1600));
             tGroup.rotation.y = dir > 0 ? 0 : Math.PI;
         }
         scene.add(tGroup);
         trafficCars.push({ mesh: tGroup, brakeMat: tBrakeMat, wheels: tWheels, isRing: false, axis, dir, roadIndex, baseSpd: 13 + (i % 4), curSpd: 13 });
     }
 
-    const pedShirtColors = new Array(0xef4444, 0x3b82f6, 0x10b981, 0xf59e0b, 0xa855f7, 0xec4899, 0x06b6d4, 0xf8fafc);
-    for (let p = 0; p < 55; p++) {
+    const pedShirtColors = [0xef4444, 0x3b82f6, 0x10b981, 0xf59e0b, 0xa855f7, 0xec4899, 0x06b6d4, 0xf8fafc];
+    for (let p = 0; p < 40; p++) {
         const ped = createHumanMesh(pedShirtColors[p % pedShirtColors.length], 0x1e293b, 0x271c19, p % 5 === 0);
-        let gx = ((p % 35) - 17);
+        let gx = ((p % 29) - 14);
         if (gx === RIVER_GX) gx = RIVER_GX - 1;
-        const gz = ((Math.floor(p / 2) % 35) - 17);
+        const gz = ((Math.floor(p / 2) % 29) - 14);
         const sideOffset = (p % 2 === 0 ? 1 : -1) * 23.0;
         const axis = p % 2 === 0 ? 'x' : 'z';
         const dir = p % 4 < 2 ? 1 : -1;
@@ -611,7 +608,7 @@ function initGameLoop() {
     window.setTrafficDensity = function(val) {
         trafficCount = parseInt(val, 10) || 0;
         const carLimit = Math.min(trafficCars.length, Math.ceil(trafficCount * 0.4));
-        const pedLimit = Math.min(pedestrians.length, trafficCount - carLimit);
+        const pedLimit = Math.min(pedestrians.length, Math.max(0, trafficCount - carLimit));
         trafficCars.forEach((t, idx) => { t.mesh.visible = idx < carLimit; });
         pedestrians.forEach((p, idx) => { p.mesh.visible = trafficCount > 0 && idx < pedLimit; });
         const sel = document.getElementById('traffic-density-select');
@@ -621,13 +618,13 @@ function initGameLoop() {
     window.setTrafficDensity(trafficCount);
 
     // --- 5. A* НАВИГАТОР ПО ДОРОГАМ ---
-    const markerGeo = new THREE.RingGeometry(2.3, 3.6, 28).rotateX(-Math.PI / 2);
+    const markerGeo = new THREE.RingGeometry(2.3, 3.6, 24).rotateX(-Math.PI / 2);
     const markerMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide });
     const targetMarker = new THREE.Mesh(markerGeo, markerMat);
     targetMarker.position.y = 0.08; targetMarker.visible = false;
     scene.add(targetMarker);
 
-    let dynamicRoutePoints = new Array();
+    let dynamicRoutePoints = [];
     let lastRouteCalcTime = 0;
 
     function worldToRoadGrid(x, z) {
@@ -649,23 +646,23 @@ function initGameLoop() {
         const startNode = worldToRoadGrid(carX, carZ);
         const endNode = worldToRoadGrid(destX, destZ);
 
-        const openSet = new Array({ gx: startNode.gx, gz: startNode.gz, g: 0, f: Math.abs(startNode.gx - endNode.gx) + Math.abs(startNode.gz - endNode.gz) });
+        const openSet = [{ gx: startNode.gx, gz: startNode.gz, g: 0, f: Math.abs(startNode.gx - endNode.gx) + Math.abs(startNode.gz - endNode.gz) }];
         const cameFrom = {};
         const gScore = {};
         gScore[startNode.gx + ',' + startNode.gz] = 0;
 
         let foundKey = null, safety = 0;
-        while (openSet.length > 0 && safety < 2200) {
+        while (openSet.length > 0 && safety < 2000) {
             safety++;
             openSet.sort((a, b) => a.f - b.f);
             const cur = openSet.shift();
             const curKey = cur.gx + ',' + cur.gz;
             if (cur.gx === endNode.gx && cur.gz === endNode.gz) { foundKey = curKey; break; }
 
-            const neighbors = new Array(
+            const neighbors = [
                 { gx: cur.gx + 1, gz: cur.gz }, { gx: cur.gx - 1, gz: cur.gz },
                 { gx: cur.gx, gz: cur.gz + 1 }, { gx: cur.gx, gz: cur.gz - 1 }
-            );
+            ];
             for (let i = 0; i < neighbors.length; i++) {
                 const nb = neighbors[i];
                 if (nb.gx < -GRID_RADIUS || nb.gx >= GRID_RADIUS || nb.gz < -GRID_RADIUS || nb.gz >= GRID_RADIUS) continue;
@@ -682,9 +679,9 @@ function initGameLoop() {
             }
         }
 
-        const pts = new Array({ x: carX, z: carZ });
+        const pts = [{ x: carX, z: carZ }];
         if (foundKey) {
-            const pathNodes = new Array();
+            const pathNodes = [];
             let curr = foundKey;
             while (curr) {
                 const parts = curr.split(',');
@@ -724,7 +721,7 @@ function initGameLoop() {
     window.clearCustomWaypoint = function() {
         savedWaypoint = null;
         if (missionStage === 'custom') {
-            missionStage = 'none'; targetMarker.visible = false; dynamicRoutePoints = new Array();
+            missionStage = 'none'; targetMarker.visible = false; dynamicRoutePoints = [];
             document.getElementById('navi-turn-pill').style.display = 'none'; setNavBanner('');
         }
         saveGameProgress(); drawFullMapCanvas();
@@ -757,18 +754,18 @@ function initGameLoop() {
         const curCar = CARS_DB.find(c => c.id === activeCarId) || CARS_DB[0];
         const rankMap = { 'Эконом': 1, 'Комфорт': 2, 'Комфорт+': 3, 'Бизнес': 4, 'Премиум': 5 };
         const curRank = rankMap[curCar.tariff] || 1;
-        const allowedTariffs = new Array('Эконом');
+        const allowedTariffs = ['Эконом'];
         if (curRank >= 2) allowedTariffs.push('Комфорт');
         if (curRank >= 4) allowedTariffs.push('Бизнес');
         if (curRank >= 5) allowedTariffs.push('Премиум');
 
-        let nearNodes = roadNodes.filter(n => Math.hypot(n.x - carGroup.position.x, n.z - carGroup.position.z) < 550);
+        let nearNodes = roadNodes.filter(n => Math.hypot(n.x - carGroup.position.x, n.z - carGroup.position.z) < 500);
         if (nearNodes.length === 0) nearNodes = roadNodes;
         const pNode = nearNodes[Math.floor(Math.random() * nearNodes.length)];
 
         let dNode;
         do { dNode = roadNodes[Math.floor(Math.random() * roadNodes.length)]; }
-        while (Math.hypot(dNode.x - pNode.x, dNode.z - pNode.z) < 280);
+        while (Math.hypot(dNode.x - pNode.x, dNode.z - pNode.z) < 260);
 
         const distMeters = Math.round(Math.hypot(dNode.x - pNode.x, dNode.z - pNode.z));
         const pickupMeters = Math.round(Math.hypot(pNode.x - carGroup.position.x, pNode.z - carGroup.position.z));
@@ -786,7 +783,7 @@ function initGameLoop() {
     function playOrderPing() {
         if (!audioCtx || !soundEnabled) return;
         const now = audioCtx.currentTime;
-        new Array(880, 1174).forEach((f, idx) => {
+        [880, 1174].forEach((f, idx) => {
             const o = audioCtx.createOscillator();
             const g = audioCtx.createGain();
             o.type = 'sine'; o.frequency.setValueAtTime(f, now + idx * 0.12);
@@ -853,12 +850,12 @@ function initGameLoop() {
     };
 
     let radioAudio = null, activeRadioIdx = -1;
-    const RADIO_STATIONS = new Array(
+    const RADIO_STATIONS = [
         { name: 'Kiklaud Synthwave FM', url: 'https://nightride.fm', genre: 'Ночной драйв · Synthwave' },
         { name: 'Lo-Fi Chill & Taxi',   url: 'https://nightride.fm', genre: 'Спокойный ритм · Lo-Fi' },
         { name: 'Phonk & Street Drift', url: 'https://nightride.fm', genre: 'Бас и скорость · Electronic' },
         { name: 'Record Deep House',    url: 'https://hostingradio.ru', genre: 'Клубный вайб · Deep' }
-    );
+    ];
 
     window.playRadioStation = function(idx) {
         if (!radioAudio) { radioAudio = new Audio(); radioAudio.crossOrigin = 'anonymous'; radioAudio.volume = 0.45; }
@@ -1000,7 +997,7 @@ function initGameLoop() {
             `).join('')}
         `;
     }
-// --- END PART 2 OF 3 ---
+// --- END GAME PART 2 ---
     // --- 8. BATTLE PASS, НЕДВИЖИМОСТЬ, ГАРАЖ И ТЮНИНГ ---
     window.buyBattlePassPremium = function() {
         if (bpPremium) return;
@@ -1247,16 +1244,16 @@ function initGameLoop() {
     }
 
     function addPassengerReview(clientName, finesCount) {
-        const goodTexts = new Array(
+        const goodTexts = [
             { text: 'Идеальная поездка, навигатор выбрал лучший маршрут!', tag: 'Точный маршрут' },
             { text: 'Очень плавная подвеска и аккуратное вождение без рывков.', tag: 'Плавное вождение' },
             { text: 'Отличный водитель и ухоженная машина, заслуженные 5 звёзд!', tag: 'Чистый салон' },
             { text: 'Быстро подали машину, доехали раньше расчётного времени.', tag: 'Быстрая подача' }
-        );
-        const badTexts = new Array(
+        ];
+        const badTexts = [
             { text: 'Водитель нарушил ПДД по дороге, было некомфортно.', tag: 'Нарушение ПДД' },
             { text: 'Поездка прошла с замечаниями по стилю вождения.', tag: 'Стиль вождения' }
-        );
+        ];
         const stars = finesCount === 0 ? 5 : (finesCount === 1 ? 4 : 3);
         const pool = finesCount === 0 ? goodTexts : badTexts;
         const pick = pool[Math.floor(Math.random() * pool.length)];
@@ -1267,7 +1264,7 @@ function initGameLoop() {
         completedTrips++;
         saveGameProgress();
     }
-// --- END PART 3A ---
+// --- END GAME PART 3A ---
     window.buyOrToggleTuning = function(type) {
         const tune = getCarTuning(activeCarId);
         if (type === 'engine') {
@@ -1357,7 +1354,7 @@ function initGameLoop() {
 
     window.cancelOrder = function() {
         activeOrder = null; missionStage = 'none'; targetMarker.visible = false; passengerGroup.visible = false;
-        dynamicRoutePoints = new Array(); document.getElementById('navi-turn-pill').style.display = 'none';
+        dynamicRoutePoints = []; document.getElementById('navi-turn-pill').style.display = 'none';
         setNavBanner(isOnDuty ? 'КИКЛАУД ПРО: ПОИСК ЗАКАЗОВ НА ЛИНИИ...' : '');
         saveGameProgress(); renderProApp();
     };
@@ -1391,7 +1388,7 @@ function initGameLoop() {
             }
             closeGameModal(); return;
         }
-        activeOrder = null; savedWaypoint = null; passengerGroup.visible = false; dynamicRoutePoints = new Array();
+        activeOrder = null; savedWaypoint = null; passengerGroup.visible = false; dynamicRoutePoints = [];
         document.getElementById('navi-turn-pill').style.display = 'none';
         if (mode === 'timeattack') spawnNextCheckpoint();
         else { missionStage = 'none'; targetMarker.visible = false; setNavBanner(''); }
@@ -1436,8 +1433,8 @@ function initGameLoop() {
         currentGfxPreset = preset;
         document.querySelectorAll('#msec-settings .opt-card').forEach(b => b.classList.toggle('selected', b.dataset.preset === preset));
         const dpr = window.devicePixelRatio || 1;
-        if (preset === 'ultra') { renderer.setPixelRatio(Math.min(dpr, 2)); renderer.shadowMap.enabled = true; camera.far = 2500; scene.fog.density = 0.00075; }
-        else if (preset === 'high') { renderer.setPixelRatio(Math.min(dpr, 1.5)); renderer.shadowMap.enabled = true; camera.far = 1900; scene.fog.density = 0.00095; }
+        if (preset === 'ultra') { renderer.setPixelRatio(Math.min(dpr, 2)); renderer.shadowMap.enabled = true; camera.far = 2300; scene.fog.density = 0.0008; }
+        else if (preset === 'high') { renderer.setPixelRatio(Math.min(dpr, 1.5)); renderer.shadowMap.enabled = true; camera.far = 1800; scene.fog.density = 0.001; }
         else if (preset === 'medium') { renderer.setPixelRatio(1.0); renderer.shadowMap.enabled = false; camera.far = 1400; scene.fog.density = 0.0014; }
         else { renderer.setPixelRatio(0.75); renderer.shadowMap.enabled = false; camera.far = 1100; scene.fog.density = 0.0019; }
         camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); saveGameProgress();
@@ -1910,7 +1907,7 @@ function initGameLoop() {
                 const bankDeduction = bankDebt > 0 ? Math.min(bankDebt, Math.round(grossPay * 0.35)) : 0;
                 const netPay = grossPay - bankDeduction;
 
-                activeOrder = null; targetMarker.visible = false; dynamicRoutePoints = new Array(); turnPill.style.display = 'none';
+                activeOrder = null; targetMarker.visible = false; dynamicRoutePoints = []; turnPill.style.display = 'none';
                 passengerGroup.position.set(carGroup.position.x, 0, carGroup.position.z); passengerGroup.visible = true;
                 setNavBanner('ВЫСАДКА ПАССАЖИРА...');
 
