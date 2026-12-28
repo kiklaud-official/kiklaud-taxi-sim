@@ -56,13 +56,13 @@ function initGameLoop() {
 
     scene.background = new THREE.Color(skyPresets[0].fog);
     const skyDome = new THREE.Mesh(
-        new THREE.SphereGeometry(2200, 18, 12),
+        new THREE.SphereGeometry(2800, 18, 12),
         new THREE.MeshBasicMaterial({ map: createSkyTexture(skyPresets[0].top, skyPresets[0].mid, skyPresets[0].bot), side: THREE.BackSide, depthWrite: false, fog: false })
     );
     scene.add(skyDome);
-    scene.fog = new THREE.FogExp2(skyPresets[0].fog, 0.0008);
+    scene.fog = new THREE.FogExp2(skyPresets[0].fog, 0.00075);
 
-    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 2300);
+    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 2900);
 
     const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, skyPresets[0].hemiInt);
     scene.add(hemiLight);
@@ -78,7 +78,7 @@ function initGameLoop() {
     scene.add(dirLight);
 
     const world = buildCityEnvironment(scene, renderer);
-    const { BLOCK_SIZE, GRID_RADIUS, HALF_CITY, RIVER_GX, RIVER_X, RIVER_WIDTH, BRIDGE_GZ_LIST, RING_RADIUS, salonCenter, estateCenter, gasStations, tuningStations, estateMarkers, colliders, roadNodes, trafficLights, buildingFootprints } = world;
+    const { BLOCK_SIZE, GRID_RADIUS, HALF_CITY, RIVER_GX, RIVER_X, RIVER_WIDTH, BRIDGE_GZ_LIST, HIGHWAY_Z, taxiBaseCenter, salonCenter, estateCenter, gasStations, tuningStations, estateMarkers, roadWorks, colliders, roadNodes, trafficLights, buildingFootprints } = world;
 
     function createSideCheckersTexture() {
         const c = document.createElement('canvas'); c.width = 256; c.height = 64;
@@ -119,8 +119,9 @@ function initGameLoop() {
     }
     const glowTex = createHeadlightGlowTexture();
 
+    // СТАРТ НА ПАРКОВКЕ БАЗЫ ТАКСОПАРКА KIKLAUD TAXI BASE
     const carGroup = new THREE.Group();
-    carGroup.position.set(BLOCK_SIZE / 2 + 3.6, 0, BLOCK_SIZE / 2);
+    carGroup.position.set(taxiBaseCenter.spawnX, 0.24, taxiBaseCenter.spawnZ);
     scene.add(carGroup);
 
     const chassisPivot = new THREE.Group();
@@ -135,7 +136,6 @@ function initGameLoop() {
     const caliperMat = new THREE.MeshStandardMaterial({ color: 0xef4444, metalness: 0.65, roughness: 0.25 });
     const rotorMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.88, roughness: 0.28 });
 
-    // ШИРОКИЙ УСТОЙЧИВЫЙ КУЗОВ (ГЕОМЕТРИИ ДЛЯ ИГРОКА И ТРАФИКА)
     const CAR_GEOS = {};
 
     const coreShape = new THREE.Shape();
@@ -373,7 +373,6 @@ function initGameLoop() {
         document.getElementById('blink-h').classList.toggle('active', blinkerState === 'hazard');
     };
 
-    // ЧИСТЫЙ 3D-САЛОН (ОБЗОР ОТ 1-ГО ЛИЦА С РУЛЁМ И ПРИБОРКОЙ)
     const cockpitGroup = new THREE.Group();
     const dashBase = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.16, 0.42), trimMat); dashBase.position.set(0, 0.80, 0.86);
 
@@ -419,7 +418,6 @@ function initGameLoop() {
     chassisPivot.add(cockpitGroup);
     applyBrandBodyKit(initCar);
 
-    // ДИСКИ, ТОРМОЗНЫЕ РОТОРЫ И КРАСНЫЕ СУППОРТЫ
     const wheels = [];
     const tireGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.30, 22).rotateZ(Math.PI / 2);
     const tireMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85 });
@@ -553,38 +551,31 @@ function initGameLoop() {
         return { tGroup, tBrakeMat, tWheels };
     }
 
-    for (let i = 0; i < 32; i++) {
+    for (let i = 0; i < 36; i++) {
         const { tGroup, tBrakeMat, tWheels } = createTrafficCarMesh(tColors[i % tColors.length], i % 4 === 0);
-        if (i < 8) {
-            const ang = (i / 8) * Math.PI * 2;
-            const laneR = RING_RADIUS + 5.5;
-            tGroup.position.set(Math.cos(ang) * laneR, 0, Math.sin(ang) * laneR);
-            scene.add(tGroup);
-            trafficCars.push({ mesh: tGroup, brakeMat: tBrakeMat, wheels: tWheels, isRing: true, ringAngle: ang, ringR: laneR, baseSpd: 18, curSpd: 18 });
-            continue;
-        }
         const axis = i % 2 === 0 ? 'x' : 'z';
         const dir = i % 4 < 2 ? 1 : -1;
-        let roadIndex = ((i % 29) - 14) * BLOCK_SIZE + BLOCK_SIZE / 2;
+        let roadIndex = ((i % 35) - 17) * BLOCK_SIZE + BLOCK_SIZE / 2;
         if (axis === 'x') {
             const bGz = BRIDGE_GZ_LIST[i % BRIDGE_GZ_LIST.length];
             roadIndex = bGz * BLOCK_SIZE + BLOCK_SIZE / 2;
-            tGroup.position.set(-800 + ((i * 113) % 1600), 0, roadIndex + dir * 3.6);
+            tGroup.position.set(-1000 + ((i * 131) % 2000), 0, roadIndex + dir * 3.6);
             tGroup.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
         } else {
-            tGroup.position.set(roadIndex - dir * 3.6, 0, -800 + ((i * 127) % 1600));
+            if (Math.abs(roadIndex - RIVER_X) < RIVER_WIDTH) roadIndex = (RIVER_GX - 2) * BLOCK_SIZE + BLOCK_SIZE / 2;
+            tGroup.position.set(roadIndex - dir * 3.6, 0, -1000 + ((i * 149) % 2000));
             tGroup.rotation.y = dir > 0 ? 0 : Math.PI;
         }
         scene.add(tGroup);
-        trafficCars.push({ mesh: tGroup, brakeMat: tBrakeMat, wheels: tWheels, isRing: false, axis, dir, roadIndex, baseSpd: 13 + (i % 4), curSpd: 13 });
+        trafficCars.push({ mesh: tGroup, brakeMat: tBrakeMat, wheels: tWheels, axis, dir, roadIndex, baseSpd: (roadIndex === HIGHWAY_Z ? 18 : 13) + (i % 4), curSpd: 13 });
     }
 
     const pedShirtColors = [0xef4444, 0x3b82f6, 0x10b981, 0xf59e0b, 0xa855f7, 0xec4899, 0x06b6d4, 0xf8fafc];
-    for (let p = 0; p < 40; p++) {
+    for (let p = 0; p < 44; p++) {
         const ped = createHumanMesh(pedShirtColors[p % pedShirtColors.length], 0x1e293b, 0x271c19, p % 5 === 0);
-        let gx = ((p % 29) - 14);
+        let gx = ((p % 35) - 17);
         if (gx === RIVER_GX) gx = RIVER_GX - 1;
-        const gz = ((Math.floor(p / 2) % 29) - 14);
+        const gz = ((Math.floor(p / 2) % 35) - 17);
         const sideOffset = (p % 2 === 0 ? 1 : -1) * 23.0;
         const axis = p % 2 === 0 ? 'x' : 'z';
         const dir = p % 4 < 2 ? 1 : -1;
@@ -641,7 +632,7 @@ function initGameLoop() {
         gScore[startNode.gx + ',' + startNode.gz] = 0;
 
         let foundKey = null, safety = 0;
-        while (openSet.length > 0 && safety < 2000) {
+        while (openSet.length > 0 && safety < 2800) {
             safety++;
             openSet.sort((a, b) => a.f - b.f);
             const cur = openSet.shift();
@@ -716,6 +707,12 @@ function initGameLoop() {
         saveGameProgress(); drawFullMapCanvas();
     };
 
+    window.routeToTaxiBase = function() {
+        closeFullMap();
+        setCustomWaypoint(taxiBaseCenter.spawnX, taxiBaseCenter.spawnZ + 14.0, taxiBaseCenter.name);
+        showToast('МАРШРУТ: БАЗА ТАКСОПАРКА KIKLAUD', true);
+    };
+
     window.routeToSalonBuilding = function() {
         closeFullMap();
         setCustomWaypoint(salonCenter.x, salonCenter.z + 18.0, salonCenter.name);
@@ -762,15 +759,14 @@ function initGameLoop() {
         if (curRank >= 4) allowedTariffs.push('Бизнес');
         if (curRank >= 5) allowedTariffs.push('Премиум');
 
-        // Фильтруем узлы так, чтобы посадка и высадка всегда были у тротуара (curbX, curbZ)
         const validNodes = roadNodes.filter(n => Math.abs(n.curbX - RIVER_X) > RIVER_WIDTH / 2 + 4);
-        let nearNodes = validNodes.filter(n => Math.hypot(n.curbX - carGroup.position.x, n.curbZ - carGroup.position.z) < 520);
+        let nearNodes = validNodes.filter(n => Math.hypot(n.curbX - carGroup.position.x, n.curbZ - carGroup.position.z) < 620);
         if (nearNodes.length === 0) nearNodes = validNodes;
         const pNode = nearNodes[Math.floor(Math.random() * nearNodes.length)];
 
         let dNode;
         do { dNode = validNodes[Math.floor(Math.random() * validNodes.length)]; }
-        while (Math.hypot(dNode.curbX - pNode.curbX, dNode.curbZ - pNode.curbZ) < 260);
+        while (Math.hypot(dNode.curbX - pNode.curbX, dNode.curbZ - pNode.curbZ) < 280);
 
         const distMeters = Math.round(Math.hypot(dNode.curbX - pNode.curbX, dNode.curbZ - pNode.curbZ));
         const pickupMeters = Math.round(Math.hypot(pNode.curbX - carGroup.position.x, pNode.curbZ - carGroup.position.z));
@@ -821,11 +817,9 @@ function initGameLoop() {
         savedWaypoint = null;
         tripFines = 0; missionStage = 'pickup';
         targetMarker.visible = true; markerMat.color.setHex(0x22c55e);
-        // Метка подачи ставится у обочины тротуара (curbX, curbZ)
         targetMarker.position.set(activeOrder.pickup.curbX, 0.08, activeOrder.pickup.curbZ);
         recalculateProRoute(carGroup.position.x, carGroup.position.z, activeOrder.pickup.curbX, activeOrder.pickup.curbZ);
         stylePassengerMesh(activeOrder.profile);
-        // Пассажир стоит на плитке тротуара (pedX, pedZ, Y=0.22)
         passengerGroup.position.set(activeOrder.pickup.pedX, 0.22, activeOrder.pickup.pedZ);
         passengerGroup.visible = true;
         setNavBanner(`ПОДАЧА К ТРОТУАРУ (${activeOrder.pickupDist} М): ${activeOrder.client.toUpperCase()}`);
@@ -1215,7 +1209,7 @@ function initGameLoop() {
                         ${isOnDuty ? '● ВЫ НА ЛИНИИ · ИЩЕМ ПАССАЖИРА...' : 'ВЫ НЕ НА ЛИНИИ'}
                     </div>
                     <div style="font-size:11px; color:#94a3b8; margin-bottom:12px;">
-                        ${isOnDuty ? 'Заказ поступит автоматически через пару секунд' : 'Нажмите кнопку ниже, чтобы выйти на линию и получать заказы у тротуаров'}
+                        ${isOnDuty ? 'Заказ поступит автоматически через пару секунд' : 'Нажмите кнопку ниже, чтобы выйти на линию и получать заказы в обоих городах'}
                     </div>
                     <button type="button" class="job-btn" style="background:${isOnDuty ? '#ef4444' : '#facc15'}; color:${isOnDuty ? '#fff' : '#090d16'};" onclick="toggleDutyLine()">
                         ${isOnDuty ? 'УЙТИ С ЛИНИИ' : 'ВЫЙТИ НА ЛИНИЮ ▶'}
@@ -1255,7 +1249,7 @@ function initGameLoop() {
             { text: 'Идеальная поездка, подъехали прямо к тротуару!', tag: 'Точная подача' },
             { text: 'Очень плавная подвеска и аккуратное вождение без рывков.', tag: 'Плавное вождение' },
             { text: 'Отличный водитель и ухоженная машина, заслуженные 5 звёзд!', tag: 'Чистый салон' },
-            { text: 'Быстро подали машину, доехали раньше расчётного времени.', tag: 'Быстрая подача' }
+            { text: 'Быстро доехали по шоссе до Новограда, супер!', tag: 'Быстрая подача' }
         ];
         const badTexts = [
             { text: 'Водитель нарушил ПДД по дороге, было некомфортно.', tag: 'Нарушение ПДД' },
@@ -1271,7 +1265,7 @@ function initGameLoop() {
         completedTrips++;
         saveGameProgress();
     }
-// --- END GAME PART 3A ---
+
     window.buyOrToggleTuning = function(type) {
         const tune = getCarTuning(activeCarId);
         if (type === 'engine') {
@@ -1441,10 +1435,10 @@ function initGameLoop() {
         currentGfxPreset = preset;
         document.querySelectorAll('#msec-settings .opt-card').forEach(b => b.classList.toggle('selected', b.dataset.preset === preset));
         const dpr = window.devicePixelRatio || 1;
-        if (preset === 'ultra') { renderer.setPixelRatio(Math.min(dpr, 2)); renderer.shadowMap.enabled = true; camera.far = 2300; scene.fog.density = 0.0008; }
-        else if (preset === 'high') { renderer.setPixelRatio(Math.min(dpr, 1.5)); renderer.shadowMap.enabled = true; camera.far = 1800; scene.fog.density = 0.001; }
-        else if (preset === 'medium') { renderer.setPixelRatio(1.0); renderer.shadowMap.enabled = false; camera.far = 1400; scene.fog.density = 0.0014; }
-        else { renderer.setPixelRatio(0.75); renderer.shadowMap.enabled = false; camera.far = 1100; scene.fog.density = 0.0019; }
+        if (preset === 'ultra') { renderer.setPixelRatio(Math.min(dpr, 2)); renderer.shadowMap.enabled = true; camera.far = 2900; scene.fog.density = 0.00075; }
+        else if (preset === 'high') { renderer.setPixelRatio(Math.min(dpr, 1.5)); renderer.shadowMap.enabled = true; camera.far = 2200; scene.fog.density = 0.00095; }
+        else if (preset === 'medium') { renderer.setPixelRatio(1.0); renderer.shadowMap.enabled = false; camera.far = 1600; scene.fog.density = 0.0013; }
+        else { renderer.setPixelRatio(0.75); renderer.shadowMap.enabled = false; camera.far = 1200; scene.fog.density = 0.0018; }
         camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); saveGameProgress();
     };
     applyGraphicsPreset(currentGfxPreset);
@@ -1532,12 +1526,16 @@ function initGameLoop() {
         fmCtx.clearRect(0, 0, W, H);
         fmCtx.fillStyle = '#0f1622'; fmCtx.fillRect(0, 0, W, H);
 
-        fmCtx.strokeStyle = '#293548'; fmCtx.lineWidth = Math.max(2, 12 * scale);
+        fmCtx.strokeStyle = '#293548'; fmCtx.lineWidth = Math.max(1.5, 10 * scale);
         for (let g = -GRID_RADIUS; g < GRID_RADIUS; g++) {
             const rPos = (g * BLOCK_SIZE + BLOCK_SIZE / 2) * scale;
             fmCtx.beginPath(); fmCtx.moveTo(cx + rPos, cy - HALF_CITY * scale); fmCtx.lineTo(cx + rPos, cy + HALF_CITY * scale); fmCtx.stroke();
             fmCtx.beginPath(); fmCtx.moveTo(cx - HALF_CITY * scale, cy + rPos); fmCtx.lineTo(cx + HALF_CITY * scale, cy + rPos); fmCtx.stroke();
         }
+
+        // Главное междугороднее шоссе между двумя городами
+        fmCtx.strokeStyle = '#64748b'; fmCtx.lineWidth = Math.max(3, 16 * scale);
+        fmCtx.beginPath(); fmCtx.moveTo(cx - HALF_CITY * scale, cy + HIGHWAY_Z * scale); fmCtx.lineTo(cx + HALF_CITY * scale, cy + HIGHWAY_Z * scale); fmCtx.stroke();
 
         fmCtx.fillStyle = '#074366';
         fmCtx.fillRect(cx + (RIVER_X - RIVER_WIDTH / 2) * scale, cy - HALF_CITY * scale, RIVER_WIDTH * scale, HALF_CITY * 2 * scale);
@@ -1550,38 +1548,42 @@ function initGameLoop() {
             }
         }
 
-        fmCtx.strokeStyle = '#475569'; fmCtx.lineWidth = Math.max(3, 14 * scale);
-        fmCtx.beginPath(); fmCtx.arc(cx, cy, RING_RADIUS * scale, 0, Math.PI * 2); fmCtx.stroke();
-
-        // ПОДПИСИ ВСЕХ 10 ВЫМЫШЛЕННЫХ РАЙОНОВ НА КАРТЕ
-        fmCtx.fillStyle = 'rgba(248, 250, 252, 0.88)';
-        fmCtx.font = '900 10px Arial';
+        // ПОДПИСИ ВСЕХ 15 РАЙОНОВ В ДВУХ ГОРОДАХ
+        fmCtx.fillStyle = 'rgba(248, 250, 252, 0.9)';
+        fmCtx.font = '900 9px Arial';
         fmCtx.textAlign = 'center';
         const districtLabels = [
-            { name: 'KIKLAUD CITY',      x: 0,    z: 10 },
-            { name: 'EMERALD PARK',      x: -420, z: -680 },
-            { name: 'NEON HILLS',        x: 220,  z: -680 },
-            { name: 'SKYLINE RIDGE',     x: 340,  z: -240 },
-            { name: 'VORTEX INDUSTRIAL', x: 380,  z: 420 },
-            { name: 'SUNSET HEIGHTS',    x: -140, z: 720 },
-            { name: 'CHROME VALLEY',     x: -720, z: 240 },
-            { name: 'OLD BRICKYARD',     x: -720, z: -260 },
-            { name: 'CRYSTAL BAY',       x: 820,  z: -420 },
-            { name: 'CYBER DOCKS',       x: 820,  z: 380 }
+            { name: 'KIKLAUD CITY',      x: -40,  z: 10 },
+            { name: 'EMERALD PARK',      x: -540, z: -780 },
+            { name: 'NEON HILLS',        x: 120,  z: -780 },
+            { name: 'SKYLINE RIDGE',     x: 280,  z: -320 },
+            { name: 'VORTEX INDUSTRIAL', x: 260,  z: 480 },
+            { name: 'SUNSET HEIGHTS',    x: -140, z: 860 },
+            { name: 'OAKWOOD VILLAS',    x: -880, z: 680 },
+            { name: 'CHROME VALLEY',     x: -880, z: 120 },
+            { name: 'OLD BRICKYARD',     x: -880, z: -480 },
+            { name: 'CRYSTAL BAY',       x: 340,  z: -60 },
+            { name: 'NOVOGRAD CENTER',   x: 780,  z: 20 },
+            { name: 'CYBER DOCKS',       x: 780,  z: 680 },
+            { name: 'PINE CREEK',        x: 1060, z: -560 },
+            { name: 'NORTH HORIZON',     x: 780,  z: -860 },
+            { name: 'AMBER QUARTERS',    x: 1060, z: 420 }
         ];
         districtLabels.forEach(dl => {
             fmCtx.fillText(dl.name, cx + dl.x * scale, cy + dl.z * scale);
         });
 
         // Значки ключевых объектов
+        fmCtx.fillStyle = '#eab308';
+        fmCtx.beginPath(); fmCtx.arc(cx + taxiBaseCenter.x * scale, cy + taxiBaseCenter.z * scale, 6.5, 0, Math.PI * 2); fmCtx.fill();
         fmCtx.fillStyle = '#a855f7';
-        fmCtx.beginPath(); fmCtx.arc(cx + salonCenter.x * scale, cy + salonCenter.z * scale, 7, 0, Math.PI * 2); fmCtx.fill();
+        fmCtx.beginPath(); fmCtx.arc(cx + salonCenter.x * scale, cy + salonCenter.z * scale, 6.5, 0, Math.PI * 2); fmCtx.fill();
         fmCtx.fillStyle = '#22c55e';
-        fmCtx.beginPath(); fmCtx.arc(cx + estateCenter.x * scale, cy + estateCenter.z * scale, 7, 0, Math.PI * 2); fmCtx.fill();
+        fmCtx.beginPath(); fmCtx.arc(cx + estateCenter.x * scale, cy + estateCenter.z * scale, 6.5, 0, Math.PI * 2); fmCtx.fill();
 
-        gasStations.forEach(gs => { const gx = cx + gs.x * scale, gz = cy + gs.z * scale; fmCtx.fillStyle = '#f97316'; fmCtx.beginPath(); fmCtx.arc(gx, gz, 5.5, 0, Math.PI * 2); fmCtx.fill(); });
-        tuningStations.forEach(ts => { const tx = cx + ts.x * scale, tz = cy + ts.z * scale; fmCtx.fillStyle = '#0284c7'; fmCtx.beginPath(); fmCtx.arc(tx, tz, 5.5, 0, Math.PI * 2); fmCtx.fill(); });
-        estateMarkers.forEach(em => { const ex = cx + em.x * scale, ez = cy + em.z * scale; fmCtx.fillStyle = '#facc15'; fmCtx.beginPath(); fmCtx.arc(ex, ez, 4.5, 0, Math.PI * 2); fmCtx.fill(); });
+        gasStations.forEach(gs => { const gx = cx + gs.x * scale, gz = cy + gs.z * scale; fmCtx.fillStyle = '#f97316'; fmCtx.beginPath(); fmCtx.arc(gx, gz, 5.0, 0, Math.PI * 2); fmCtx.fill(); });
+        tuningStations.forEach(ts => { const tx = cx + ts.x * scale, tz = cy + ts.z * scale; fmCtx.fillStyle = '#0284c7'; fmCtx.beginPath(); fmCtx.arc(tx, tz, 5.0, 0, Math.PI * 2); fmCtx.fill(); });
+        estateMarkers.forEach(em => { const ex = cx + em.x * scale, ez = cy + em.z * scale; fmCtx.fillStyle = '#facc15'; fmCtx.beginPath(); fmCtx.arc(ex, ez, 4.0, 0, Math.PI * 2); fmCtx.fill(); });
 
         if (targetMarker.visible && dynamicRoutePoints.length > 1) {
             const routeCol = missionStage === 'pickup' ? '#22c55e' : (missionStage === 'custom' ? '#f97316' : '#facc15');
@@ -1659,8 +1661,20 @@ function initGameLoop() {
         leftTurnMat.color.setHex((blinkOn && (blinkerState === 'left' || blinkerState === 'hazard')) ? 0xf59e0b : 0x451a03);
         rightTurnMat.color.setHex((blinkOn && (blinkerState === 'right' || blinkerState === 'hazard')) ? 0xf59e0b : 0x451a03);
 
-        const phase = Math.floor(now / 6500) % 2;
-        trafficLights.forEach((tl, idx) => { const red = (idx + phase) % 2 !== 0; tl.isRed = red; tl.mat.color.setHex(red ? 0xef4444 : 0x22c55e); });
+        // 3-СЕКЦИОННЫЕ СВЕТОФОРЫ: КРАСНЫЙ (ВЕРХ), ЖЁЛТЫЙ (СЕРЕДИНА), ЗЕЛЁНЫЙ (НИЗ)
+        const cycleTime = (now / 1000) % 12;
+        trafficLights.forEach((tl, idx) => {
+            const localT = (cycleTime + (idx % 2) * 6) % 12;
+            let state = 'green';
+            if (localT < 5) state = 'green';
+            else if (localT < 6.5) state = 'yellow';
+            else if (localT < 11) state = 'red';
+            else state = 'yellow';
+            tl.state = state;
+            tl.redMat.color.setHex(state === 'red' ? 0xef4444 : 0x450a0a);
+            tl.yelMat.color.setHex(state === 'yellow' ? 0xfacc15 : 0x422006);
+            tl.grnMat.color.setHex(state === 'green' ? 0x22c55e : 0x052e16);
+        });
 
         const carLimit = Math.min(trafficCars.length, Math.ceil(trafficCount * 0.4));
         const pedLimit = Math.min(pedestrians.length, Math.max(0, trafficCount - carLimit));
@@ -1668,18 +1682,22 @@ function initGameLoop() {
         if (trafficCount > 0) {
             for (let i = 0; i < carLimit; i++) {
                 const tc = trafficCars[i];
-                if (tc.isRing) {
-                    tc.ringAngle -= (tc.baseSpd / tc.ringR) * dt;
-                    tc.mesh.position.set(Math.cos(tc.ringAngle) * tc.ringR, 0, Math.sin(tc.ringAngle) * tc.ringR);
-                    tc.mesh.rotation.y = Math.atan2(Math.sin(tc.ringAngle), -Math.cos(tc.ringAngle));
-                    if (tc.wheels) tc.wheels.forEach(w => { w.rotation.x += tc.baseSpd * dt * 2.2; });
-                    continue;
-                }
                 let targetSpd = tc.baseSpd;
                 if (tc.axis === 'z' && Math.abs(tc.mesh.position.x - RIVER_X) < RIVER_WIDTH / 2 + 2) tc.mesh.position.x = RIVER_X - BLOCK_SIZE / 2 - tc.dir * 3.6;
                 const dxP = carGroup.position.x - tc.mesh.position.x, dzP = carGroup.position.z - tc.mesh.position.z;
                 if (tc.axis === 'x' && Math.abs(dzP) < 3.4 && dxP * tc.dir > 0 && dxP * tc.dir < 17) targetSpd = 0;
                 if (tc.axis === 'z' && Math.abs(dxP) < 3.4 && dzP * tc.dir > 0 && dzP * tc.dir < 17) targetSpd = 0;
+
+                // Трафик объезжает участки дорожных работ
+                for (let w = 0; w < roadWorks.length; w++) {
+                    const rw = roadWorks[w];
+                    if (Math.hypot(rw.x - tc.mesh.position.x, rw.z - tc.mesh.position.z) < 12) {
+                        tc.dir *= -1;
+                        if (tc.axis === 'x') { tc.mesh.position.z = tc.roadIndex + tc.dir * 3.6; tc.mesh.rotation.y = tc.dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
+                        else { tc.mesh.position.x = tc.roadIndex - tc.dir * 3.6; tc.mesh.rotation.y = tc.dir > 0 ? 0 : Math.PI; }
+                        break;
+                    }
+                }
 
                 tc.curSpd += (targetSpd - tc.curSpd) * Math.min(1, dt * 5);
                 tc.brakeMat.color.setHex(tc.curSpd < tc.baseSpd * 0.5 ? 0xef4444 : 0x7f1d1d);
@@ -1836,7 +1854,8 @@ function initGameLoop() {
         steeringGroup.rotation.z = -steerAngle * 2.6;
         wheels.forEach((w, idx) => { w.rotation.x += speed * dt * 2.2; if (idx < 2) w.rotation.y = steerAngle * 0.5; });
 
-        const kmh = Math.round(Math.abs(speed) * 3.6);
+        const kmh = Math.round(Math.
+abs(speed) * 3.6);
         const gearTxt = !hasFuel ? 'N' : (speed < -0.2 ? 'R' : (kmh === 0 ? 'P' : 'D'));
         document.getElementById('speed-val').textContent = kmh;
         document.getElementById('gear-val').textContent = gearTxt;
@@ -1927,7 +1946,6 @@ function initGameLoop() {
                 showToast('ВЫ ПРИБЫЛИ В ТОЧКУ НАЗНАЧЕНИЯ!', true);
                 window.clearCustomWaypoint();
             } else if (missionStage === 'pickup' && distToM < 5.5 && kmh < 10) {
-                // ПОСАДКА ПАССАЖИРА С ТРОТУАРА В МАШИНУ
                 missionStage = 'anim_in'; speed = 0; setNavBanner('ПОСАДКА ПАССАЖИРА С ТРОТУАРА...');
                 passengerAnim = {
                     mode: 'enter', progress: 0,
@@ -1941,7 +1959,6 @@ function initGameLoop() {
                     }
                 };
             } else if (missionStage === 'dropoff' && distToM < 5.5 && kmh < 10) {
-                // ВЫСАДКА ПАССАЖИРА ИЗ МАШИНЫ НА ТРОТУАР
                 missionStage = 'anim_out'; speed = 0;
                 const completedOrder = activeOrder;
                 const cleanTips = tripFines === 0 ? Math.round(completedOrder.reward * 0.15) : 0;
@@ -1981,7 +1998,6 @@ function initGameLoop() {
             camera.position.lerp(new THREE.Vector3(idealX, 3.4, idealZ), Math.min(1, dt * 8));
             camera.lookAt(carGroup.position.x + Math.sin(heading) * 6, 1.2, carGroup.position.z + Math.cos(heading) * 6);
         } else if (camMode === 1) {
-            // ЧИСТАЯ КАМЕРА ОТ 1-ГО ЛИЦА (РУЛЬ И СПИДОМЕТР ВНИЗУ, ДОРОГА ВВЕРХУ)
             const dX = Math.cos(heading) * 0.42 + Math.sin(heading) * 0.16;
             const dZ = -Math.sin(heading) * 0.42 + Math.cos(heading) * 0.16;
             const lookX = carGroup.position.x + dX + Math.sin(heading) * 20;
@@ -2000,8 +2016,8 @@ function initGameLoop() {
         mctx.fillStyle = '#121820'; mctx.fillRect(0, 0, 132, 132);
         mctx.save(); mctx.translate(66, 66); mctx.rotate(heading - Math.PI);
         const scale = 0.24;
-        mctx.fillStyle = '#26303d'; mctx.fillRect(-500, -500, 1000, 1000);
-        mctx.fillStyle = '#074366'; mctx.fillRect((RIVER_X - RIVER_WIDTH / 2 - carGroup.position.x) * scale, -500, RIVER_WIDTH * scale, 1000);
+        mctx.fillStyle = '#26303d'; mctx.fillRect(-600, -600, 1200, 1200);
+        mctx.fillStyle = '#074366'; mctx.fillRect((RIVER_X - RIVER_WIDTH / 2 - carGroup.position.x) * scale, -600, RIVER_WIDTH * scale, 1200);
 
         if (buildingFootprints) {
             for (let b = 0; b < buildingFootprints.length; b++) {
@@ -2013,9 +2029,12 @@ function initGameLoop() {
             }
         }
 
-        mctx.strokeStyle = '#475569'; mctx.lineWidth = 4.2;
-        mctx.beginPath(); mctx.arc(-carGroup.position.x * scale, -carGroup.position.z * scale, RING_RADIUS * scale, 0, Math.PI * 2); mctx.stroke();
+        // Главное шоссе на мини-карте
+        mctx.strokeStyle = '#64748b'; mctx.lineWidth = 4.2;
+        mctx.beginPath(); mctx.moveTo(-600, (HIGHWAY_Z - carGroup.position.z) * scale); mctx.lineTo(600, (HIGHWAY_Z - carGroup.position.z) * scale); mctx.stroke();
 
+        mctx.fillStyle = '#eab308';
+        mctx.beginPath(); mctx.arc((taxiBaseCenter.x - carGroup.position.x) * scale, (taxiBaseCenter.z - carGroup.position.z) * scale, 4.0, 0, Math.PI * 2); mctx.fill();
         mctx.fillStyle = '#a855f7';
         mctx.beginPath(); mctx.arc((salonCenter.x - carGroup.position.x) * scale, (salonCenter.z - carGroup.position.z) * scale, 4.0, 0, Math.PI * 2); mctx.fill();
         mctx.fillStyle = '#22c55e';
