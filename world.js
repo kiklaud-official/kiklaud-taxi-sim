@@ -13,7 +13,7 @@ let driverRating = 5.0;
 let completedTrips = 0;
 let driverReviews = [
     { author: 'Анна', stars: 5, text: 'Очень чистый салон и плавный ход без рывков!', tag: 'Комфорт' },
-    { author: 'Дмитрий', stars: 5, text: 'Приехал за 2 минуты, отлично знает город.', tag: 'Быстрая подача' },
+    { author: 'Дмитрий', stars: 5, text: 'Приехал за 2 минуты, отлично знает оба города.', tag: 'Быстрая подача' },
     { author: 'Елена', stars: 5, text: 'Приятная поездка и вежливый водитель, спасибо!', tag: 'Вежливость' }
 ];
 
@@ -51,13 +51,15 @@ const CARS_DB = [
 let activeCarId = 'granta';
 
 const ESTATE_DB = [
-    { id: 'house_south',  type: 'Квартира', name: 'Кв. №14 · Sunset Heights',       price: 4500,  income: 220,  gx: -2, gz: 8,   desc: '2-комн. квартира в жилом комплексе у южной набережной' },
-    { id: 'biz_coffee',   type: 'Бизнес',   name: 'Кофейня «Neon Bean» (1 этаж)',   price: 7500,  income: 480,  gx: -4, gz: -2,  desc: 'Уютная кофейня на 1 этаже в Chrome Valley' },
-    { id: 'house_park',   type: 'Квартира', name: 'Кв. №48 · Emerald Park',         price: 12000, income: 680,  gx: -3, gz: -9,  desc: 'Просторная квартира с видом на центральный парк' },
-    { id: 'biz_wash',     type: 'Бизнес',   name: 'Детейлинг «Crystal Wash»',       price: 16500, income: 1050, gx: 5,  gz: 5,   desc: 'Автомойка и детейлинг-бокс в Vortex Industrial' },
-    { id: 'biz_market',   type: 'Бизнес',   name: 'Маркет «Kiklaud 24/7»',          price: 25000, income: 1750, gx: 3,  gz: -4,  desc: 'Круглосуточный супермаркет в Skyline Ridge' },
-    { id: 'house_city',   type: 'Квартира', name: 'Пентхаус · Kiklaud Tower',       price: 38000, income: 2500, gx: 1,  gz: 2,   desc: 'Видовые апартаменты в сердце Kiklaud City' },
-    { id: 'biz_taxipark', type: 'Бизнес',   name: 'Таксопарк «Kiklaud Fleet»',      price: 55000, income: 4200, gx: 12, gz: 3,   desc: 'Крупный логистический таксопарк в Cyber Docks' }
+    { id: 'house_south',  type: 'Квартира', name: 'Кв. №14 · Sunset Heights',        price: 4500,  income: 220,  gx: -2,  gz: 8,   desc: '2-комн. квартира в 5-этажной сталинке у южной набережной' },
+    { id: 'biz_coffee',   type: 'Бизнес',   name: 'Кофейня «Neon Bean» (1 этаж)',    price: 7500,  income: 480,  gx: -4,  gz: -2,  desc: 'Уютная кофейня на 1 этаже в Chrome Valley' },
+    { id: 'house_villa',  type: 'Дом',      name: 'Коттедж №7 · Oakwood Villas',     price: 11500, income: 650,  gx: -11, gz: 8,   desc: 'Частный дом с зелёным газоном и забором в тихом секторе' },
+    { id: 'house_park',   type: 'Квартира', name: 'Кв. №48 · Emerald Park',          price: 14000, income: 820,  gx: -3,  gz: -9,  desc: 'Просторная квартира с видом на хвойный парк' },
+    { id: 'biz_wash',     type: 'Бизнес',   name: 'Детейлинг «Crystal Wash»',        price: 16500, income: 1050, gx: 5,   gz: 5,   desc: 'Автомойка и детейлинг-бокс в Vortex Industrial' },
+    { id: 'house_novo',   type: 'Дом',      name: 'Вилла №3 · Pine Creek (Novograd)',price: 21000, income: 1400, gx: 15,  gz: -6,  desc: 'Загородный коттедж с участком во втором городе' },
+    { id: 'biz_market',   type: 'Бизнес',   name: 'Маркет «Kiklaud 24/7»',           price: 25000, income: 1750, gx: 3,   gz: -4,  desc: 'Круглосуточный супермаркет в Skyline Ridge' },
+    { id: 'house_city',   type: 'Квартира', name: 'Пентхаус · Kiklaud Tower',        price: 38000, income: 2500, gx: 1,   gz: 2,   desc: 'Видовые апартаменты в сердце Kiklaud City' },
+    { id: 'biz_taxipark', type: 'Бизнес',   name: 'Филиал таксопарка · Novograd',    price: 55000, income: 4200, gx: 13,  gz: 4,   desc: 'Крупный таксопарк в городе Novograd за рекой' }
 ];
 
 const BATTLEPASS_DB = [
@@ -94,7 +96,7 @@ function getCarTuning(carId) {
     return carTuningMap[carId];
 }
 
-const SAVE_KEY = 'kiklaud_rp_v14';
+const SAVE_KEY = 'kiklaud_rp_v15';
 
 function saveGameProgress() {
     try {
@@ -291,13 +293,12 @@ function showToast(text, isGood = false) {
 // --- END WORLD PART 1 ---
 function buildCityEnvironment(scene, renderer) {
     const BLOCK_SIZE = 68;
-    const GRID_RADIUS = 15;
+    const GRID_RADIUS = 19; // Расширенный мир 39 x 39 кварталов (2 города + пригород)
     const CELLS = GRID_RADIUS * 2 + 1;
     const CITY_SPAN = BLOCK_SIZE * CELLS;
     const HALF_CITY = CITY_SPAN / 2;
-    const RING_RADIUS = 410;
 
-    // 1. МЕЛКОЗЕРНИСТЫЙ ПРОЦЕДУРНЫЙ АСФАЛЬТ (1024x1024)
+    // 1. ПРОЦЕДУРНЫЙ АСФАЛЬТ ДЛЯ 2-ПОЛОСНЫХ РАЙОННЫХ ДОРОГ (1024x1024)
     const c = document.createElement('canvas');
     c.width = 1024; c.height = 1024;
     const ctx = c.getContext('2d');
@@ -320,8 +321,8 @@ function buildCityEnvironment(scene, renderer) {
         ctx.fillRect(gx, gy, 1.2, 1.2);
     }
 
-    // Тонкие реалистичные трещины
-    for (let cr = 0; cr < 22; cr++) {
+    // Тонкие трещины
+    for (let cr = 0; cr < 20; cr++) {
         let cx0 = Math.random() * 1024;
         let cy0 = Math.random() * 1024;
         let ang = Math.random() * Math.PI * 2;
@@ -341,54 +342,32 @@ function buildCityEnvironment(scene, renderer) {
         ctx.stroke(); rctx.stroke();
     }
 
-    // Небольшие аккуратные лужи после дождя
-    for (let p = 0; p < 18; p++) {
-        const px = Math.random() * 1024, py = Math.random() * 1024;
-        const rx = 10 + Math.random() * 22, ry = 8 + Math.random() * 16;
-        ctx.fillStyle = 'rgba(10, 14, 22, 0.42)';
-        ctx.beginPath(); ctx.ellipse(px, py, rx, ry, Math.random() * Math.PI, 0, Math.PI * 2); ctx.fill();
-        rctx.fillStyle = '#121212';
-        rctx.beginPath(); rctx.ellipse(px, py, rx, ry, Math.random() * Math.PI, 0, Math.PI * 2); rctx.fill();
-    }
-
-    // Двойная сплошная, полосы, стоп-линии и зебра
+    // Осевая прерывистая разметка 2-полосной дороги и пешеходные переходы
     const roadHalf = 148;
-    ctx.strokeStyle = '#facc15';
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    ctx.moveTo(roadHalf + 48, 3); ctx.lineTo(1024 - roadHalf - 48, 3);
-    ctx.moveTo(roadHalf + 48, 9); ctx.lineTo(1024 - roadHalf - 48, 9);
-    ctx.moveTo(roadHalf + 48, 1021); ctx.lineTo(1024 - roadHalf - 48, 1021);
-    ctx.moveTo(roadHalf + 48, 1015); ctx.lineTo(1024 - roadHalf - 48, 1015);
-    ctx.moveTo(3, roadHalf + 48); ctx.lineTo(3, 1024 - roadHalf - 48);
-    ctx.moveTo(9, roadHalf + 48); ctx.lineTo(9, 1024 - roadHalf - 48);
-    ctx.moveTo(1021, roadHalf + 48); ctx.lineTo(1021, 1024 - roadHalf - 48);
-    ctx.moveTo(1015, roadHalf + 48); ctx.lineTo(1015, 1024 - roadHalf - 48);
-    ctx.stroke();
-
     ctx.fillStyle = 'rgba(248, 250, 252, 0.88)';
-    for (let s = roadHalf + 56; s < 1024 - roadHalf - 56; s += 44) {
-        ctx.fillRect(s, roadHalf / 2 - 2, 20, 4);
-        ctx.fillRect(s, 1024 - roadHalf / 2 - 2, 20, 4);
-        ctx.fillRect(roadHalf / 2 - 2, s, 4, 20);
-        ctx.fillRect(1024 - roadHalf / 2 - 2, s, 4, 20);
+    for (let s = roadHalf + 48; s < 1024 - roadHalf - 48; s += 44) {
+        ctx.fillRect(s, 0, 22, 4);
+        ctx.fillRect(s, 1020, 22, 4);
+        ctx.fillRect(0, s, 4, 22);
+        ctx.fillRect(1020, s, 4, 22);
     }
 
-    ctx.fillStyle = 'rgba(248, 250, 252, 0.94)';
-    ctx.fillRect(roadHalf + 44, 6, 4, roadHalf - 12);
-    ctx.fillRect(1024 - roadHalf - 48, 6, 4, roadHalf - 12);
-    ctx.fillRect(roadHalf + 44, 1024 - roadHalf + 6, 4, roadHalf - 12);
-    ctx.fillRect(1024 - roadHalf - 48, 1024 - roadHalf + 6, 4, roadHalf - 12);
+    // Стоп-линии
+    ctx.fillRect(roadHalf + 42, 4, 4, roadHalf - 10);
+    ctx.fillRect(1024 - roadHalf - 46, 4, 4, roadHalf - 10);
+    ctx.fillRect(roadHalf + 42, 1024 - roadHalf + 6, 4, roadHalf - 10);
+    ctx.fillRect(1024 - roadHalf - 46, 1024 - roadHalf + 6, 4, roadHalf - 10);
 
-    for (let z = 14; z < roadHalf - 12; z += 22) {
-        ctx.fillRect(roadHalf + 8, z, 32, 10);
-        ctx.fillRect(1024 - roadHalf - 40, z, 32, 10);
-        ctx.fillRect(roadHalf + 8, 1024 - roadHalf + z, 32, 10);
-        ctx.fillRect(1024 - roadHalf - 40, 1024 - roadHalf + z, 32, 10);
-        ctx.fillRect(z, roadHalf + 8, 10, 32);
-        ctx.fillRect(z, 1024 - roadHalf - 40, 10, 32);
-        ctx.fillRect(1024 - roadHalf + z, roadHalf + 8, 10, 32);
-        ctx.fillRect(1024 - roadHalf + z, 1024 - roadHalf - 40, 10, 32);
+    // Зебра
+    for (let z = 12; z < roadHalf - 10; z += 22) {
+        ctx.fillRect(roadHalf + 8, z, 30, 10);
+        ctx.fillRect(1024 - roadHalf - 38, z, 30, 10);
+        ctx.fillRect(roadHalf + 8, 1024 - roadHalf + z, 30, 10);
+        ctx.fillRect(1024 - roadHalf - 38, 1024 - roadHalf + z, 30, 10);
+        ctx.fillRect(z, roadHalf + 8, 10, 30);
+        ctx.fillRect(z, 1024 - roadHalf - 38, 10, 30);
+        ctx.fillRect(1024 - roadHalf + z, roadHalf + 8, 10, 30);
+        ctx.fillRect(1024 - roadHalf + z, 1024 - roadHalf - 38, 10, 30);
     }
 
     const groundTex = new THREE.CanvasTexture(c);
@@ -431,42 +410,35 @@ function buildCityEnvironment(scene, renderer) {
     tileTex.repeat.set(16, 16);
     const sidewalkPavingMat = new THREE.MeshStandardMaterial({ map: tileTex, roughness: 0.72, metalness: 0.12 });
     const graniteCurbMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.55, metalness: 0.25 });
-
-    // 3. КОЛЬЦЕВАЯ МАГИСТРАЛЬ + РАЗВЯЗКИ
-    const ringAsphalt = new THREE.Mesh(
-        new THREE.RingGeometry(RING_RADIUS - 14, RING_RADIUS + 14, 96).rotateX(-Math.PI / 2),
-        new THREE.MeshStandardMaterial({ color: 0x141923, roughness: 0.35, metalness: 0.4 })
-    );
-    ringAsphalt.position.y = 0.03;
-    scene.add(ringAsphalt);
-
-    const ringDivider = new THREE.Mesh(
-        new THREE.RingGeometry(RING_RADIUS - 0.35, RING_RADIUS + 0.35, 96).rotateX(-Math.PI / 2),
-        new THREE.MeshBasicMaterial({ color: 0xfacc15 })
-    );
-    ringDivider.position.y = 0.045;
-    scene.add(ringDivider);
-
-    const rampAsphaltMat = new THREE.MeshStandardMaterial({ color: 0x161d29, roughness: 0.35, metalness: 0.4 });
     const portalSteelMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.22 });
 
-    [
-        { x: BLOCK_SIZE / 2, z: -RING_RADIUS, rot: 0 },
-        { x: BLOCK_SIZE / 2, z: RING_RADIUS, rot: Math.PI },
-        { x: -RING_RADIUS, z: BLOCK_SIZE / 2, rot: Math.PI / 2 },
-        { x: RING_RADIUS, z: BLOCK_SIZE / 2, rot: -Math.PI / 2 }
-    ].forEach(ic => {
-        const mainPad = new THREE.Mesh(new THREE.BoxGeometry(36, 0.08, 56), rampAsphaltMat);
-        mainPad.position.set(ic.x, 0.04, ic.z);
-        mainPad.rotation.y = ic.rot;
-        scene.add(mainPad);
+    // 3. ГЛАВНОЕ МЕЖДУГОРОДНЕЕ ШОССЕ (KIKLAUD CITY <-> NOVOGRAD CENTER) ПО ОСИ Z = BLOCK_SIZE / 2
+    const HIGHWAY_GZ = 0;
+    const HIGHWAY_Z = HIGHWAY_GZ * BLOCK_SIZE + BLOCK_SIZE / 2;
+    const hwyOverlay = new THREE.Mesh(
+        new THREE.PlaneGeometry(CITY_SPAN - 40, 22),
+        new THREE.MeshStandardMaterial({ color: 0x111622, roughness: 0.34, metalness: 0.42 })
+    );
+    hwyOverlay.rotation.x = -Math.PI / 2;
+    hwyOverlay.position.set(0, 0.025, HIGHWAY_Z);
+    scene.add(hwyOverlay);
+
+    // Двойная жёлтая сплошная по центру главного шоссе
+    [-0.25, 0.25].forEach(offZ => {
+        const dblLine = new THREE.Mesh(
+            new THREE.PlaneGeometry(CITY_SPAN - 40, 0.18),
+            new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+        );
+        dblLine.rotation.x = -Math.PI / 2;
+        dblLine.position.set(0, 0.04, HIGHWAY_Z + offZ);
+        scene.add(dblLine);
     });
 
-    // 4. РЕКА И 5 МОСТОВ
-    const RIVER_GX = 9;
+    // 4. РЕКА МЕЖДУ ДВУМЯ ГОРОДАМИ И 6 МОСТОВ
+    const RIVER_GX = 7;
     const RIVER_X = RIVER_GX * BLOCK_SIZE;
-    const RIVER_WIDTH = 40;
-    const BRIDGE_GZ_LIST = [-12, -6, 0, 6, 12];
+    const RIVER_WIDTH = 42;
+    const BRIDGE_GZ_LIST = [-15, -9, -3, 0, 6, 13];
 
     const riverMesh = new THREE.Mesh(
         new THREE.PlaneGeometry(RIVER_WIDTH, CITY_SPAN),
@@ -477,34 +449,67 @@ function buildCityEnvironment(scene, renderer) {
     scene.add(riverMesh);
 
     const bridgeDeckMat = new THREE.MeshStandardMaterial({ color: 0x161d29, roughness: 0.35, metalness: 0.4 });
-    const archGeo = new THREE.TorusGeometry(21, 0.45, 6, 20, Math.PI);
+    const archGeo = new THREE.TorusGeometry(22, 0.48, 6, 20, Math.PI);
     BRIDGE_GZ_LIST.forEach(gz => {
         const bz = gz * BLOCK_SIZE + BLOCK_SIZE / 2;
+        const isMainHwy = (gz === HIGHWAY_GZ);
+        const deckW = isMainHwy ? 22.0 : 15.0;
         const bridgeSpan = RIVER_WIDTH + 6;
-        const deck = new THREE.Mesh(new THREE.BoxGeometry(bridgeSpan, 0.44, 15.0), bridgeDeckMat); deck.position.set(RIVER_X, 0.22, bz);
-        const centerLine = new THREE.Mesh(new THREE.BoxGeometry(bridgeSpan, 0.04, 0.24), new THREE.MeshBasicMaterial({ color: 0xeab308 })); centerLine.position.set(RIVER_X, 0.45, bz);
-        const archL = new THREE.Mesh(archGeo, portalSteelMat); archL.position.set(RIVER_X, 0.44, bz - 7.8);
-        const archR = new THREE.Mesh(archGeo, portalSteelMat); archR.position.set(RIVER_X, 0.44, bz + 7.8);
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(bridgeSpan, 0.44, deckW), bridgeDeckMat); deck.position.set(RIVER_X, 0.22, bz);
+        const centerLine = new THREE.Mesh(new THREE.BoxGeometry(bridgeSpan, 0.04, 0.28), new THREE.MeshBasicMaterial({ color: 0xfacc15 })); centerLine.position.set(RIVER_X, 0.45, bz);
+        const archL = new THREE.Mesh(archGeo, portalSteelMat); archL.position.set(RIVER_X, 0.44, bz - deckW / 2 - 0.3);
+        const archR = new THREE.Mesh(archGeo, portalSteelMat); archR.position.set(RIVER_X, 0.44, bz + deckW / 2 + 0.3);
         scene.add(deck, centerLine, archL, archR);
     });
 
-    // 5. ГЛАВНОЕ ЗДАНИЕ АВТОСАЛОНА «KIKLAUD MOTORS» В ЦЕНТРЕ KIKLAUD CITY
     function createSignBoardTex(bgHex, borderHex, title, subTitle) {
         const sc = document.createElement('canvas'); sc.width = 512; sc.height = 128;
         const sctx = sc.getContext('2d');
         sctx.fillStyle = bgHex; sctx.fillRect(0, 0, 512, 128);
         sctx.strokeStyle = borderHex; sctx.lineWidth = 8; sctx.strokeRect(4, 4, 504, 120);
-        sctx.fillStyle = '#ffffff'; sctx.font = '900 44px Arial'; sctx.textAlign = 'center';
+        sctx.fillStyle = '#ffffff'; sctx.font = '900 42px Arial'; sctx.textAlign = 'center';
         sctx.fillText(title, 256, 62);
-        sctx.fillStyle = borderHex; sctx.font = '800 22px Arial';
+        sctx.fillStyle = borderHex; sctx.font = '800 21px Arial';
         sctx.fillText(subTitle, 256, 102);
         return new THREE.CanvasTexture(sc);
     }
 
+    const salonDarkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.7, roughness: 0.25 });
+
+    // 5. БАЗА ТАКСОПАРКА «KIKLAUD TAXI BASE» (СТАРТОВАЯ ТОЧКА ИГРОКА)
+    const TAXI_BASE_GX = -2, TAXI_BASE_GZ = 2;
+    const taxiBaseCenter = {
+        x: TAXI_BASE_GX * BLOCK_SIZE,
+        z: TAXI_BASE_GZ * BLOCK_SIZE,
+        spawnX: TAXI_BASE_GX * BLOCK_SIZE + 8,
+        spawnZ: TAXI_BASE_GZ * BLOCK_SIZE + 14,
+        name: 'База Таксопарка Kiklaud'
+    };
+    const tbLot = new THREE.Mesh(new THREE.BoxGeometry(44, 0.24, 44), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 }));
+    tbLot.position.set(taxiBaseCenter.x, 0.12, taxiBaseCenter.z);
+    const tbOffice = new THREE.Mesh(new THREE.BoxGeometry(28, 7.5, 14), salonDarkMat);
+    tbOffice.position.set(taxiBaseCenter.x, 3.8, taxiBaseCenter.z - 12);
+    const tbRoofStripe = new THREE.Mesh(new THREE.BoxGeometry(28.6, 0.5, 14.6), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+    tbRoofStripe.position.set(taxiBaseCenter.x, 7.6, taxiBaseCenter.z - 12);
+    const tbSign = new THREE.Mesh(
+        new THREE.PlaneGeometry(22, 4.8),
+        new THREE.MeshBasicMaterial({ map: createSignBoardTex('#18181b', '#facc15', 'KIKLAUD TAXI BASE', 'ДИСПЕТЧЕРСКАЯ · ПАРКОВКА ТАКСИ') })
+    );
+    tbSign.position.set(taxiBaseCenter.x, 10.2, taxiBaseCenter.z - 4.8);
+    scene.add(tbLot, tbOffice, tbRoofStripe, tbSign);
+
+    // Парковочные места с разметкой на территории таксопарка
+    for (let slot = -14; slot <= 14; slot += 7) {
+        const line = new THREE.Mesh(new THREE.PlaneGeometry(0.25, 8), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+        line.rotation.x = -Math.PI / 2;
+        line.position.set(taxiBaseCenter.x + slot, 0.25, taxiBaseCenter.z + 12);
+        scene.add(line);
+    }
+
+    // 6. ГЛАВНЫЙ АВТОСАЛОН «KIKLAUD MOTORS» В ЦЕНТРЕ KIKLAUD CITY
     const SALON_GX = -1, SALON_GZ = -1;
     const salonCenter = { x: SALON_GX * BLOCK_SIZE, z: SALON_GZ * BLOCK_SIZE, name: 'Автосалон Kiklaud Motors' };
     const salonGlassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.85, roughness: 0.08, transparent: true, opacity: 0.52 });
-    const salonDarkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.7, roughness: 0.25 });
 
     const salonBase = new THREE.Mesh(new THREE.BoxGeometry(38, 1.2, 32), salonDarkMat); salonBase.position.set(salonCenter.x, 0.6, salonCenter.z - 4);
     const salonHall = new THREE.Mesh(new THREE.BoxGeometry(34, 11, 26), salonGlassMat); salonHall.position.set(salonCenter.x, 6.5, salonCenter.z - 4);
@@ -519,7 +524,7 @@ function buildCityEnvironment(scene, renderer) {
     salonZoneRing.position.set(salonCenter.x, 0.28, salonCenter.z + 18.0);
     scene.add(salonBase, salonHall, salonRoof, salonNeonTrim, salonSignMesh, salonZoneRing);
 
-    // 6. ГЛАВНОЕ ЗДАНИЕ АГЕНТСТВА НЕДВИЖИМОСТИ «KIKLAUD ESTATE» В ЦЕНТРЕ KIKLAUD CITY
+    // 7. ГЛАВНОЕ АГЕНТСТВО НЕДВИЖИМОСТИ «KIKLAUD ESTATE» В ЦЕНТРЕ KIKLAUD CITY
     const ESTATE_HUB_GX = 1, ESTATE_HUB_GZ = -1;
     const estateCenter = { x: ESTATE_HUB_GX * BLOCK_SIZE, z: ESTATE_HUB_GZ * BLOCK_SIZE, name: 'Агентство недвижимости Kiklaud Estate' };
     const estTower = new THREE.Mesh(new THREE.BoxGeometry(28, 42, 26), new THREE.MeshStandardMaterial({ color: 0x064e3b, metalness: 0.78, roughness: 0.18 }));
@@ -537,21 +542,21 @@ function buildCityEnvironment(scene, renderer) {
     estZoneRing.position.set(estateCenter.x, 0.28, estateCenter.z + 18.0);
     scene.add(estTower, estPodium, estNeon, estSignMesh, estZoneRing);
 
-    // 7. ДЕТАЛИЗИРОВАННЫЕ АЗС И БОКСЫ СТО (ТЮНИНГ)
+    // 8. АЗС И БОКСЫ СТО (В ОБОИХ ГОРОДАХ)
     const gasStations = [
         { x: -BLOCK_SIZE, z: BLOCK_SIZE, name: 'АЗС Kiklaud City' },
-        { x: -7 * BLOCK_SIZE, z: -7 * BLOCK_SIZE, name: 'АЗС Emerald Park' },
-        { x: 5 * BLOCK_SIZE, z: -4 * BLOCK_SIZE, name: 'АЗС Neon Hills' },
-        { x: -4 * BLOCK_SIZE, z: 9 * BLOCK_SIZE, name: 'АЗС Sunset Heights' },
-        { x: 12 * BLOCK_SIZE, z: 2 * BLOCK_SIZE, name: 'АЗС Cyber Docks' },
-        { x: -11 * BLOCK_SIZE, z: 3 * BLOCK_SIZE, name: 'АЗС Chrome Valley' }
+        { x: -8 * BLOCK_SIZE, z: -8 * BLOCK_SIZE, name: 'АЗС Emerald Park' },
+        { x: 4 * BLOCK_SIZE, z: -5 * BLOCK_SIZE, name: 'АЗС Neon Hills' },
+        { x: -4 * BLOCK_SIZE, z: 10 * BLOCK_SIZE, name: 'АЗС Sunset Heights' },
+        { x: 12 * BLOCK_SIZE, z: 1 * BLOCK_SIZE, name: 'АЗС Novograd Center' },
+        { x: 15 * BLOCK_SIZE, z: -10 * BLOCK_SIZE, name: 'АЗС North Horizon' }
     ];
 
     const tuningStations = [
         { x: 2 * BLOCK_SIZE, z: -2 * BLOCK_SIZE, name: 'СТО Kiklaud City' },
-        { x: -8 * BLOCK_SIZE, z: -2 * BLOCK_SIZE, name: 'СТО Chrome Valley' },
-        { x: 7 * BLOCK_SIZE, z: 7 * BLOCK_SIZE, name: 'СТО Vortex Industrial' },
-        { x: -5 * BLOCK_SIZE, z: -11 * BLOCK_SIZE, name: 'СТО Old Brickyard' }
+        { x: -9 * BLOCK_SIZE, z: -2 * BLOCK_SIZE, name: 'СТО Chrome Valley' },
+        { x: 5 * BLOCK_SIZE, z: 8 * BLOCK_SIZE, name: 'СТО Vortex Industrial' },
+        { x: 13 * BLOCK_SIZE, z: 5 * BLOCK_SIZE, name: 'СТО Novograd Tuning' }
     ];
 
     const roofOrangeMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.35, metalness: 0.4 });
@@ -601,8 +606,8 @@ function buildCityEnvironment(scene, renderer) {
         scene.add(ring, pillar);
         estateMarkers.push({ id: est.id, x: ex, z: ez, item: est });
     });
-
-    // 8. РЕАЛИСТИЧНЫЕ ФАСАДЫ ДОМОВ (МЕЛКИЕ ОКНА БЕЗ ШАХМАТНОЙ КЛЕТКИ)
+// --- END WORLD PART 2 ---
+    // 9. ФАСАДЫ ДОМОВ (НЕБОСКРЁБЫ, СТАЛИНКИ, 9-ЭТАЖКИ, ЧАСТНЫЕ ДОМА, СТРОЙКА)
     function makeFacadeWithGlow(baseColor, glassDark, glassLit, frameColor) {
         const fc = document.createElement('canvas'); fc.width = 256; fc.height = 512;
         const fctx = fc.getContext('2d');
@@ -628,6 +633,22 @@ function buildCityEnvironment(scene, renderer) {
         return { map: new THREE.CanvasTexture(fc), emissiveMap: new THREE.CanvasTexture(ec) };
     }
 
+    function makeConstructionFacade() {
+        const cc = document.createElement('canvas'); cc.width = 256; cc.height = 512;
+        const cctx = cc.getContext('2d');
+        cctx.fillStyle = '#475569'; cctx.fillRect(0, 0, 256, 512);
+        for (let y = 0; y < 512; y += 36) {
+            cctx.fillStyle = '#334155'; cctx.fillRect(0, y, 256, 6);
+            cctx.clearRect(14, y + 6, 228, 28);
+            cctx.fillStyle = '#1e293b';
+            for (let x = 14; x < 242; x += 56) cctx.fillRect(x, y + 6, 7, 28);
+        }
+        cctx.strokeStyle = '#f97316'; cctx.lineWidth = 3;
+        for (let sx = 8; sx < 256; sx += 32) { cctx.beginPath(); cctx.moveTo(sx, 0); cctx.lineTo(sx, 512); cctx.stroke(); }
+        const tex = new THREE.CanvasTexture(cc);
+        return new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.2, side: THREE.DoubleSide, roughness: 0.85 });
+    }
+
     function makeRoadSignTex(type) {
         const sc = document.createElement('canvas'); sc.width = 64; sc.height = 64;
         const sctx = sc.getContext('2d');
@@ -636,6 +657,11 @@ function buildCityEnvironment(scene, renderer) {
             sctx.strokeStyle = '#dc2626'; sctx.lineWidth = 7; sctx.stroke();
             sctx.fillStyle = '#0f172a'; sctx.font = '900 24px Arial'; sctx.textAlign = 'center';
             sctx.fillText('60', 32, 41);
+        } else if (type === 'work') {
+            sctx.fillStyle = '#facc15'; sctx.beginPath(); sctx.moveTo(32, 6); sctx.lineTo(58, 56); sctx.lineTo(6, 56); sctx.closePath(); sctx.fill();
+            sctx.strokeStyle = '#dc2626'; sctx.lineWidth = 6; sctx.stroke();
+            sctx.fillStyle = '#0f172a'; sctx.font = '900 26px Arial'; sctx.textAlign = 'center';
+            sctx.fillText('!', 32, 48);
         } else {
             sctx.fillStyle = '#2563eb'; sctx.fillRect(4, 4, 56, 56);
             sctx.fillStyle = '#ffffff'; sctx.beginPath(); sctx.moveTo(32, 12); sctx.lineTo(52, 50); sctx.lineTo(12, 50); sctx.closePath(); sctx.fill();
@@ -644,27 +670,39 @@ function buildCityEnvironment(scene, renderer) {
     }
 
     const fCity = makeFacadeWithGlow('#0c1629', '#1e3a8a', '#bae6fd', '#0284c7');
-    const fStalin = makeFacadeWithGlow('#574e42', '#1e293b', '#fef08a', '#332e27');
-    const fPanel = makeFacadeWithGlow('#334155', '#0f172a', '#fde68a', '#475569');
-    const fBrick = makeFacadeWithGlow('#523a32', '#18202c', '#fed7aa', '#291d1a');
-    const fOffice = makeFacadeWithGlow('#1e293b', '#0369a1', '#e0f2fe', '#334155');
+    const fStalin = makeFacadeWithGlow('#6b5e4c', '#1e293b', '#fef08a', '#3f372c');
+    const fPanel = makeFacadeWithGlow('#3b4759', '#0f172a', '#fde68a', '#475569');
+    const fBrick = makeFacadeWithGlow('#5c3d33', '#18202c', '#fed7aa', '#291d1a');
+    const fCottage = makeFacadeWithGlow('#78553a', '#1e293b', '#fef08a', '#451a03');
 
     const styles = [
         new THREE.MeshStandardMaterial({ map: fCity.map, emissiveMap: fCity.emissiveMap, emissive: 0x7dd3fc, emissiveIntensity: 0.72, metalness: 0.85, roughness: 0.16 }),
         new THREE.MeshStandardMaterial({ map: fStalin.map, emissiveMap: fStalin.emissiveMap, emissive: 0xfef08a, emissiveIntensity: 0.65, roughness: 0.68 }),
         new THREE.MeshStandardMaterial({ map: fPanel.map, emissiveMap: fPanel.emissiveMap, emissive: 0xfde68a, emissiveIntensity: 0.65, roughness: 0.62 }),
         new THREE.MeshStandardMaterial({ map: fBrick.map, emissiveMap: fBrick.emissiveMap, emissive: 0xfed7aa, emissiveIntensity: 0.65, roughness: 0.72 }),
-        new THREE.MeshStandardMaterial({ map: fOffice.map, emissiveMap: fOffice.emissiveMap, emissive: 0x38bdf8, emissiveIntensity: 0.68, metalness: 0.55, roughness: 0.35 })
+        new THREE.MeshStandardMaterial({ map: fCottage.map, emissiveMap: fCottage.emissiveMap, emissive: 0xfef08a, emissiveIntensity: 0.60, roughness: 0.75 }),
+        makeConstructionFacade()
     ];
 
-    const instBuckets = [[], [], [], [], []];
+    const instBuckets = [[], [], [], [], [], []];
     const corniceList = [];
     const sidewalkList = [];
+    const lawnList = [];
     const curbHList = [];
     const curbVList = [];
+    const fenceHList = [];
+    const fenceVList = [];
     const treeTrunkList = [];
     const treeCrownList = [];
+    const pineTrunkList = [];
+    const pineTier1List = [];
+    const pineTier2List = [];
     const roofList = [];
+    const craneList = [];
+    const benchList = [];
+    const binList = [];
+    const dumpsterList = [];
+    const busStopList = [];
     const lampPoleList = [];
     const lampGlowList = [];
     const signPoleList = [];
@@ -675,59 +713,115 @@ function buildCityEnvironment(scene, renderer) {
     const roadNodes = [];
     const trafficLights = [];
     const buildingFootprints = [];
+    const roadWorks = [];
 
-    // 10 УНИКАЛЬНЫХ ВЫМЫШЛЕННЫХ РАЙОНОВ
-    function getDistrictName(gx, gz, distFromCenter) {
-        if (distFromCenter < RING_RADIUS - 20) return 'Kiklaud City';
-        if (gx >= 9 && gz >= 0) return 'Cyber Docks';
-        if (gx >= 9 && gz < 0) return 'Crystal Bay';
-        if (gx >= 4 && gz >= 3) return 'Vortex Industrial';
-        if (gx >= 3 && gz <= -3) return 'Skyline Ridge';
-        if (gz <= -8 && gx <= -3) return 'Emerald Park';
-        if (gz <= -8 && gx > -3) return 'Neon Hills';
-        if (gz >= 8 && gx <= 3) return 'Sunset Heights';
-        if (gx <= -7 && gz >= 0) return 'Chrome Valley';
+    // 10. 15 УНИКАЛЬНЫХ РАЙОНОВ В ДВУХ ГОРОДАХ (KIKLAUD И NOVOGRAD)
+    function getDistrictName(gx, gz) {
+        if (gx > RIVER_GX) {
+            if (gx <= 13 && Math.abs(gz) <= 4) return 'Novograd Center';
+            if (gx <= 13 && gz > 4) return 'Cyber Docks';
+            if (gx > 13 && gz <= -4) return 'Pine Creek';
+            if (gz < -4) return 'North Horizon';
+            return 'Amber Quarters';
+        }
+        if (Math.abs(gx) <= 3 && Math.abs(gz) <= 3) return 'Kiklaud City';
+        if (gx <= -3 && gz <= -6) return 'Emerald Park';
+        if (gx > -3 && gz <= -6) return 'Neon Hills';
+        if (gx >= 3 && gz < 0) return 'Skyline Ridge';
+        if (gx >= 2 && gz >= 2) return 'Vortex Industrial';
+        if (gx >= -4 && gz >= 7) return 'Sunset Heights';
+        if (gx <= -8 && gz >= 5) return 'Oakwood Villas';
+        if (gx <= -7 && gz >= -2) return 'Chrome Valley';
+        if (gx >= 4 && gz < 2) return 'Crystal Bay';
         return 'Old Brickyard';
     }
 
     function queueBuilding(x, z, w, d, h, styleIdx, hasGableRoof) {
         instBuckets[styleIdx].push({ x, y: h / 2 + 0.24, z, w, h, d });
-        corniceList.push({ x, y: h + 0.45, z, w: w + 0.7, d: d + 0.7 });
+        if (styleIdx !== 5) corniceList.push({ x, y: h + 0.45, z, w: w + 0.7, d: d + 0.7 });
         if (hasGableRoof) roofList.push({ x, y: h + 1.9, z, w: w + 1.2, d: d + 1.2 });
+        if (styleIdx === 5) craneList.push({ x: x + w / 2 + 2.5, z, h: h + 14 });
         colliders.push({ minX: x - w / 2 - 0.5, maxX: x + w / 2 + 0.5, minZ: z - d / 2 - 0.5, maxZ: z + d / 2 + 0.5 });
         buildingFootprints.push({ x, z, w, d, isPark: false });
     }
 
+    // УЧАСТКИ ДОРОЖНЫХ РАБОТ (РЕМОНТ ДОРОГИ С КОНУСАМИ И БЛОКАМИ)
+    const workSpots = [
+        { gx: -3, gz: -1, laneOffset: 3.4 },
+        { gx: 2,  gz: 3,  laneOffset: -3.4 },
+        { gx: -6, gz: 5,  laneOffset: 3.4 },
+        { gx: 10, gz: -2, laneOffset: 3.4 },
+        { gx: 13, gz: 7,  laneOffset: -3.4 }
+    ];
+    const coneGeo = new THREE.ConeGeometry(0.28, 0.75, 8);
+    const coneMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 });
+    const barrierMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 });
+    const workSignTex = makeRoadSignTex('work');
+
+    workSpots.forEach(ws => {
+        const wx = ws.gx * BLOCK_SIZE + BLOCK_SIZE / 2;
+        const wz = ws.gz * BLOCK_SIZE + ws.laneOffset;
+        const barrier = new THREE.Mesh(new THREE.BoxGeometry(5.5, 1.1, 1.8), barrierMat);
+        barrier.position.set(wx, 0.55, wz);
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.35, 1.85), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        stripe.position.set(wx, 0.65, wz);
+        const signP = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 6), portalSteelMat);
+        signP.position.set(wx - 4.5, 1.2, wz);
+        const signB = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ map: workSignTex, transparent: true, side: THREE.DoubleSide }));
+        signB.position.set(wx - 4.5, 2.1, wz);
+        scene.add(barrier, stripe, signP, signB);
+
+        [-4.2, -2.5, 2.5, 4.2].forEach(cxOff => {
+            const cone = new THREE.Mesh(coneGeo, coneMat);
+            cone.position.set(wx + cxOff, 0.38, wz + (ws.laneOffset > 0 ? -0.9 : 0.9));
+            scene.add(cone);
+        });
+
+        colliders.push({ minX: wx - 3.1, maxX: wx + 3.1, minZ: wz - 1.2, maxZ: wz + 1.2 });
+        roadWorks.push({ x: wx, z: wz });
+    });
+
     for (let gx = -GRID_RADIUS; gx <= GRID_RADIUS; gx++) {
         for (let gz = -GRID_RADIUS; gz <= GRID_RADIUS; gz++) {
             const cx = gx * BLOCK_SIZE, cz = gz * BLOCK_SIZE;
-            const distFromCenter = Math.hypot(cx, cz);
-            const insideCity = distFromCenter < RING_RADIUS - 20;
-            const onRing = Math.abs(distFromCenter - RING_RADIUS) <= 20;
-            const areaName = getDistrictName(gx, gz, distFromCenter);
+            const areaName = getDistrictName(gx, gz);
 
             if (gx < GRID_RADIUS && gz < GRID_RADIUS) {
                 const rx = cx + BLOCK_SIZE / 2, rz = cz + BLOCK_SIZE / 2;
-                // ТОЧКИ ПОСАДКИ И ВЫСАДКИ НА ТРОТУАРЕ (ОБОЧИНЕ), А НЕ ПОСРЕДИ ПЕРЕКРЁСТКА
                 roadNodes.push({
                     x: rx, z: rz,
                     curbX: cx + 22.0, curbZ: rz - 6.8,
                     pedX: cx + 21.5, pedZ: rz - 10.5,
                     area: areaName, gx, gz
                 });
-                if ((gx + gz) % 2 === 0 && Math.abs(rx - RIVER_X) > 16) {
-                    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 4.6, 6), portalSteelMat);
-                    pole.position.set(rx - 9.2, 2.3, rz - 9.2);
-                    const bulbMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
-                    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 6, 6), bulbMat);
-                    bulb.position.set(rx - 9.2, 4.2, rz - 8.98);
-                    scene.add(pole, bulb);
-                    trafficLights.push({ mat: bulbMat, x: rx, z: rz, isRed: false });
+
+                // 3-СЕКЦИОННЫЕ СВЕТОФОРЫ (ВЕРХ КРАСНЫЙ, СЕРЕДИНА ЖЁЛТЫЙ, НИЗ ЗЕЛЁНЫЙ) НА КЛЮЧЕВЫХ ПЕРЕКРЁСТКАХ
+                const needLight = (Math.abs(gx) <= 5 && Math.abs(gz) <= 5 && (gx + gz) % 2 === 0) || (gz === HIGHWAY_GZ && gx % 2 === 0) || (gx >= 9 && gx <= 14 && Math.abs(gz) <= 4 && (gx + gz) % 2 === 0);
+                if (needLight && Math.abs(rx - RIVER_X) > 18) {
+                    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 5.2, 6), portalSteelMat);
+                    pole.position.set(rx - 9.2, 2.6, rz - 9.2);
+                    const boxBody = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.15, 0.34), salonDarkMat);
+                    boxBody.position.set(rx - 9.2, 4.45, rz - 9.05);
+
+                    const redMat = new THREE.MeshBasicMaterial({ color: 0x450a0a });
+                    const yelMat = new THREE.MeshBasicMaterial({ color: 0x422006 });
+                    const grnMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+
+                    const bRed = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8), redMat); bRed.position.set(rx - 9.2, 4.80, rz - 8.86);
+                    const bYel = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8), yelMat); bYel.position.set(rx - 9.2, 4.45, rz - 8.86);
+                    const bGrn = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8), grnMat); bGrn.position.set(rx - 9.2, 4.10, rz - 8.86);
+
+                    scene.add(pole, boxBody, bRed, bYel, bGrn);
+                    trafficLights.push({ redMat, yelMat, grnMat, x: rx, z: rz, state: 'green' });
                 }
             }
 
-            if (gx === RIVER_GX || onRing) continue;
-            sidewalkList.push({ x: cx, z: cz });
+            if (gx === RIVER_GX) continue;
+
+            const isPrivateSector = (areaName === 'Oakwood Villas' || areaName === 'Pine Creek');
+            if (isPrivateSector) lawnList.push({ x: cx, z: cz });
+            else sidewalkList.push({ x: cx, z: cz });
+
             curbHList.push({ x: cx, z: cz - 24.75 }, { x: cx, z: cz + 24.75 });
             curbVList.push({ x: cx - 24.75, z: cz }, { x: cx + 24.75, z: cz });
 
@@ -742,7 +836,12 @@ function buildCityEnvironment(scene, renderer) {
             if ((gx + gz) % 2 === 0) sign60List.push({ x: cx + 24.2, z: cz + 23.5 });
             else signPedList.push({ x: cx + 24.2, z: cz + 23.5 });
 
-            // Пропускаем кварталы с уникальными зданиями (Автосалон, Недвижимость, АЗС, СТО)
+            // Пропускаем кварталы с уникальными зданиями
+            if (gx === TAXI_BASE_GX && gz === TAXI_BASE_GZ) {
+                colliders.push({ minX: cx - 14, maxX: cx + 14, minZ: cz - 19, maxZ: cz - 5 });
+                buildingFootprints.push({ x: cx, z: cz, w: 44, d: 44, isPark: false });
+                continue;
+            }
             if (gx === SALON_GX && gz === SALON_GZ) {
                 colliders.push({ minX: cx - 19, maxX: cx + 19, minZ: cz - 20, maxZ: cz + 12 });
                 buildingFootprints.push({ x: cx, z: cz - 4, w: 38, d: 32, isPark: false });
@@ -759,32 +858,78 @@ function buildCityEnvironment(scene, renderer) {
             const hash = Math.abs(gx * 17 + gz * 23);
             const hasEstateHere = ESTATE_DB.some(e => e.gx === gx && e.gz === gz);
 
-            if (insideCity) {
-                if (!hasEstateHere && hash % 5 === 0) {
+            // АВТОБУСНЫЕ ОСТАНОВКИ ВДОЛЬ УЛИЦ
+            if (hash % 4 === 1 && !isPrivateSector) {
+                busStopList.push({ x: cx, z: cz + 23.2 });
+                benchList.push({ x: cx, z: cz + 23.4 });
+                binList.push({ x: cx + 3.2, z: cz + 23.4 });
+            }
+
+            // ЗАБОРЫ ВОКРУГ ДВОРОВ И ЧАСТНЫХ УЧАСТКОВ (С ПРОЁМОМ ДЛЯ ВЪЕЗДА)
+            if (!hasEstateHere && (isPrivateSector || hash % 3 === 0)) {
+                fenceHList.push({ x: cx, z: cz - 23.5, w: 46 });
+                fenceHList.push({ x: cx - 14, z: cz + 23.5, w: 18 });
+                fenceHList.push({ x: cx + 14, z: cz + 23.5, w: 18 });
+                fenceVList.push({ x: cx - 23.5, z: cz, d: 46 });
+                fenceVList.push({ x: cx + 23.5, z: cz, d: 46 });
+            }
+
+            if (isPrivateSector) {
+                // ЧАСТНЫЕ ДОМА С СОБСТВЕННЫМИ ГАЗОНАМИ, ЁЛКАМИ И СКАМЕЙКАМИ
+                buildingFootprints.push({ x: cx, z: cz, w: 46, d: 46, isPark: true });
+                queueBuilding(cx - 8, cz - 6, 13, 12, 7.5 + (hash % 3), 4, true);
+                queueBuilding(cx + 9, cz + 7, 12, 11, 7.0 + (hash % 3), 4, true);
+                pineTrunkList.push({ x: cx + 11, z: cz - 11 }, { x: cx - 12, z: cz + 11 });
+                pineTier1List.push({ x: cx + 11, z: cz - 11 }, { x: cx - 12, z: cz + 11 });
+                pineTier2List.push({ x: cx + 11, z: cz - 11 }, { x: cx - 12, z: cz + 11 });
+                benchList.push({ x: cx - 2, z: cz + 12 });
+            } else if (areaName === 'Kiklaud City' || areaName === 'Novograd Center' || areaName === 'Skyline Ridge') {
+                // ДЕЛОВОЙ ЦЕНТР + СТРОЯЩИЕСЯ НЕБОСКРЁБЫ
+                if (!hasEstateHere && hash % 6 === 0) {
                     buildingFootprints.push({ x: cx, z: cz, w: 46, d: 46, isPark: true });
-                    for (let tx = -1; tx <= 1; tx += 2) for (let tz = -1; tz <= 1; tz += 2) {
-                        treeTrunkList.push({ x: cx + tx * 11, z: cz + tz * 11 });
-                        treeCrownList.push({ x: cx + tx * 11, z: cz + tz * 11 });
-                    }
+                    pineTrunkList.push({ x: cx - 10, z: cz - 10 }, { x: cx + 10, z: cz + 10 });
+                    pineTier1List.push({ x: cx - 10, z: cz - 10 }, { x: cx + 10, z: cz + 10 });
+                    pineTier2List.push({ x: cx - 10, z: cz - 10 }, { x: cx + 10, z: cz + 10 });
+                } else if (hash % 5 === 2 && !hasEstateHere) {
+                    queueBuilding(cx, cz - 2, 22, 22, 54 + (hash % 24), 5, false); // Стройка с башенным краном
                 } else if (hash % 3 === 0) {
-                    queueBuilding(cx, cz - 2, 24, 24, 78 + (hash % 50), 0, false);
-                    queueBuilding(cx + 13, cz + 11, 14, 14, 34 + (hash % 18), 4, false);
+                    queueBuilding(cx, cz - 2, 24, 24, 76 + (hash % 46), 0, false);
+                    queueBuilding(cx + 13, cz + 11, 14, 14, 34 + (hash % 18), 0, false);
                 } else {
-                    queueBuilding(cx - 10, cz, 19, 24, 56 + (hash % 34), 4, false);
-                    queueBuilding(cx + 11, cz - 2, 18, 22, 42 + (hash % 24), 0, false);
+                    queueBuilding(cx - 10, cz, 19, 24, 54 + (hash % 32), 0, false);
+                    queueBuilding(cx + 11, cz - 2, 18, 22, 42 + (hash % 22), 3, false);
                 }
             } else {
+                // СПАЛЬНЫЕ РАЙОНЫ: 5-ЭТАЖКИ СТАЛИНКИ, 9-ЭТАЖКИ, ДВОРОВЫЕ ЛАВОЧКИ, УРНЫ, МУСОРНЫЕ БАКИ И СТРОЙКИ
                 if (!hasEstateHere && hash % 5 === 0) {
                     buildingFootprints.push({ x: cx, z: cz, w: 46, d: 46, isPark: true });
                     for (let tx = -1; tx <= 1; tx += 2) for (let tz = -1; tz <= 1; tz += 2) {
-                        treeTrunkList.push({ x: cx + tx * 11, z: cz + tz * 11 });
-                        treeCrownList.push({ x: cx + tx * 11, z: cz + tz * 11 });
+                        if ((tx + tz) === 0) {
+                            pineTrunkList.push({ x: cx + tx * 11, z: cz + tz * 11 });
+                            pineTier1List.push({ x: cx + tx * 11, z: cz + tz * 11 });
+                            pineTier2List.push({ x: cx + tx * 11, z: cz + tz * 11 });
+                        } else {
+                            treeTrunkList.push({ x: cx + tx * 11, z: cz + tz * 11 });
+                            treeCrownList.push({ x: cx + tx * 11, z: cz + tz * 11 });
+                        }
                     }
+                    benchList.push({ x: cx, z: cz });
+                    binList.push({ x: cx + 2.2, z: cz });
+                } else if (hash % 7 === 3 && !hasEstateHere) {
+                    queueBuilding(cx - 4, cz - 4, 22, 18, 28 + (hash % 14), 5, false); // Строящийся жилой дом
                 } else {
-                    const st1 = (hash % 3) + 1;
-                    const st2 = ((hash + 1) % 3) + 1;
-                    queueBuilding(cx - 10, cz - 8, 20, 15, 22 + (hash % 18), st1, st1 === 1);
-                    queueBuilding(cx + 10, cz + 7, 19, 16, 18 + (hash % 16), st2, st2 === 3);
+                    const isStalinka = (areaName === 'Old Brickyard' || areaName === 'Sunset Heights' || hash % 2 === 0);
+                    const h1 = isStalinka ? (15 + (hash % 4)) : (27 + (hash % 6)); // 5 этажей (~16м) или 9 этажей (~29м)
+                    const h2 = isStalinka ? (15 + ((hash + 1) % 4)) : (26 + ((hash + 1) % 6));
+                    const st1 = isStalinka ? 1 : 2;
+                    const st2 = isStalinka ? 3 : 2;
+                    queueBuilding(cx - 10, cz - 8, 21, 14, h1, st1, isStalinka);
+                    queueBuilding(cx + 10, cz + 7, 20, 14, h2, st2, isStalinka);
+
+                    // Дворовые скамейки, урны и мусорные баки около подъездов
+                    benchList.push({ x: cx - 10, z: cz + 1.2 }, { x: cx + 10, z: cz - 1.5 });
+                    binList.push({ x: cx - 7.8, z: cz + 1.2 }, { x: cx + 12.2, z: cz - 1.5 });
+                    dumpsterList.push({ x: cx + 17.5, z: cz - 17.5 }, { x: cx + 19.2, z: cz - 17.5 });
                 }
             }
         }
@@ -797,11 +942,30 @@ function buildCityEnvironment(scene, renderer) {
     sidewalkList.forEach((p, idx) => { dummy.position.set(p.x, 0.11, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); swMesh.setMatrixAt(idx, dummy.matrix); });
     scene.add(swMesh);
 
+    if (lawnList.length > 0) {
+        const lawnMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(49.2, 0.22, 49.2), new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.85 }), lawnList.length);
+        lawnMesh.receiveShadow = true;
+        lawnList.forEach((p, idx) => { dummy.position.set(p.x, 0.11, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); lawnMesh.setMatrixAt(idx, dummy.matrix); });
+        scene.add(lawnMesh);
+    }
+
     const chMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(50.0, 0.28, 0.45), graniteCurbMat, curbHList.length);
     curbHList.forEach((p, idx) => { dummy.position.set(p.x, 0.14, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); chMesh.setMatrixAt(idx, dummy.matrix); });
     const cvMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.45, 0.28, 50.0), graniteCurbMat, curbVList.length);
     curbVList.forEach((p, idx) => { dummy.position.set(p.x, 0.14, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); cvMesh.setMatrixAt(idx, dummy.matrix); });
     scene.add(chMesh, cvMesh);
+
+    const fenceMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.4 });
+    if (fenceHList.length > 0) {
+        const fhMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1.15, 0.18), fenceMat, fenceHList.length);
+        fenceHList.forEach((f, idx) => { dummy.position.set(f.x, 0.78, f.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(f.w, 1, 1); dummy.updateMatrix(); fhMesh.setMatrixAt(idx, dummy.matrix); });
+        scene.add(fhMesh);
+    }
+    if (fenceVList.length > 0) {
+        const fvMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.18, 1.15, 1), fenceMat, fenceVList.length);
+        fenceVList.forEach((f, idx) => { dummy.position.set(f.x, 0.78, f.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, f.d); dummy.updateMatrix(); fvMesh.setMatrixAt(idx, dummy.matrix); });
+        scene.add(fvMesh);
+    }
 
     const boxUnit = new THREE.BoxGeometry(1, 1, 1);
     instBuckets.forEach((list, sIdx) => {
@@ -811,6 +975,17 @@ function buildCityEnvironment(scene, renderer) {
         list.forEach((b, idx) => { dummy.position.set(b.x, b.y, b.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(b.w, b.h, b.d); dummy.updateMatrix(); im.setMatrixAt(idx, dummy.matrix); });
         scene.add(im);
     });
+
+    if (craneList.length > 0) {
+        const craneMat = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.6, roughness: 0.35 });
+        const mastMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 1, 1.4), craneMat, craneList.length);
+        const jibMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(24, 1.2, 1.2), craneMat, craneList.length);
+        craneList.forEach((cr, idx) => {
+            dummy.position.set(cr.x, cr.h / 2, cr.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, cr.h, 1); dummy.updateMatrix(); mastMesh.setMatrixAt(idx, dummy.matrix);
+            dummy.position.set(cr.x - 6, cr.h - 1.5, cr.z); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); jibMesh.setMatrixAt(idx, dummy.matrix);
+        });
+        scene.add(mastMesh, jibMesh);
+    }
 
     if (corniceList.length > 0) {
         const cm = new THREE.InstancedMesh(boxUnit, new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45 }), corniceList.length);
@@ -825,14 +1000,54 @@ function buildCityEnvironment(scene, renderer) {
         scene.add(rm);
     }
 
+    // Деревья и Ёлки
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3e2723 });
     if (treeTrunkList.length > 0) {
-        const tm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.25, 0.38, 3.0, 6), new THREE.MeshStandardMaterial({ color: 0x3e2723 }), treeTrunkList.length);
+        const tm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.25, 0.38, 3.0, 6), trunkMat, treeTrunkList.length);
         const cm = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.5, 1), new THREE.MeshStandardMaterial({ color: 0x1b4332 }), treeCrownList.length);
         treeTrunkList.forEach((t, idx) => {
             dummy.position.set(t.x, 1.5, t.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); tm.setMatrixAt(idx, dummy.matrix);
             dummy.position.set(t.x, 3.9, t.z); dummy.updateMatrix(); cm.setMatrixAt(idx, dummy.matrix);
         });
         scene.add(tm, cm);
+    }
+    if (pineTrunkList.length > 0) {
+        const pineMat = new THREE.MeshStandardMaterial({ color: 0x064e3b, roughness: 0.8 });
+        const ptm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.35, 2.6, 6), trunkMat, pineTrunkList.length);
+        const pt1 = new THREE.InstancedMesh(new THREE.ConeGeometry(2.2, 3.8, 8), pineMat, pineTier1List.length);
+        const pt2 = new THREE.InstancedMesh(new THREE.ConeGeometry(1.5, 3.0, 8), pineMat, pineTier2List.length);
+        pineTrunkList.forEach((t, idx) => {
+            dummy.position.set(t.x, 1.3, t.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); ptm.setMatrixAt(idx, dummy.matrix);
+            dummy.position.set(t.x, 3.6, t.z); dummy.updateMatrix(); pt1.setMatrixAt(idx, dummy.matrix);
+            dummy.position.set(t.x, 5.5, t.z); dummy.updateMatrix(); pt2.setMatrixAt(idx, dummy.matrix);
+        });
+        scene.add(ptm, pt1, pt2);
+    }
+
+    // Скамейки, урны, мусорные баки и автобусные остановки
+    if (benchList.length > 0) {
+        const bm = new THREE.InstancedMesh(new THREE.BoxGeometry(2.1, 0.52, 0.65), new THREE.MeshStandardMaterial({ color: 0x92400e }), benchList.length);
+        benchList.forEach((b, idx) => { dummy.position.set(b.x, 0.48, b.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); bm.setMatrixAt(idx, dummy.matrix); });
+        scene.add(bm);
+    }
+    if (binList.length > 0) {
+        const um = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.18, 0.68, 8), new THREE.MeshStandardMaterial({ color: 0x16a34a }), binList.length);
+        binList.forEach((b, idx) => { dummy.position.set(b.x, 0.56, b.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); um.setMatrixAt(idx, dummy.matrix); });
+        scene.add(um);
+    }
+    if (dumpsterList.length > 0) {
+        const dm = new THREE.InstancedMesh(new THREE.BoxGeometry(1.3, 1.25, 1.0), new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.6 }), dumpsterList.length);
+        dumpsterList.forEach((d, idx) => { dummy.position.set(d.x, 0.84, d.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); dm.setMatrixAt(idx, dummy.matrix); });
+        scene.add(dm);
+    }
+    if (busStopList.length > 0) {
+        const bsRoof = new THREE.InstancedMesh(new THREE.BoxGeometry(5.2, 0.18, 2.2), new THREE.MeshStandardMaterial({ color: 0x0284c7 }), busStopList.length);
+        const bsGlass = new THREE.InstancedMesh(new THREE.BoxGeometry(5.0, 2.6, 0.12), salonGlassMat, busStopList.length);
+        busStopList.forEach((bs, idx) => {
+            dummy.position.set(bs.x, 2.9, bs.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); bsRoof.setMatrixAt(idx, dummy.matrix);
+            dummy.position.set(bs.x, 1.5, bs.z - 0.9); dummy.updateMatrix(); bsGlass.setMatrixAt(idx, dummy.matrix);
+        });
+        scene.add(bsRoof, bsGlass);
     }
 
     if (lampPoleList.length > 0) {
@@ -859,5 +1074,5 @@ function buildCityEnvironment(scene, renderer) {
         scene.add(sped);
     }
 
-    return { BLOCK_SIZE, GRID_RADIUS, HALF_CITY, RIVER_GX, RIVER_X, RIVER_WIDTH, BRIDGE_GZ_LIST, RING_RADIUS, salonCenter, estateCenter, gasStations, tuningStations, estateMarkers, colliders, roadNodes, trafficLights, buildingFootprints };
+    return { BLOCK_SIZE, GRID_RADIUS, HALF_CITY, RIVER_GX, RIVER_X, RIVER_WIDTH, BRIDGE_GZ_LIST, HIGHWAY_Z, taxiBaseCenter, salonCenter, estateCenter, gasStations, tuningStations, estateMarkers, roadWorks, colliders, roadNodes, trafficLights, buildingFootprints };
 }
