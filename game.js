@@ -1913,17 +1913,20 @@ function initGameLoop() {
         } else if (!targetMarker.visible) turnPill.style.display = 'none';
 
         if (camMode === 0) {
-            const idealX = carGroup.position.x - Math.sin(heading) * 7.8, idealZ = carGroup.position.z - Math.cos(heading) * 7.8;
+            const idealX = carGroup.position.x - Math.sin(heading) * 7.8;
+            const idealZ = carGroup.position.z - Math.cos(heading) * 7.8;
             camera.position.lerp(new THREE.Vector3(idealX, 3.4, idealZ), Math.min(1, dt * 8));
             camera.lookAt(carGroup.position.x + Math.sin(heading) * 6, 1.2, carGroup.position.z + Math.cos(heading) * 6);
         } else if (camMode === 1) {
             const dX = Math.cos(heading) * 0.40 + Math.sin(heading) * 0.35;
             const dZ = -Math.sin(heading) * 0.40 + Math.cos(heading) * 0.35;
+            const lookX = carGroup.position.x + dX + Math.sin(heading) * 25;
+            const lookZ = carGroup.position.z + dZ + Math.cos(heading) * 25;
             camera.position.set(carGroup.position.x + dX, 1.38, carGroup.position.z + dZ);
-            camera.lookAt(carGroup.position.x + dX + Math.sin(heading) * 25, 1
-            camera.lookAt(carGroup.position.x + dX + Math.sin(heading) * 25, 1.18, carGroup.position.z + dZ + Math.cos(heading) * 25);
+            camera.lookAt(lookX, 1.18, lookZ);
         } else {
-            const idealX = carGroup.position.x - Math.sin(heading) * 14.5, idealZ = carGroup.position.z - Math.cos(heading) * 14.5;
+            const idealX = carGroup.position.x - Math.sin(heading) * 14.5;
+            const idealZ = carGroup.position.z - Math.cos(heading) * 14.5;
             camera.position.lerp(new THREE.Vector3(idealX, 7.6, idealZ), Math.min(1, dt * 7));
             camera.lookAt(carGroup.position.x, 1.0, carGroup.position.z);
         }
@@ -1983,5 +1986,8 @@ function initGameLoop() {
     window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
     requestAnimationFrame(animate);
 }
+
+
+    
 
     
