@@ -95,7 +95,7 @@ function getCarTuning(carId) {
     return carTuningMap[carId];
 }
 
-const SAVE_KEY = 'kiklaud_taxi_evo_rp_v10';
+const SAVE_KEY = 'kiklaud_taxi_evo_rp_v11';
 
 function saveGameProgress() {
     try {
@@ -312,68 +312,122 @@ function buildCityEnvironment(scene, renderer) {
     envTex.mapping = THREE.EquirectangularReflectionMapping;
     scene.environment = envTex;
 
-    // 1. МОКРЫЙ АСФАЛЬТ ПОСЛЕ ДОЖДЯ С ЗЕРКАЛЬНЫМИ ЛУЖАМИ (ROUGHNESS MAP) И РАЗМЕТКОЙ
+    // 1. ПРОЦЕДУРНЫЙ АСФАЛЬТ (1024x1024): МЕЛКОЕ ЗЕРНО, ТРЕЩИНЫ С ГУДРОНОМ, РАЗМЕТКА И МОКРЫЕ ОТРАЖЕНИЯ
     const c = document.createElement('canvas');
-    c.width = 512; c.height = 512;
+    c.width = 1024; c.height = 1024;
     const ctx = c.getContext('2d');
 
+    const bc = document.createElement('canvas');
+    bc.width = 1024; bc.height = 1024;
+    const bctx = bc.getContext('2d');
+
     const rc = document.createElement('canvas');
-    rc.width = 512; rc.height = 512;
+    rc.width = 1024; rc.height = 1024;
     const rctx = rc.getContext('2d');
 
-    ctx.fillStyle = '#12161f';
-    ctx.fillRect(0, 0, 512, 512);
-    rctx.fillStyle = '#999999'; // влажный асфальт
-    rctx.fillRect(0, 0, 512, 512);
+    ctx.fillStyle = '#141923';
+    ctx.fillRect(0, 0, 1024, 1024);
+    bctx.fillStyle = '#808080';
+    bctx.fillRect(0, 0, 1024, 1024);
+    rctx.fillStyle = '#888888';
+    rctx.fillRect(0, 0, 1024, 1024);
 
-    // Зеркальные лужи после дождя на проезжей части (низкая шероховатость = яркое отражение)
-    for (let p = 0; p < 28; p++) {
-        const px = Math.random() * 512, py = Math.random() * 512;
-        const rx = 16 + Math.random() * 42, ry = 10 + Math.random() * 28;
-        ctx.fillStyle = 'rgba(8, 12, 20, 0.55)';
+    // Мелкое минеральное зерно битума (42 000 точек)
+    for (let i = 0; i < 42000; i++) {
+        const gx = Math.random() * 1024;
+        const gy = Math.random() * 1024;
+        const shade = 14 + Math.floor(Math.random() * 34);
+        ctx.fillStyle = `rgb(${shade},${shade + 2},${shade + 6})`;
+        ctx.fillRect(gx, gy, 2, 2);
+
+        const bShade = 105 + Math.floor(Math.random() * 48);
+        bctx.fillStyle = `rgb(${bShade},${bShade},${bShade})`;
+        bctx.fillRect(gx, gy, 2, 2);
+    }
+
+    // Реалистичные ветвящиеся трещины в асфальте с заливкой гудроном
+    for (let cr = 0; cr < 26; cr++) {
+        let cx0 = Math.random() * 1024;
+        let cy0 = Math.random() * 1024;
+        let ang = Math.random() * Math.PI * 2;
+        ctx.strokeStyle = 'rgba(5, 7, 12, 0.85)';
+        ctx.lineWidth = 2.4;
+        bctx.strokeStyle = '#1a1a1a';
+        bctx.lineWidth = 2.8;
+        rctx.strokeStyle = '#222222';
+        rctx.lineWidth = 3.0;
+
+        ctx.beginPath(); bctx.beginPath(); rctx.beginPath();
+        ctx.moveTo(cx0, cy0); bctx.moveTo(cx0, cy0); rctx.moveTo(cx0, cy0);
+        for (let seg = 0; seg < 14; seg++) {
+            ang += (Math.random() - 0.5) * 0.95;
+            cx0 += Math.cos(ang) * (8 + Math.random() * 14);
+            cy0 += Math.sin(ang) * (8 + Math.random() * 14);
+            ctx.lineTo(cx0, cy0); bctx.lineTo(cx0, cy0); rctx.lineTo(cx0, cy0);
+        }
+        ctx.stroke(); bctx.stroke(); rctx.stroke();
+    }
+
+    // Мокрые отражающие лужи после дождя на проезжей части
+    for (let p = 0; p < 24; p++) {
+        const px = Math.random() * 1024, py = Math.random() * 1024;
+        const rx = 24 + Math.random() * 68, ry = 16 + Math.random() * 46;
+        ctx.fillStyle = 'rgba(7, 11, 18, 0.5)';
         ctx.beginPath(); ctx.ellipse(px, py, rx, ry, Math.random() * Math.PI, 0, Math.PI * 2); ctx.fill();
-        rctx.fillStyle = '#080808'; // зеркальная вода
+        rctx.fillStyle = '#060606';
         rctx.beginPath(); rctx.ellipse(px, py, rx, ry, Math.random() * Math.PI, 0, Math.PI * 2); rctx.fill();
     }
 
-    const roadHalf = 74;
-    ctx.strokeStyle = 'rgba(234, 179, 8, 0.95)';
-    ctx.lineWidth = 2;
+    // Чёткая дорожная разметка: двойная сплошная, полосы, стоп-линии и зебры
+    const roadHalf = 148;
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(roadHalf + 22, 2); ctx.lineTo(512 - roadHalf - 22, 2);
-    ctx.moveTo(roadHalf + 22, 510); ctx.lineTo(512 - roadHalf - 22, 510);
-    ctx.moveTo(2, roadHalf + 22); ctx.lineTo(2, 512 - roadHalf - 22);
-    ctx.moveTo(510, roadHalf + 22); ctx.lineTo(510, 512 - roadHalf - 22);
+    ctx.moveTo(roadHalf + 48, 3); ctx.lineTo(1024 - roadHalf - 48, 3);
+    ctx.moveTo(roadHalf + 48, 8); ctx.lineTo(1024 - roadHalf - 48, 8);
+    ctx.moveTo(roadHalf + 48, 1021); ctx.lineTo(1024 - roadHalf - 48, 1021);
+    ctx.moveTo(roadHalf + 48, 1016); ctx.lineTo(1024 - roadHalf - 48, 1016);
+    ctx.moveTo(3, roadHalf + 48); ctx.lineTo(3, 1024 - roadHalf - 48);
+    ctx.moveTo(8, roadHalf + 48); ctx.lineTo(8, 1024 - roadHalf - 48);
+    ctx.moveTo(1021, roadHalf + 48); ctx.lineTo(1021, 1024 - roadHalf - 48);
+    ctx.moveTo(1016, roadHalf + 48); ctx.lineTo(1016, 1024 - roadHalf - 48);
     ctx.stroke();
 
-    ctx.fillStyle = 'rgba(248, 250, 252, 0.85)';
-    for (let s = roadHalf + 26; s < 512 - roadHalf - 26; s += 24) {
-        ctx.fillRect(s, roadHalf / 2 - 1, 10, 2);
-        ctx.fillRect(s, 512 - roadHalf / 2 - 1, 10, 2);
-        ctx.fillRect(roadHalf / 2 - 1, s, 2, 10);
-        ctx.fillRect(512 - roadHalf / 2 - 1, s, 2, 10);
+    // Прерывистая разметка полос и краевые линии
+    ctx.fillStyle = 'rgba(248, 250, 252, 0.88)';
+    for (let s = roadHalf + 56; s < 1024 - roadHalf - 56; s += 44) {
+        ctx.fillRect(s, roadHalf / 2 - 2, 20, 3);
+        ctx.fillRect(s, 1024 - roadHalf / 2 - 2, 20, 3);
+        ctx.fillRect(roadHalf / 2 - 2, s, 3, 20);
+        ctx.fillRect(1024 - roadHalf / 2 - 2, s, 3, 20);
     }
 
+    // Пешеходные переходы «Зебра» и стоп-линии перед перекрёстками
     ctx.fillStyle = 'rgba(248, 250, 252, 0.94)';
-    for (let z = 8; z < roadHalf - 6; z += 12) {
-        ctx.fillRect(roadHalf + 4, z, 16, 6);
-        ctx.fillRect(512 - roadHalf - 20, z, 16, 6);
-        ctx.fillRect(roadHalf + 4, 512 - roadHalf + z, 16, 6);
-        ctx.fillRect(512 - roadHalf - 20, 512 - roadHalf + z, 16, 6);
-        ctx.fillRect(z, roadHalf + 4, 6, 16);
-        ctx.fillRect(z, 512 - roadHalf - 20, 6, 16);
-        ctx.fillRect(512 - roadHalf + z, roadHalf + 4, 6, 16);
-        ctx.fillRect(512 - roadHalf + z, 512 - roadHalf - 20, 6, 16);
-    }
+    ctx.fillRect(roadHalf + 44, 6, 4, roadHalf - 12);
+    ctx.fillRect(1024 - roadHalf - 48, 6, 4, roadHalf - 12);
+    ctx.fillRect(roadHalf + 44, 1024 - roadHalf + 6, 4, roadHalf - 12);
+    ctx.fillRect(1024 - roadHalf - 48, 1024 - roadHalf + 6, 4, roadHalf - 12);
 
-    ctx.fillStyle = '#334155';
-    ctx.fillRect(roadHalf, roadHalf, 512 - roadHalf * 2, 512 - roadHalf * 2);
-    rctx.fillStyle = '#dcdcdc';
-    rctx.fillRect(roadHalf, roadHalf, 512 - roadHalf * 2, 512 - roadHalf * 2);
+    for (let z = 14; z < roadHalf - 12; z += 22) {
+        ctx.fillRect(roadHalf + 8, z, 32, 11);
+        ctx.fillRect(1024 - roadHalf - 40, z, 32, 11);
+        ctx.fillRect(roadHalf + 8, 1024 - roadHalf + z, 32, 11);
+        ctx.fillRect(1024 - roadHalf - 40, 1024 - roadHalf + z, 32, 11);
+        ctx.fillRect(z, roadHalf + 8, 11, 32);
+        ctx.fillRect(z, 1024 - roadHalf - 40, 11, 32);
+        ctx.fillRect(1024 - roadHalf + z, roadHalf + 8, 11, 32);
+        ctx.fillRect(1024 - roadHalf + z, 1024 - roadHalf - 40, 11, 32);
+    }
 
     const groundTex = new THREE.CanvasTexture(c);
     groundTex.wrapS = THREE.RepeatWrapping; groundTex.wrapT = THREE.RepeatWrapping;
     groundTex.repeat.set(CELLS, CELLS);
+    groundTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+
+    const bumpTex = new THREE.CanvasTexture(bc);
+    bumpTex.wrapS = THREE.RepeatWrapping; bumpTex.wrapT = THREE.RepeatWrapping;
+    bumpTex.repeat.set(CELLS, CELLS);
 
     const roughTex = new THREE.CanvasTexture(rc);
     roughTex.wrapS = THREE.RepeatWrapping; roughTex.wrapT = THREE.RepeatWrapping;
@@ -383,9 +437,11 @@ function buildCityEnvironment(scene, renderer) {
         new THREE.PlaneGeometry(CITY_SPAN, CITY_SPAN),
         new THREE.MeshStandardMaterial({
             map: groundTex,
+            bumpMap: bumpTex,
+            bumpScale: 0.06,
             roughnessMap: roughTex,
-            roughness: 0.42,
-            metalness: 0.48,
+            roughness: 0.44,
+            metalness: 0.45,
             envMapIntensity: 1.65
         })
     );
@@ -393,7 +449,27 @@ function buildCityEnvironment(scene, renderer) {
     ground.receiveShadow = true;
     scene.add(ground);
 
-    // 2. КОЛЬЦЕВАЯ МАГИСТРАЛЬ + 4 РАЗВЯЗКИ С ПОРТАЛАМИ УКАЗАТЕЛЕЙ
+    // 2. ПРОЦЕДУРНАЯ ТРОТУАРНАЯ ПЛИТКА И ГРАНИТНЫЕ БОРДЮРЫ
+    const tileCanvas = document.createElement('canvas');
+    tileCanvas.width = 256; tileCanvas.height = 256;
+    const tctx = tileCanvas.getContext('2d');
+    tctx.fillStyle = '#475569'; tctx.fillRect(0, 0, 256, 256);
+    const tileSize = 32;
+    for (let ty = 0; ty < 256; ty += tileSize) {
+        for (let tx = 0; tx < 256; tx += tileSize) {
+            const off = ((ty / tileSize) % 2) * (tileSize / 2);
+            const v = 68 + ((tx + ty) % 3) * 8;
+            tctx.fillStyle = `rgb(${v},${v + 8},${v + 18})`;
+            tctx.fillRect((tx + off) % 256 + 1, ty + 1, tileSize - 2, tileSize - 2);
+        }
+    }
+    const tileTex = new THREE.CanvasTexture(tileCanvas);
+    tileTex.wrapS = THREE.RepeatWrapping; tileTex.wrapT = THREE.RepeatWrapping;
+    tileTex.repeat.set(14, 14);
+    const sidewalkPavingMat = new THREE.MeshStandardMaterial({ map: tileTex, bumpMap: tileTex, bumpScale: 0.03, roughness: 0.72, metalness: 0.12 });
+    const graniteCurbMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.55, metalness: 0.25 });
+
+    // 3. КОЛЬЦЕВАЯ МАГИСТРАЛЬ + 4 РАЗВЯЗКИ С ПОРТАЛАМИ УКАЗАТЕЛЕЙ
     const ringAsphalt = new THREE.Mesh(
         new THREE.RingGeometry(RING_RADIUS - 14, RING_RADIUS + 14, 128).rotateX(-Math.PI / 2),
         new THREE.MeshStandardMaterial({ color: 0x10151e, roughness: 0.25, metalness: 0.55, envMapIntensity: 1.5 })
@@ -433,23 +509,20 @@ function buildCityEnvironment(scene, renderer) {
         const icGroup = new THREE.Group();
         icGroup.position.set(ic.x, 0, ic.z);
         icGroup.rotation.y = ic.rot;
-        const mainPad = new THREE.Mesh(new THREE.BoxGeometry(36, 0.08, 60), rampAsphaltMat);
-        mainPad.position.y = 0.04;
+        const mainPad = new THREE.Mesh(new THREE.BoxGeometry(36, 0.08, 60), rampAsphaltMat); mainPad.position.y = 0.04;
         icGroup.add(mainPad);
         new Array(-17, 17).forEach(px => {
             const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.42, 7.2, 8), portalSteelMat);
-            pillar.position.set(px, 3.6, 0);
-            icGroup.add(pillar);
+            pillar.position.set(px, 3.6, 0); icGroup.add(pillar);
         });
-        const crossBeam = new THREE.Mesh(new THREE.BoxGeometry(35, 0.45, 0.45), portalSteelMat);
-        crossBeam.position.set(0, 7.0, 0);
+        const crossBeam = new THREE.Mesh(new THREE.BoxGeometry(35, 0.45, 0.45), portalSteelMat); crossBeam.position.set(0, 7.0, 0);
         const signBoard = new THREE.Mesh(new THREE.BoxGeometry(11.5, 2.6, 0.25), new THREE.MeshBasicMaterial({ map: makeSignBoardTex(ic.label) }));
         signBoard.position.set(0, 6.8, 0);
         icGroup.add(crossBeam, signBoard);
         scene.add(icGroup);
     });
 
-    // 3. РЕКА С ОТРАЖЕНИЯМИ И 7 КАПИТАЛЬНЫХ МОСТОВ
+    // 4. РЕКА С ОТРАЖЕНИЯМИ И 7 МОСТОВ
     const RIVER_GX = 11;
     const RIVER_X = RIVER_GX * BLOCK_SIZE;
     const RIVER_WIDTH = 40;
@@ -468,16 +541,14 @@ function buildCityEnvironment(scene, renderer) {
     BRIDGE_GZ_LIST.forEach(gz => {
         const bz = gz * BLOCK_SIZE + BLOCK_SIZE / 2;
         const bridgeSpan = RIVER_WIDTH + 6;
-        const deck = new THREE.Mesh(new THREE.BoxGeometry(bridgeSpan, 0.44, 15.0), bridgeDeckMat);
-        deck.position.set(RIVER_X, 0.22, bz);
-        const centerLine = new THREE.Mesh(new THREE.BoxGeometry(bridgeSpan, 0.04, 0.24), new THREE.MeshBasicMaterial({ color: 0xeab308 }));
-        centerLine.position.set(RIVER_X, 0.45, bz);
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(bridgeSpan, 0.44, 15.0), bridgeDeckMat); deck.position.set(RIVER_X, 0.22, bz);
+        const centerLine = new THREE.Mesh(new THREE.BoxGeometry(bridgeSpan, 0.04, 0.24), new THREE.MeshBasicMaterial({ color: 0xeab308 })); centerLine.position.set(RIVER_X, 0.45, bz);
         const archL = new THREE.Mesh(archGeo, portalSteelMat); archL.position.set(RIVER_X, 0.44, bz - 7.8);
         const archR = new THREE.Mesh(archGeo, portalSteelMat); archR.position.set(RIVER_X, 0.44, bz + 7.8);
         scene.add(deck, centerLine, archL, archR);
     });
 
-    // 4. ОГОРОЖЕННАЯ 3D-СТРОЙКА С БАШЕННЫМ КРАНОМ
+    // 5. 3D-СТРОЙКА С БАШЕННЫМ КРАНОМ
     const SITE_GX = 4, SITE_GZ = 3;
     const siteX = SITE_GX * BLOCK_SIZE, siteZ = SITE_GZ * BLOCK_SIZE;
     const sitePad = new THREE.Mesh(new THREE.BoxGeometry(46, 0.25, 46), new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.9 }));
@@ -502,7 +573,7 @@ function buildCityEnvironment(scene, renderer) {
     const craneHook = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 16, 6), portalSteelMat); craneHook.position.set(siteX - 10, 35, siteZ + 6);
     scene.add(craneMast, craneJib, craneHook);
 
-    // 5. АЗС, СТО ТЮНИНГА И ВХОДЫ В КВАРТИРЫ / БИЗНЕСЫ
+    // 6. АЗС, СТО ТЮНИНГА И ВХОДЫ В КВАРТИРЫ / БИЗНЕСЫ
     const gasStations = new Array(
         { x: -BLOCK_SIZE, z: BLOCK_SIZE, name: 'АЗС Деловой Центр Сити' },
         { x: -7 * BLOCK_SIZE, z: -7 * BLOCK_SIZE, name: 'АЗС Лесной Квартал' },
@@ -522,8 +593,8 @@ function buildCityEnvironment(scene, renderer) {
         { x: 13 * BLOCK_SIZE, z: -6 * BLOCK_SIZE, name: 'СТО Речной Порт' }
     );
 
-    const roofOrangeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xf97316, emissiveIntensity: 0.35, roughness: 0.4 });
-    const roofBlueMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x0284c7, emissiveIntensity: 0.35, roughness: 0.35 });
+    const roofOrangeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xf97316, emissiveIntensity: 0.4, roughness: 0.4 });
+    const roofBlueMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x0284c7, emissiveIntensity: 0.4, roughness: 0.35 });
     const pumpMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
 
     gasStations.forEach(gs => {
@@ -555,19 +626,15 @@ function buildCityEnvironment(scene, renderer) {
         estateMarkers.push({ id: est.id, x: ex, z: ez, item: est });
     });
 
-    // 6. РЕАЛЬНЫЕ МАТЕРИАЛЫ ЗДАНИЙ С НАСТОЯЩИМ САМОСВЕЧЕНИЕМ ОКОН И НЕОНОВЫХ ВЫВЕСОК
+    // 7. МНОГОСОСТАВНЫЕ ЗДАНИЯ СО СВЕТЯЩИМИСЯ ОКНАМИ, КАРНИЗАМИ, ВЫВЕСКАМИ И 50 000+ ДЕТАЛЕЙ УЛИЦ
     function makeFacadeWithGlow(baseColor, glassDark, glassLit, frameColor) {
-        const fc = document.createElement('canvas');
-        fc.width = 256; fc.height = 512;
+        const fc = document.createElement('canvas'); fc.width = 256; fc.height = 512;
         const fctx = fc.getContext('2d');
-
-        const ec = document.createElement('canvas');
-        ec.width = 256; ec.height = 512;
+        const ec = document.createElement('canvas'); ec.width = 256; ec.height = 512;
         const ectx2 = ec.getContext('2d');
 
         fctx.fillStyle = baseColor; fctx.fillRect(0, 0, 256, 512);
         ectx2.fillStyle = '#000000'; ectx2.fillRect(0, 0, 256, 512);
-
         fctx.fillStyle = frameColor;
         for (let y = 0; y < 512; y += 32) fctx.fillRect(0, y, 256, 3);
 
@@ -579,13 +646,28 @@ function buildCityEnvironment(scene, renderer) {
                 const isLit = ((r * 7 + col * 13) % 4 === 0);
                 fctx.fillStyle = isLit ? glassLit : glassDark;
                 fctx.fillRect(wx, wy, wW, wH);
-                if (isLit) {
-                    ectx2.fillStyle = glassLit;
-                    ectx2.fillRect(wx, wy, wW, wH);
-                }
+                if (isLit) { ectx2.fillStyle = glassLit; ectx2.fillRect(wx, wy, wW, wH); }
             }
         }
         return { map: new THREE.CanvasTexture(fc), emissiveMap: new THREE.CanvasTexture(ec) };
+    }
+
+    function makeRoadSignTex(type) {
+        const sc = document.createElement('canvas'); sc.width = 128; sc.height = 128;
+        const sctx = sc.getContext('2d');
+        sctx.clearRect(0, 0, 128, 128);
+        if (type === '60') {
+            sctx.fillStyle = '#ffffff'; sctx.beginPath(); sctx.arc(64, 64, 56, 0, Math.PI * 2); sctx.fill();
+            sctx.strokeStyle = '#dc2626'; sctx.lineWidth = 14; sctx.stroke();
+            sctx.fillStyle = '#0f172a'; sctx.font = '900 48px Arial'; sctx.textAlign = 'center';
+            sctx.fillText('60', 64, 81);
+        } else {
+            sctx.fillStyle = '#2563eb'; sctx.fillRect(10, 10, 108, 108);
+            sctx.strokeStyle = '#ffffff'; sctx.lineWidth = 6; sctx.strokeRect(14, 14, 100, 100);
+            sctx.fillStyle = '#ffffff'; sctx.beginPath(); sctx.moveTo(64, 24); sctx.lineTo(104, 100); sctx.lineTo(24, 100); sctx.closePath(); sctx.fill();
+            sctx.fillStyle = '#0f172a'; sctx.fillRect(58, 52, 12, 34);
+        }
+        return new THREE.CanvasTexture(sc);
     }
 
     const fCity = makeFacadeWithGlow('#081020', '#1e3a8a', '#bae6fd', '#38bdf8');
@@ -595,24 +677,28 @@ function buildCityEnvironment(scene, renderer) {
     const fOffice = makeFacadeWithGlow('#1e293b', '#0284c7', '#e0f2fe', '#475569');
 
     const styles = new Array(
-        new THREE.MeshStandardMaterial({ map: fCity.map, emissiveMap: fCity.emissiveMap, emissive: 0x7dd3fc, emissiveIntensity: 0.9, metalness: 0.88, roughness: 0.14 }),
-        new THREE.MeshStandardMaterial({ map: fStalin.map, emissiveMap: fStalin.emissiveMap, emissive: 0xfef08a, emissiveIntensity: 0.85, roughness: 0.68 }),
-        new THREE.MeshStandardMaterial({ map: fPanel.map, emissiveMap: fPanel.emissiveMap, emissive: 0xfde68a, emissiveIntensity: 0.85, roughness: 0.62 }),
-        new THREE.MeshStandardMaterial({ map: fBrick.map, emissiveMap: fBrick.emissiveMap, emissive: 0xfed7aa, emissiveIntensity: 0.85, roughness: 0.72 }),
-        new THREE.MeshStandardMaterial({ map: fOffice.map, emissiveMap: fOffice.emissiveMap, emissive: 0x38bdf8, emissiveIntensity: 0.85, metalness: 0.55, roughness: 0.35 })
+        new THREE.MeshStandardMaterial({ map: fCity.map, emissiveMap: fCity.emissiveMap, emissive: 0x7dd3fc, emissiveIntensity: 0.95, metalness: 0.88, roughness: 0.14 }),
+        new THREE.MeshStandardMaterial({ map: fStalin.map, emissiveMap: fStalin.emissiveMap, emissive: 0xfef08a, emissiveIntensity: 0.88, roughness: 0.68 }),
+        new THREE.MeshStandardMaterial({ map: fPanel.map, emissiveMap: fPanel.emissiveMap, emissive: 0xfde68a, emissiveIntensity: 0.88, roughness: 0.62 }),
+        new THREE.MeshStandardMaterial({ map: fBrick.map, emissiveMap: fBrick.emissiveMap, emissive: 0xfed7aa, emissiveIntensity: 0.88, roughness: 0.72 }),
+        new THREE.MeshStandardMaterial({ map: fOffice.map, emissiveMap: fOffice.emissiveMap, emissive: 0x38bdf8, emissiveIntensity: 0.88, metalness: 0.55, roughness: 0.35 })
     );
 
-    // 7. СБОРКА 50 000+ ДЕТАЛЕЙ УЛИЦ ПО ВСЕМУ ГОРОДУ (ФОНАРИ, ПЛАФОНЫ, ВЫВЕСКИ, ОГРАЖДЕНИЯ, ЗНАКИ, КОНДИЦИОНЕРЫ, ДЕРЕВЬЯ)
     const instBuckets = new Array(new Array(), new Array(), new Array(), new Array(), new Array());
+    const corniceList = new Array();
     const sidewalkList = new Array();
+    const curbHList = new Array();
+    const curbVList = new Array();
     const treeTrunkList = new Array();
     const treeCrownList = new Array();
     const roofList = new Array();
 
-    // Массивы для 50 000+ уличных деталей
     const lampPoleList = new Array();
+    const lampArmList = new Array();
     const lampGlowList = new Array();
-    const guardRailList = new Array();
+    const signPoleList = new Array();
+    const sign60List = new Array();
+    const signPedList = new Array();
     const neonSignPinkList = new Array();
     const neonSignCyanList = new Array();
     const neonSignGoldList = new Array();
@@ -637,20 +723,22 @@ function buildCityEnvironment(scene, renderer) {
     }
 
     function queueBuilding(x, z, w, d, h, styleIdx, hasGableRoof, hasNeonSign) {
-        instBuckets[styleIdx].push({ x, y: h / 2 + 0.22, z, w, h, d });
-        if (hasGableRoof) roofList.push({ x, y: h + 1.8, z, w: w + 1.2, d: d + 1.2 });
+        instBuckets[styleIdx].push({ x, y: h / 2 + 0.24, z, w, h, d });
+        // Архитектурный парапет/карниз крыши и межэтажный пояс
+        corniceList.push({ x, y: h + 0.45, z, w: w + 0.7, d: d + 0.7 });
+        corniceList.push({ x, y: 4.1, z, w: w + 0.5, d: d + 0.5 });
 
-        // Добавляем наружные блоки кондиционеров и вентиляцию на фасады (детализация зданий)
+        if (hasGableRoof) roofList.push({ x, y: h + 1.9, z, w: w + 1.2, d: d + 1.2 });
+
         if (h > 14) {
-            acUnitList.push({ x: x + w / 2 + 0.2, y: 6.5, z: z - d * 0.2 });
-            acUnitList.push({ x: x + w / 2 + 0.2, y: 11.5, z: z + d * 0.2 });
-            acUnitList.push({ x: x - w / 2 - 0.2, y: 8.5, z: z });
+            acUnitList.push({ x: x + w / 2 + 0.22, y: 6.5, z: z - d * 0.22 });
+            acUnitList.push({ x: x + w / 2 + 0.22, y: 11.5, z: z + d * 0.22 });
+            acUnitList.push({ x: x - w / 2 - 0.22, y: 8.5, z: z });
         }
 
-        // Светящиеся неоновые вывески первых этажей
         if (hasNeonSign) {
             const pick = Math.abs(Math.round(x + z)) % 3;
-            const signObj = { x, y: 3.4, z: z + d / 2 + 0.25, w: Math.min(w * 0.65, 9.5) };
+            const signObj = { x, y: 3.4, z: z + d / 2 + 0.28, w: Math.min(w * 0.68, 9.5) };
             if (pick === 0) neonSignPinkList.push(signObj);
             else if (pick === 1) neonSignCyanList.push(signObj);
             else neonSignGoldList.push(signObj);
@@ -671,13 +759,15 @@ function buildCityEnvironment(scene, renderer) {
             if (gx < GRID_RADIUS && gz < GRID_RADIUS) {
                 const rx = cx + BLOCK_SIZE / 2, rz = cz + BLOCK_SIZE / 2;
                 roadNodes.push({ x: rx, z: rz, area: areaName, gx, gz });
-                if ((gx + gz) % 3 === 0 && Math.abs(rx - RIVER_X) > 16 && insideCity) {
-                    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 4.4, 6), portalSteelMat);
-                    pole.position.set(rx - 9.0, 2.2, rz - 9.0);
+                if ((gx + gz) % 2 === 0 && Math.abs(rx - RIVER_X) > 16) {
+                    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 4.6, 6), portalSteelMat);
+                    pole.position.set(rx - 9.2, 2.3, rz - 9.2);
+                    const box = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.85, 0.32), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+                    box.position.set(rx - 9.2, 4.2, rz - 9.2);
                     const bulbMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
-                    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 6, 6), bulbMat);
-                    bulb.position.set(rx - 9.0, 4.2, rz - 9.0);
-                    scene.add(pole, bulb);
+                    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 6, 6), bulbMat);
+                    bulb.position.set(rx - 9.2, 4.2, rz - 8.98);
+                    scene.add(pole, box, bulb);
                     trafficLights.push({ mat: bulbMat, x: rx, z: rz, isRed: false });
                 }
             }
@@ -685,19 +775,25 @@ function buildCityEnvironment(scene, renderer) {
             if (gx === RIVER_GX || onRing || (gx === SITE_GX && gz === SITE_GZ)) continue;
             sidewalkList.push({ x: cx, z: cz });
 
-            // На каждом квартале расставляем уличные фонари, столбики и ограждения (более 50 000 деталей!)
-            new Array(-23.8, 23.8).forEach(sx => {
+            // Объёмные гранитные бордюры по периметру каждого квартала
+            curbHList.push({ x: cx, z: cz - 24.75 }, { x: cx, z: cz + 24.75 });
+            curbVList.push({ x: cx - 24.75, z: cz }, { x: cx + 24.75, z: cz });
+
+            // Уличные фонари с кронштейнами, дорожные знаки и столбики
+            new Array(-24.0, 24.0).forEach(sx => {
                 new Array(-18, 0, 18).forEach(sz => {
                     lampPoleList.push({ x: cx + sx, z: cz + sz });
-                    lampGlowList.push({ x: cx + sx + (sx > 0 ? 0.5 : -0.5), z: cz + sz });
+                    lampArmList.push({ x: cx + sx + (sx > 0 ? 0.45 : -0.45), z: cz + sz });
+                    lampGlowList.push({ x: cx + sx + (sx > 0 ? 0.85 : -0.85), z: cz + sz });
                     bollardList.push({ x: cx + sx, z: cz + sz + 6 });
                     bollardList.push({ x: cx + sx, z: cz + sz - 6 });
                 });
-                guardRailList.push({ x: cx + sx, z: cz, rot: 0 });
             });
-            new Array(-23.8, 23.8).forEach(sz => {
-                guardRailList.push({ x: cx, z: cz + sz, rot: Math.PI / 2 });
-            });
+
+            // Дорожные знаки перед перекрёстками
+            signPoleList.push({ x: cx + 24.2, z: cz + 23.5 });
+            if ((gx + gz) % 2 === 0) sign60List.push({ x: cx + 24.2, z: cz + 23.5 });
+            else signPedList.push({ x: cx + 24.2, z: cz + 23.5 });
 
             if (gasStations.some(g => Math.hypot(g.x - cx, g.z - cz) < 14)) continue;
             if (tuningStations.some(t => Math.hypot(t.x - cx, t.z - cz) < 14)) continue;
@@ -744,13 +840,21 @@ function buildCityEnvironment(scene, renderer) {
         }
     }
 
-    // Батчинг всех 50 000+ объектов через InstancedMesh
     const dummy = new THREE.Object3D();
 
-    const swMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(49.5, 0.22, 49.5), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72, metalness: 0.15 }), sidewalkList.length);
+    // Тротуарная плитка и гранитные бордюры
+    const swMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(49.2, 0.22, 49.2), sidewalkPavingMat, sidewalkList.length);
+    swMesh.receiveShadow = true;
     sidewalkList.forEach((p, idx) => { dummy.position.set(p.x, 0.11, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); swMesh.setMatrixAt(idx, dummy.matrix); });
     scene.add(swMesh);
 
+    const chMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(50.0, 0.28, 0.45), graniteCurbMat, curbHList.length);
+    curbHList.forEach((p, idx) => { dummy.position.set(p.x, 0.14, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); chMesh.setMatrixAt(idx, dummy.matrix); });
+    const cvMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.45, 0.28, 50.0), graniteCurbMat, curbVList.length);
+    curbVList.forEach((p, idx) => { dummy.position.set(p.x, 0.14, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); cvMesh.setMatrixAt(idx, dummy.matrix); });
+    scene.add(chMesh, cvMesh);
+
+    // Здания + архитектурные карнизы
     const boxUnit = new THREE.BoxGeometry(1, 1, 1);
     instBuckets.forEach((list, sIdx) => {
         if (list.length === 0) return;
@@ -759,6 +863,12 @@ function buildCityEnvironment(scene, renderer) {
         list.forEach((b, idx) => { dummy.position.set(b.x, b.y, b.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(b.w, b.h, b.d); dummy.updateMatrix(); im.setMatrixAt(idx, dummy.matrix); });
         scene.add(im);
     });
+
+    if (corniceList.length > 0) {
+        const cm = new THREE.InstancedMesh(boxUnit, new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45 }), corniceList.length);
+        corniceList.forEach((b, idx) => { dummy.position.set(b.x, b.y, b.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(b.w, 0.45, b.d); dummy.updateMatrix(); cm.setMatrixAt(idx, dummy.matrix); });
+        scene.add(cm);
+    }
 
     if (roofList.length > 0) {
         const roofCone = new THREE.ConeGeometry(0.72, 1, 4).rotateY(Math.PI / 4);
@@ -777,25 +887,37 @@ function buildCityEnvironment(scene, renderer) {
         scene.add(tm, cm);
     }
 
-    // Отрисовка 50 000+ уличных деталей (фонари, плафоны, ограждения, столбики, кондиционеры и неоновые вывески)
+    // Уличные фонари, кронштейны, плафоны, дорожные знаки и столбики
     if (lampPoleList.length > 0) {
         const lpMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.11, 5.8, 6), portalSteelMat, lampPoleList.length);
-        const lgMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.85, 0.16, 0.28), new THREE.MeshBasicMaterial({ color: 0xfef08a }), lampGlowList.length);
+        const laMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.95, 0.08, 0.08), portalSteelMat, lampArmList.length);
+        const lgMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.55, 0.14, 0.24), new THREE.MeshBasicMaterial({ color: 0xfef08a }), lampGlowList.length);
         lampPoleList.forEach((p, idx) => { dummy.position.set(p.x, 2.9, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); lpMesh.setMatrixAt(idx, dummy.matrix); });
-        lampGlowList.forEach((p, idx) => { dummy.position.set(p.x, 5.8, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); lgMesh.setMatrixAt(idx, dummy.matrix); });
-        scene.add(lpMesh, lgMesh);
+        lampArmList.forEach((p, idx) => { dummy.position.set(p.x, 5.8, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); laMesh.setMatrixAt(idx, dummy.matrix); });
+        lampGlowList.forEach((p, idx) => { dummy.position.set(p.x, 5.75, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); lgMesh.setMatrixAt(idx, dummy.matrix); });
+        scene.add(lpMesh, laMesh, lgMesh);
+    }
+
+    if (signPoleList.length > 0) {
+        const spMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.05, 3.1, 6), portalSteelMat, signPoleList.length);
+        signPoleList.forEach((p, idx) => { dummy.position.set(p.x, 1.75, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); spMesh.setMatrixAt(idx, dummy.matrix); });
+        scene.add(spMesh);
+    }
+    if (sign60List.length > 0) {
+        const s60 = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.75, 0.75), new THREE.MeshBasicMaterial({ map: makeRoadSignTex('60'), transparent: true, side: THREE.DoubleSide }), sign60List.length);
+        sign60List.forEach((p, idx) => { dummy.position.set(p.x, 2.95, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); s60.setMatrixAt(idx, dummy.matrix); });
+        scene.add(s60);
+    }
+    if (signPedList.length > 0) {
+        const sped = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.75, 0.75), new THREE.MeshBasicMaterial({ map: makeRoadSignTex('ped'), transparent: true, side: THREE.DoubleSide }), signPedList.length);
+        signPedList.forEach((p, idx) => { dummy.position.set(p.x, 2.95, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); sped.setMatrixAt(idx, dummy.matrix); });
+        scene.add(sped);
     }
 
     if (bollardList.length > 0) {
         const bMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09, 0.1, 0.85, 6), portalSteelMat, bollardList.length);
         bollardList.forEach((p, idx) => { dummy.position.set(p.x, 0.62, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); bMesh.setMatrixAt(idx, dummy.matrix); });
         scene.add(bMesh);
-    }
-
-    if (guardRailList.length > 0) {
-        const grMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 0.55, 22), portalSteelMat, guardRailList.length);
-        guardRailList.forEach((p, idx) => { dummy.position.set(p.x, 0.52, p.z); dummy.rotation.set(0, p.rot, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); grMesh.setMatrixAt(idx, dummy.matrix); });
-        scene.add(grMesh);
     }
 
     if (acUnitList.length > 0) {
