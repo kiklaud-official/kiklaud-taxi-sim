@@ -739,11 +739,22 @@
     </div>
 </div>
 
-<script src="world.js"></script>
-<script src="game.js"></script>
-<script src="https://jsdelivr.net"></script>
-<script>eruda.init();</script>
+<script>
+window.addEventListener('error', function(e) {
+    var box = document.getElementById('err-overlay');
+    if (!box) {
+        box = document.createElement('div');
+        box.id = 'err-overlay';
+        box.style.cssText = 'position:fixed;top:10px;left:10px;right:10px;z-index:99999;background:rgba(185,28,28,0.95);color:#fff;padding:12px;border-radius:10px;font-family:monospace;font-size:12px;white-space:pre-wrap;';
+        document.body.appendChild(box);
+    }
+    box.textContent += 'ОШИБКА: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')\n';
+});
+</script>
+<script src="world.js?v=12"></script>
+<script src="game.js?v=12"></script>
 </body>
 </html>
+
 
         
