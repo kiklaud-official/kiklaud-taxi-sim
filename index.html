@@ -67,6 +67,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #050811; f
 .hud-right-tools { display: flex; gap: 6px; align-items: center; }
 .tool-btn { width: 42px; height: 42px; border-radius: 13px; border: 1px solid rgba(255,255,255,0.18); background: rgba(12, 19, 34, 0.88); color: #f8fafc; font-size: 16px; font-weight: 900; display: flex; align-items: center; justify-content: center; cursor: pointer; position: relative; }
 .tool-btn.phone-btn { background: linear-gradient(135deg, #facc15, #f59e0b); color: #090d16; border: none; }
+.tool-btn.ped-btn { background: linear-gradient(135deg, #0284c7, #0369a1); border-color: #7dd3fc; }
 .tool-badge { position: absolute; top: -4px; right: -4px; background: #ef4444; color: #fff; font-size: 10px; font-weight: 900; min-width: 17px; height: 17px; border-radius: 99px; display: flex; align-items: center; justify-content: center; padding: 0 4px; }
 
 .blinker-strip { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; gap: 6px; background: rgba(12,19,34,0.85); padding: 5px 8px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.14); }
@@ -77,12 +78,11 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #050811; f
 #mission-text.hidden { display: none; }
 #toast-alert { position: absolute; top: 104px; left: 50%; transform: translateX(-50%); background: rgba(22, 163, 74, 0.94); color: #fff; padding: 8px 16px; border-radius: 12px; font-size: 12px; font-weight: 900; display: none; z-index: 40; white-space: nowrap; }
 
-.context-action-bar { position: absolute; bottom: 118px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; z-index: 25; }
-.ctx-btn { padding: 10px 16px; border-radius: 13px; border: 1px solid rgba(255,255,255,0.28); background: rgba(15, 23, 42, 0.92); color: #fff; font-weight: 900; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.context-action-bar { position: absolute; top: 62px; right: max(12px, env(safe-area-inset-right)); display: flex; gap: 8px; align-items: center; z-index: 25; }
+.ctx-btn { padding: 9px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.28); background: rgba(15, 23, 42, 0.92); color: #fff; font-weight: 900; font-size: 11px; cursor: pointer; white-space: nowrap; }
 .ctx-btn.enter-bldg { background: linear-gradient(135deg, #22c55e, #16a34a); border-color: #86efac; display: none; }
 .ctx-btn.exit-bldg { background: linear-gradient(135deg, #ef4444, #dc2626); border-color: #fca5a5; display: none; }
-.ctx-btn.car-toggle { background: linear-gradient(135deg, #0284c7, #0369a1); border-color: #7dd3fc; }
-#tow-truck-btn { position: absolute; bottom: 168px; left: 50%; transform: translateX(-50%); background: #ef4444; color: #fff; border: 2px solid #fecaca; padding: 10px 18px; border-radius: 14px; font-weight: 900; font-size: 13px; display: none; cursor: pointer; }
+#tow-truck-btn { position: absolute; bottom: 130px; left: 50%; transform: translateX(-50%); background: #ef4444; color: #fff; border: 2px solid #fecaca; padding: 10px 18px; border-radius: 14px; font-weight: 900; font-size: 13px; display: none; cursor: pointer; }
 
 .hud-bottom-controls { position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); left: max(14px, env(safe-area-inset-left)); right: max(14px, env(safe-area-inset-right)); display: flex; justify-content: space-between; align-items: flex-end; }
 #buttons-steer { display: flex; gap: 10px; }
@@ -236,6 +236,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #050811; f
         </div>
 
         <div class="hud-right-tools hud-interactive">
+            <button class="tool-btn ped-btn" id="btn-toggle-vehicle" onclick="toggleVehicleOnFoot()" title="Выйти / Сесть в авто [F]">🚶</button>
             <button class="tool-btn phone-btn" onclick="togglePhone()" title="Смартфон [P]">📱<span class="tool-badge" id="orders-badge">0</span></button>
             <button class="tool-btn" onclick="cycleCamera()" title="Камера (G29 Кокпит)">🎥</button>
             <button class="tool-btn" onclick="openGameModal('modes')" title="Меню">☰</button>
@@ -249,7 +250,6 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #050811; f
     <div class="context-action-bar hud-interactive">
         <button class="ctx-btn enter-bldg" id="btn-enter-interior" onclick="enterNearbyInterior()">🚪 ВОЙТИ В ЗДАНИЕ [E]</button>
         <button class="ctx-btn exit-bldg" id="btn-exit-interior" onclick="exitCurrentInterior()">🚪 ВЫЙТИ НА УЛИЦУ [E]</button>
-        <button class="ctx-btn car-toggle" id="btn-toggle-vehicle" onclick="toggleVehicleOnFoot()">🚶 ВЫЙТИ ИЗ АВТО [F]</button>
     </div>
 
     <div class="hud-bottom-controls">
@@ -397,10 +397,10 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #050811; f
 
         <div id="msec-modes" class="m-sec">
             <div class="opt-card selected" id="mode-career" onclick="setGameMode('career')">
-                <div><strong>КАРЬЕРА ГРАЖДАНИНА RP</strong><div style="font-size:11px; color:#94a3b8;">Выходите из авто [F], заходите в здания [E], аэропорт, госпиталь и галерею</div></div>
+                <div><strong>КАРЬЕРА ГРАЖДАНИНА RP</strong><div style="font-size:11px; color:#94a3b8;">Выходите из авто [🚶], заходите в здания [E], аэропорт, госпиталь и галерею</div></div>
             </div>
             <div class="opt-card" id="mode-freeroam" onclick="setGameMode('freeroam')">
-                <div><strong>СВОБОДНОЕ ИССЛЕДОВАНИЕ</strong><div style="font-size:11px; color:#94a3b8;">Огромный мир 30×30 км, небоскрёбы, стадионы и трюковые трамплины</div></div>
+                <div><strong>СВОБОДНОЕ ИССЛЕДОВАНИЕ</strong><div style="font-size:11px; color:#94a3b8;">Открытый мир, небоскрёбы, стадионы и трюковые трамплины</div></div>
             </div>
             <div class="opt-card" id="mode-timeattack" onclick="setGameMode('timeattack')">
                 <div><strong>ЧЕКПОИНТЫ НА ВРЕМЯ</strong><div style="font-size:11px; color:#94a3b8;">Скоростные заезды по шоссе</div></div>
@@ -476,20 +476,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #050811; f
     </div>
 </div>
 
-<script>
-window.addEventListener('error', function(e) {
-    var box = document.getElementById('err-overlay');
-    if (!box) {
-        box = document.createElement('div');
-        box.id = 'err-overlay';
-        box.style.cssText = 'position:fixed;top:10px;left:10px;right:10px;z-index:99999;background:rgba(185,28,28,0.95);color:#fff;padding:12px;border-radius:10px;font-family:monospace;font-size:12px;white-space:pre-wrap;';
-        document.body.appendChild(box);
-    }
-    box.textContent += 'ОШИБКА: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')\n';
-});
-</script>
-<script src="data.js?v=31"></script>
-<script src="world.js?v=31"></script>
-<script src="game.js?v=31"></script>
+<script src="https://cloudflare.com" defer></script>
+<script src="data.js?v=33" defer></script>
+<script src="world.js?v=33" defer></script>
+<script src="game.js?v=33" defer></script>
 </body>
 </html>
