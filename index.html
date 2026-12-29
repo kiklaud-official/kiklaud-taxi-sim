@@ -1,667 +1,275 @@
+
 <!DOCTYPE html>
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Kiklaud Taxi — Ночной мегаполис</title>
+  <title>Kiklaud RP — Столичная игровая экосистема</title>
   <link rel="manifest" href="manifest.json" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
-    body { overflow: hidden; background: #070b14; color: #f8fafc; user-select: none; touch-action: none; }
+    body {
+      background: radial-gradient(circle at top right, #172554 0%, #090d16 48%, #05080f 100%);
+      color: #f8fafc; min-height: 100vh; padding-bottom: 40px;
+    }
 
-    /* Левый верхний угол: Радар + Статус заказа */
-    #top-left {
-      position: fixed; top: 10px; left: 10px; display: flex; align-items: flex-start; gap: 10px; z-index: 10; pointer-events: none;
+    /* Шапка профиля */
+    header {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(9, 13, 22, 0.85); backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
     }
-    #radar-wrap {
-      width: 96px; height: 96px; border-radius: 50%; overflow: hidden;
-      border: 2px solid #facc15; background: #0b1120;
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65); flex-shrink: 0;
+    .logo-wrap { display: flex; align-items: center; gap: 10px; }
+    .logo-badge {
+      width: 38px; height: 38px; border-radius: 12px;
+      background: linear-gradient(135deg, #38bdf8, #2563eb);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 900; font-size: 18px; color: #fff; box-shadow: 0 4px 16px rgba(56, 189, 248, 0.4);
     }
-    #radar { width: 100%; height: 100%; display: block; }
+    .logo-text h1 { font-size: 16px; font-weight: 900; letter-spacing: 0.5px; color: #f8fafc; }
+    .logo-text p { font-size: 11px; color: #38bdf8; font-weight: 600; }
 
-    .hud-card {
-      background: rgba(11, 17, 32, 0.85); backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 14px;
-      padding: 8px 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.5); pointer-events: auto;
+    .wallet-pill {
+      background: rgba(22, 163, 74, 0.16); border: 1px solid rgba(74, 222, 128, 0.35);
+      border-radius: 12px; padding: 6px 12px; text-align: right;
     }
-    .title-tag { font-size: 12px; font-weight: 900; color: #facc15; letter-spacing: 0.6px; text-transform: uppercase; }
-    .order-status { font-size: 12px; color: #f1f5f9; font-weight: 600; margin-top: 2px; max-width: 210px; }
-    .karma-line { font-size: 11px; color: #38bdf8; margin-top: 3px; }
+    .wallet-money { font-size: 15px; font-weight: 800; color: #4ade80; }
+    .wallet-sub { font-size: 10px; color: #cbd5e1; }
 
-    /* Правый верхний угол: Баланс и кнопки */
-    #top-right {
-      position: fixed; top: 10px; right: 10px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; z-index: 10;
-    }
-    .money-box { text-align: right; min-width: 150px; }
-    .money-val { font-size: 17px; font-weight: 800; color: #4ade80; }
-    .lvl-line { font-size: 11px; color: #94a3b8; }
+    .container { max-width: 960px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 18px; }
 
-    .menu-row { display: flex; gap: 6px; }
-    .top-btn {
-      background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(250, 204, 21, 0.4);
-      color: #fff; border-radius: 10px; padding: 6px 10px; font-size: 11px; font-weight: 700; cursor: pointer;
+    /* Полоса прогресса и репутации */
+    .profile-bar {
+      background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px; padding: 14px 16px; display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px;
     }
-    .top-btn:active { transform: scale(0.95); }
+    .stat-item span { display: block; font-size: 11px; color: #94a3b8; }
+    .stat-item strong { font-size: 15px; color: #f8fafc; font-weight: 800; }
+    .stat-item strong.accent { color: #facc15; }
 
-    /* Спидометр и тариф */
-    #dash {
-      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
-      background: rgba(11, 17, 32, 0.88); border: 1px solid rgba(250, 204, 21, 0.35);
-      border-radius: 16px; padding: 6px 18px; display: flex; align-items: center; gap: 14px; z-index: 10;
-    }
-    .speed-num { font-size: 24px; font-weight: 900; color: #38bdf8; line-height: 1; }
-    .speed-lbl { font-size: 9px; color: #94a3b8; text-align: center; }
-    .fare-box { border-left: 1px solid rgba(255,255,255,0.12); padding-left: 12px; }
-    .fare-val { font-size: 15px; font-weight: 800; color: #facc15; }
-    .fare-lbl { font-size: 10px; color: #94a3b8; }
+    /* Секции */
+    .sec-title { font-size: 15px; font-weight: 800; color: #e2e8f0; display: flex; justify-content: space-between; align-items: center; }
+    .sec-title small { font-size: 11px; color: #64748b; font-weight: 500; }
 
-    /* Сенсорное управление авто */
-    #steer-zone {
-      position: fixed; bottom: 18px; left: 18px; display: flex; gap: 12px; z-index: 10;
+    /* Сетка игр / симуляторов */
+    .games-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px;
     }
-    .pedal-btn {
-      width: 66px; height: 66px; border-radius: 18px; border: 2px solid rgba(255,255,255,0.22);
-      background: rgba(30, 41, 59, 0.85); color: #fff; font-size: 22px; font-weight: 900;
-      display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 16px rgba(0,0,0,0.45);
+    .game-card {
+      background: rgba(17, 24, 39, 0.85); border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 18px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+      position: relative; overflow: hidden; transition: transform 0.15s ease, border-color 0.15s ease;
     }
-    .pedal-btn:active { transform: scale(0.92); background: #334155; }
+    .game-card:active { transform: scale(0.98); }
+    .game-card.featured { border-color: rgba(56, 189, 248, 0.5); background: linear-gradient(145deg, rgba(14, 116, 144, 0.25), rgba(17, 24, 39, 0.92)); }
+    .game-card.soon { opacity: 0.72; }
 
-    #pedals-right {
-      position: fixed; bottom: 18px; right: 18px; display: flex; gap: 10px; align-items: flex-end; z-index: 10;
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .game-icon {
+      width: 44px; height: 44px; border-radius: 12px; background: rgba(255,255,255,0.07);
+      display: flex; align-items: center; justify-content: center; font-size: 24px;
     }
-    #btn-brake { background: rgba(220, 38, 38, 0.88); font-size: 12px; }
-    #btn-gas { background: rgba(22, 163, 74, 0.9); height: 78px; font-size: 13px; }
+    .badge {
+      font-size: 10px; font-weight: 800; padding: 4px 8px; border-radius: 99px; text-transform: uppercase;
+    }
+    .badge.live { background: rgba(34, 197, 94, 0.2); color: #4ade80; border: 1px solid rgba(74, 222, 128, 0.35); }
+    .badge.wip { background: rgba(250, 204, 21, 0.18); color: #facc15; border: 1px solid rgba(250, 204, 21, 0.3); }
 
-    /* Всплывающее окно (Таксопарк и Секретные пассажиры) */
-    #modal {
-      display: none; position: fixed; inset: 0; background: rgba(4, 7, 15, 0.82);
-      backdrop-filter: blur(6px); align-items: center; justify-content: center; z-index: 30; padding: 14px;
+    .game-info h3 { font-size: 16px; font-weight: 800; color: #f8fafc; margin-bottom: 4px; }
+    .game-info p { font-size: 12px; color: #94a3b8; line-height: 1.4; }
+
+    .play-btn {
+      width: 100%; padding: 11px; border: none; border-radius: 12px;
+      background: #2563eb; color: #fff; font-size: 13px; font-weight: 800;
+      cursor: pointer; text-align: center; text-decoration: none; display: block;
     }
-    .modal-box {
-      background: #111827; border: 1px solid rgba(250, 204, 21, 0.3);
-      border-radius: 18px; width: 100%; max-width: 440px; max-height: 86vh;
-      display: flex; flex-direction: column; overflow: hidden;
+    .play-btn.gold { background: linear-gradient(135deg, #facc15, #eab308); color: #0f172a; }
+    .play-btn.cyan { background: linear-gradient(135deg, #0284c7, #2563eb); }
+    .play-btn.disabled { background: #1e293b; color: #64748b; pointer-events: none; }
+
+    /* Пульс города (Слухи и бонус дня) */
+    .pulse-box {
+      background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(192, 132, 252, 0.3);
+      border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;
     }
-    .modal-head {
-      padding: 12px 16px; background: #1e293b; display: flex; justify-content: space-between; align-items: center;
+    .pulse-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .pulse-text { font-size: 12px; color: #e2e8f0; }
+    .pulse-text b { color: #c084fc; }
+    .mini-btn {
+      background: #7e22ce; color: #fff; border: none; border-radius: 10px;
+      padding: 8px 12px; font-size: 11px; font-weight: 700; cursor: pointer;
     }
-    .modal-head h3 { font-size: 15px; font-weight: 800; color: #facc15; }
-    .close-btn { background: none; border: none; color: #94a3b8; font-size: 22px; cursor: pointer; }
-    .modal-body { padding: 14px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
-    .card {
-      background: rgba(30, 41, 59, 0.7); border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 12px; padding: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
-    }
-    .card h4 { font-size: 13px; font-weight: 700; }
-    .card p { font-size: 11px; color: #94a3b8; margin-top: 2px; }
-    .btn {
-      background: #2563eb; color: #fff; border: none; border-radius: 10px;
-      padding: 8px 12px; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap;
-    }
-    .btn.yellow { background: #facc15; color: #0f172a; }
-    .btn.green { background: #16a34a; }
+    .mini-btn:disabled { background: #334155; color: #94a3b8; }
   </style>
 </head>
 <body>
-  <div id="top-left">
-    <div id="radar-wrap"><canvas id="radar" width="160" height="160"></canvas></div>
-    <div class="hud-card">
-      <div class="title-tag">🚕 KIKLAUD TAXI</div>
-      <div class="order-status" id="ui-status">⏳ Загрузка 3D-города...</div>
-      <div class="karma-line" id="ui-karma">Репутация: 0 (Новичок)</div>
-    </div>
-  </div>
-
-  <div id="top-right">
-    <div class="hud-card money-box">
-      <div class="money-val" id="ui-money">15 000 ₽</div>
-      <div class="lvl-line" id="ui-lvl">Уровень 1 • Рейсов: 0</div>
-    </div>
-    <div class="menu-row">
-      <button class="top-btn" onclick="openGarage()">🚘 Таксопарк</button>
-      <button class="top-btn" onclick="newOrder()">📲 Новый заказ</button>
-    </div>
-  </div>
-
-  <div id="dash">
-    <div>
-      <div class="speed-num" id="ui-speed">0</div>
-      <div class="speed-lbl">КМ/Ч</div>
-    </div>
-    <div class="fare-box">
-      <div class="fare-val" id="ui-fare">Ожидание</div>
-      <div class="fare-lbl" id="ui-dist">Нажмите «Новый заказ»</div>
-    </div>
-  </div>
-
-  <div id="steer-zone">
-    <button class="pedal-btn" id="btn-left">◀</button>
-    <button class="pedal-btn" id="btn-right">▶</button>
-  </div>
-
-  <div id="pedals-right">
-    <button class="pedal-btn" id="btn-brake">ТОРМ</button>
-    <button class="pedal-btn" id="btn-gas">ГАЗ</button>
-  </div>
-
-  <div id="modal">
-    <div class="modal-box">
-      <div class="modal-head">
-        <h3 id="modal-title">Таксопарк</h3>
-        <button class="close-btn" onclick="closeModal()">&times;</button>
+  <header>
+    <div class="logo-wrap">
+      <div class="logo-badge">K</div>
+      <div class="logo-text">
+        <h1>KIKLAUD RP</h1>
+        <p>Столичная игровая вселенная</p>
       </div>
-      <div class="modal-body" id="modal-body"></div>
     </div>
-  </div>
+    <div class="wallet-pill">
+      <div class="wallet-money" id="hub-money">15 000 ₽</div>
+      <div class="wallet-sub">Единый счёт экосистемы</div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Единый профиль игрока -->
+    <section class="profile-bar">
+      <div class="stat-item">
+        <span>Уровень гражданина</span>
+        <strong id="hub-lvl">1 ур. (0/100 XP)</strong>
+      </div>
+      <div class="stat-item">
+        <span>Индекс репутации</span>
+        <strong class="accent" id="hub-karma">0 • Новичок</strong>
+      </div>
+      <div class="stat-item">
+        <span>Автопарк в гараже</span>
+        <strong id="hub-cars">1 авто</strong>
+      </div>
+      <div class="stat-item">
+        <span>Недвижимость и офисы</span>
+        <strong id="hub-realty">0 объектов</strong>
+      </div>
+    </section>
+
+    <!-- Живой Пульс Мегаполиса -->
+    <section class="pulse-box">
+      <div class="pulse-row">
+        <div class="pulse-text" id="pulse-news">📡 <b>Пульс Города:</b> В Киклауд-Сити повышенный спрос на ночное такси и VIP-трансферы.</div>
+        <button class="mini-btn" id="btn-daily" onclick="claimDailyBonus()">🎁 Забрать бонус дня (+2 500 ₽)</button>
+      </div>
+    </section>
+
+    <!-- Витрина режимов и симуляторов -->
+    <div class="sec-title">
+      <span>🎮 Режимы и симуляторы</span>
+      <small>Общий баланс и прогресс во всех играх</small>
+    </div>
+
+    <section class="games-grid">
+      <!-- 1. Открытый мир Kiklaud RP -->
+      <article class="game-card featured">
+        <div>
+          <div class="card-top">
+            <div class="game-icon">🏙️</div>
+            <span class="badge live">Открытый мир</span>
+          </div>
+          <div class="game-info" style="margin-top: 10px;">
+            <h3>Kiklaud RP: Мегаполис</h3>
+            <p>Большая карта на 5 городов в духе Москвы (Сити, Сев. Тушино, Ново-Стальск, Загородный Посад, Аэропорт). Квартиры, офисы, автосалон и навигатор в телефоне.</p>
+          </div>
+        </div>
+        <a href="rp.html" class="play-btn cyan">Войти в Мегаполис →</a>
+      </article>
+
+      <!-- 2. Симулятор Такси -->
+      <article class="game-card">
+        <div>
+          <div class="card-top">
+            <div class="game-icon">🚕</div>
+            <span class="badge live">Доступно</span>
+          </div>
+          <div class="game-info" style="margin-top: 10px;">
+            <h3>Kiklaud Taxi: Ночной Проспект</h3>
+            <p>Реалистичный симулятор таксиста с живым трафиком, радаром, секретными пассажирами, кармой вождения и таксопарком от Vesta до G-63.</p>
+          </div>
+        </div>
+        <a href="taxi.html" class="play-btn gold">Выйти на смену →</a>
+      </article>
+
+      <!-- 3. Симулятор Аэропорта (Следующий модуль) -->
+      <article class="game-card soon">
+        <div>
+          <div class="card-top">
+            <div class="game-icon">✈️</div>
+            <span class="badge wip">В разработке</span>
+          </div>
+          <div class="game-info" style="margin-top: 10px;">
+            <h3>Аэропорт «Внуково-Киклауд»</h3>
+            <p>Управление перроном, VIP-трансферы от трапа самолёта, диспетчерская вышка и грузовые авиарейсы.</p>
+          </div>
+        </div>
+        <span class="play-btn disabled">Скоро открытие</span>
+      </article>
+
+      <!-- 4. Симулятор Курьера и Автобусного депо -->
+      <article class="game-card soon">
+        <div>
+          <div class="card-top">
+            <div class="game-icon">🚌</div>
+            <span class="badge wip">В разработке</span>
+          </div>
+          <div class="game-info" style="margin-top: 10px;">
+            <h3>МосГорТранс и Экспресс-Курьер</h3>
+            <p>Междугородние автобусные рейсы из депо Ново-Стальска по расписанию и скоростная доставка по дворам.</p>
+          </div>
+        </div>
+        <span class="play-btn disabled">Скоро открытие</span>
+      </article>
+    </section>
+  </main>
 
   <script>
     (function () {
-      var statusEl = document.getElementById('ui-status');
-      var cdns = [
-        'https://' + 'cloudflare.com',
-        'https://' + 'cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js',
-        'https://' + 'unpkg.com'
-      ];
-
-      function loadThree(i) {
-        if (window.THREE) { initGame(); return; }
-        if (i >= cdns.length) { statusEl.innerText = '❌ Ошибка сети (Three.js)'; return; }
-        var s = document.createElement('script');
-        s.src = cdns[i];
-        s.onload = function () { window.THREE ? initGame() : loadThree(i + 1); };
-        s.onerror = function () { loadThree(i + 1); };
-        document.body.appendChild(s);
-      }
-      loadThree(0);
-
-      function initGame() {
-        // --- 1. ОБЩИЙ ПРОФИЛЬ KIKLAUD RP (СИНХРОНИЗИРОВАН С ОСНОВНОЙ ИГРОЙ) ---
-        var defaultSave = {
-          money: 15000, level: 1, xp: 0, karma: 0,
-          ownedCars: ['lada_vesta'], activeCarId: 'lada_vesta',
-          stats: { jobsDone: 0 }
-        };
-        var state = Object.assign({}, defaultSave, JSON.parse(localStorage.getItem('kiklaud_rp_save') || '{}'));
-        if (!state.stats) state.stats = { jobsDone: 0 };
-
-        function save() {
-          localStorage.setItem('kiklaud_rp_save', JSON.stringify(state));
-          document.getElementById('ui-money').innerText = state.money.toLocaleString() + ' ₽';
-          document.getElementById('ui-lvl').innerText = 'Уровень ' + state.level + ' • Рейсов: ' + state.stats.jobsDone;
-          var kTitle = state.karma >= 20 ? 'Легенда Столицы' : (state.karma <= -15 ? 'Ночной Гонщик' : 'Водитель');
-          document.getElementById('ui-karma').innerText = 'Карма: ' + state.karma + ' (' + kTitle + ')';
-        }
-        save();
-
-        var CARS = [
-          { id: 'lada_vesta', name: 'Vesta Эконом Такси', price: 12000, maxSpd: 54, accel: 30, color: 0xf8fafc, mult: 1.0 },
-          { id: 'kia_k5', name: 'K5 Комфорт+ (Жёлтый)', price: 28000, maxSpd: 68, accel: 38, color: 0xfacc15, mult: 1.35 },
-          { id: 'bmw_m5', name: 'M5 Business Black', price: 95000, maxSpd: 92, accel: 55, color: 0x1e293b, mult: 1.8 },
-          { id: 'g_class', name: 'G-63 VIP Кортеж', price: 160000, maxSpd: 82, accel: 48, color: 0x090d16, mult: 2.3 }
-        ];
-
-        // --- 2. НОЧНАЯ СТОЛИЧНАЯ СЦЕНА ---
-        var scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x0b1324);
-        scene.fog = new THREE.FogExp2(0x0b1324, 0.0042);
-
-        var camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 420);
-        var renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
-        document.body.appendChild(renderer.domElement);
-
-        scene.add(new THREE.HemisphereLight(0x93c5fd, 0x0f172a, 1.1));
-        var moonLight = new THREE.DirectionalLight(0xe0f2fe, 0.9);
-        moonLight.position.set(80, 140, 60);
-        scene.add(moonLight);
-
-        // Текстура дороги
-        function makeRoadTex() {
-          var c = document.createElement('canvas'); c.width = 256; c.height = 256;
-          var ctx = c.getContext('2d');
-          ctx.fillStyle = '#181c24'; ctx.fillRect(0, 0, 256, 256);
-          ctx.fillStyle = '#facc15'; ctx.fillRect(125, 0, 6, 256);
-          ctx.fillStyle = '#e2e8f0'; ctx.fillRect(10, 0, 4, 256); ctx.fillRect(242, 0, 4, 256);
-          for (var y = 10; y < 256; y += 48) {
-            ctx.fillRect(65, y, 3, 24); ctx.fillRect(188, y, 3, 24);
-          }
-          var t = new THREE.CanvasTexture(c);
-          t.wrapS = t.wrapT = THREE.RepeatWrapping;
-          return t;
-        }
-
-        // Текстура ночных окон небоскрёбов
-        function makeWinTex(accent) {
-          var c = document.createElement('canvas'); c.width = 128; c.height = 128;
-          var ctx = c.getContext('2d');
-          ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, 128, 128);
-          for (var y = 8; y < 120; y += 16) {
-            for (var x = 8; x < 120; x += 16) {
-              ctx.fillStyle = Math.random() > 0.45 ? accent : '#1e293b';
-              ctx.fillRect(x, y, 10, 10);
-            }
-          }
-          var t = new THREE.CanvasTexture(c);
-          t.wrapS = t.wrapT = THREE.RepeatWrapping;
-          return t;
-        }
-
-        var ground = new THREE.Mesh(
-          new THREE.PlaneGeometry(2400, 2400),
-          new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9 })
-        );
-        ground.rotation.x = -Math.PI / 2;
-        scene.add(ground);
-
-        // Сетка столичных проспектов (шаг 220м, от -880 до +880)
-        var GRID = [-880, -660, -440, -220, 0, 220, 440, 660, 880];
-        var roadTex = makeRoadTex();
-        var roadMat = new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.75 });
-        var colliders = [];
-
-        GRID.forEach(function (coord) {
-          var rH = new THREE.Mesh(new THREE.PlaneGeometry(2000, 22), roadMat);
-          rH.rotation.x = -Math.PI / 2; rH.rotation.z = Math.PI / 2;
-          rH.position.set(0, 0.04, coord);
-          scene.add(rH);
-
-          var rV = new THREE.Mesh(new THREE.PlaneGeometry(22, 2000), roadMat);
-          rV.rotation.x = -Math.PI / 2;
-          rV.position.set(coord, 0.05, 0);
-          scene.add(rV);
-        });
-        roadTex.repeat.set(1, 90);
-
-        // Застройка кварталов небоскрёбами и жилыми домами
-        var matBlue = new THREE.MeshStandardMaterial({ map: makeWinTex('#38bdf8'), roughness: 0.3 });
-        var matGold = new THREE.MeshStandardMaterial({ map: makeWinTex('#fde047'), roughness: 0.4 });
-        var matPurple = new THREE.MeshStandardMaterial({ map: makeWinTex('#c084fc'), roughness: 0.3 });
-
-        for (var ix = 0; ix < GRID.length - 1; ix++) {
-          for (var iz = 0; iz < GRID.length - 1; iz++) {
-            var cx = (GRID[ix] + GRID[ix + 1]) / 2;
-            var cz = (GRID[iz] + GRID[iz + 1]) / 2;
-            var isCenter = Math.abs(cx) < 350 && Math.abs(cz) < 350;
-            var h = isCenter ? (55 + Math.random() * 85) : (22 + Math.random() * 35);
-            var w = 135, d = 135;
-            var mat = isCenter ? (Math.random() > 0.5 ? matBlue : matPurple) : matGold;
-
-            var b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-            b.position.set(cx, h / 2, cz);
-            scene.add(b);
-            colliders.push({ minX: cx - w / 2 - 1.5, maxX: cx + w / 2 + 1.5, minZ: cz - d / 2 - 1.5, maxZ: cz + d / 2 + 1.5 });
-          }
-        }
-
-        // --- 3. ДЕТАЛИЗИРОВАННАЯ МАШИНА ИГРОКА ---
-        var playerCar = new THREE.Group();
-        var wheels = [];
-        function buildPlayerCar() {
-          while (playerCar.children.length) playerCar.remove(playerCar.children[0]);
-          wheels = [];
-          var cData = CARS.find(function (c) { return c.id === state.activeCarId; }) || CARS[0];
-
-          var body = new THREE.Mesh(
-            new THREE.BoxGeometry(2.1, 0.78, 4.6),
-            new THREE.MeshStandardMaterial({ color: cData.color, roughness: 0.2, metalness: 0.7 })
-          );
-          body.position.y = 0.8;
-
-          var cabin = new THREE.Mesh(
-            new THREE.BoxGeometry(1.85, 0.65, 2.4),
-            new THREE.MeshStandardMaterial({ color: 0x050811, roughness: 0.1, metalness: 0.9 })
-          );
-          cabin.position.set(0, 1.48, -0.15);
-
-          // Светящийся плафон ТАКСИ на крыше
-          var sign = new THREE.Mesh(
-            new THREE.BoxGeometry(0.75, 0.22, 0.3),
-            new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xfacc15, emissiveIntensity: 1 })
-          );
-          sign.position.set(0, 1.9, -0.1);
-
-          // Фары и задние фонари
-          var hlMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-          var tlMat = new THREE.MeshBasicMaterial({ color: 0xff2222 });
-          [-0.7, 0.7].forEach(function (lx) {
-            var fl = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.2, 0.1), hlMat);
-            fl.position.set(lx, 0.8, 2.32);
-            var rl = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.2, 0.1), tlMat);
-            rl.position.set(lx, 0.85, -2.32);
-            playerCar.add(fl, rl);
-          });
-
-          var wGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.3, 12);
-          wGeo.rotateZ(Math.PI / 2);
-          var wMat = new THREE.MeshStandardMaterial({ color: 0x090d16 });
-          [[-1.08, 1.4], [1.08, 1.4], [-1.08, -1.4], [1.08, -1.4]].forEach(function (p) {
-            var wm = new THREE.Mesh(wGeo, wMat);
-            wm.position.set(p[0], 0.42, p[1]);
-            playerCar.add(wm);
-            wheels.push(wm);
-          });
-
-          playerCar.add(body, cabin, sign);
-          return cData;
-        }
-        var currentCarData = buildPlayerCar();
-        scene.add(playerCar);
-
-        // --- 4. ЖИВОЙ ТРАФИК НА ДОРОГАХ ---
-        var traffic = [];
-        var trafficColors = [0xef4444, 0x3b82f6, 0x10b981, 0xe2e8f0, 0xf97316];
-        for (var t = 0; t < 28; t++) {
-          var tGroup = new THREE.Group();
-          var tBody = new THREE.Mesh(
-            new THREE.BoxGeometry(2.0, 1.2, 4.3),
-            new THREE.MeshStandardMaterial({ color: trafficColors[t % trafficColors.length], roughness: 0.4 })
-          );
-          tBody.position.y = 0.85;
-          var tHead = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.2, 0.1), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
-          tHead.position.set(0, 0.75, 2.16);
-          tGroup.add(tBody, tHead);
-
-          var isVertical = t % 2 === 0;
-          var lane = GRID[Math.floor(Math.random() * GRID.length)];
-          var dir = Math.random() > 0.5 ? 1 : -1;
-          if (isVertical) {
-            tGroup.position.set(lane + dir * 4.5, 0, (Math.random() - 0.5) * 1600);
-            tGroup.rotation.y = dir > 0 ? 0 : Math.PI;
-          } else {
-            tGroup.position.set((Math.random() - 0.5) * 1600, 0, lane - dir * 4.5);
-            tGroup.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
-          }
-          scene.add(tGroup);
-          traffic.push({ mesh: tGroup, speed: 18 + Math.random() * 14 });
-        }
-
-        // --- 5. ЗАКАЗЫ ТАКСИ И СЕКРЕТНЫЕ ПАССАЖИРЫ ---
-        var order = { stage: 'idle', x: 0, z: 0, fare: 0, isSecret: false, crashes: 0 };
-
-        var beacon = new THREE.Mesh(
-          new THREE.CylinderGeometry(4.5, 4.5, 0.3, 24),
-          new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.85 })
-        );
-        beacon.visible = false;
-        scene.add(beacon);
-
-        var arrow = new THREE.Mesh(
-          new THREE.ConeGeometry(0.55, 1.4, 4),
-          new THREE.MeshBasicMaterial({ color: 0xfacc15 })
-        );
-        arrow.rotation.x = Math.PI / 2;
-        arrow.visible = false;
-        scene.add(arrow);
-
-        function randomRoadPoint(minDist) {
-          for (var k = 0; k < 30; k++) {
-            var gx = GRID[Math.floor(Math.random() * GRID.length)];
-            var gz = GRID[Math.floor(Math.random() * GRID.length)];
-            if (Math.hypot(gx - playerCar.position.x, gz - playerCar.position.z) > minDist) {
-              return { x: gx, z: gz };
-            }
-          }
-          return { x: 220, z: 220 };
-        }
-
-        window.newOrder = function () {
-          var pt = randomRoadPoint(220);
-          order.stage = 'pickup';
-          order.x = pt.x; order.z = pt.z;
-          order.crashes = 0;
-          order.isSecret = (state.stats.jobsDone + 1) % 3 === 0; // Каждый 3-й заказ — секретный пассажир!
-          beacon.position.set(pt.x, 0.15, pt.z);
-          beacon.material.color.setHex(order.isSecret ? 0xc084fc : 0xfacc15);
-          beacon.visible = true;
-          arrow.material.color.setHex(order.isSecret ? 0xc084fc : 0xfacc15);
-          arrow.visible = true;
-          document.getElementById('ui-status').innerText = order.isSecret
-            ? '🕵️ Аномальный вызов! Заберите тайного клиента'
-            : '🟡 Подача машины к пассажиру';
-        };
-
-        function handleOrderArrival() {
-          if (order.stage === 'pickup') {
-            var dest = randomRoadPoint(440);
-            var dist = Math.hypot(dest.x - playerCar.position.x, dest.z - playerCar.position.z);
-            order.stage = 'dropoff';
-            order.x = dest.x; order.z = dest.z;
-            order.fare = Math.round((1500 + dist * 4.5) * currentCarData.mult * (order.isSecret ? 1.8 : 1.0));
-            beacon.position.set(dest.x, 0.15, dest.z);
-            beacon.material.color.setHex(0x4ade80);
-            arrow.material.color.setHex(0x4ade80);
-            document.getElementById('ui-status').innerText = order.isSecret
-              ? '🕵️ Тайный рейс: везите клиента без лишних аварий!'
-              : '🟢 Везём пассажира в точку назначения';
-          } else if (order.stage === 'dropoff') {
-            order.stage = 'idle';
-            beacon.visible = false;
-            arrow.visible = false;
-            carSpeed = 0;
-
-            var cleanBonus = order.crashes === 0 ? 1.3 : 1.0;
-            var finalPay = Math.round(order.fare * cleanBonus);
-            state.money += finalPay;
-            state.stats.jobsDone += 1;
-            state.xp += 45;
-            state.karma += order.crashes === 0 ? 5 : -3;
-            if (state.xp >= state.level * 100) {
-              state.xp -= state.level * 100;
-              state.level += 1;
-            }
-            save();
-
-            var secretText = order.isSecret
-              ? '<p style="color:#c084fc; margin-top:4px;">Тайный пассажир в плаще оставил кейс с премией за скорость и молчание!</p>'
-              : '';
-            openModal('Заказ выполнен!', `
-              <div class="card" style="flex-direction:column; align-items:flex-start;">
-                <h4 style="color:#4ade80; font-size:16px;">Заработано: +${finalPay.toLocaleString()} ₽</h4>
-                <p>Столкновений за рейс: ${order.crashes} (${order.crashes === 0 ? 'Бонус +30% за идеальную езду!' : 'Без бонуса аккуратности'})</p>
-                ${secretText}
-                <button class="btn yellow" style="width:100%; margin-top:10px;" onclick="closeModal(); newOrder();">Взять следующий заказ</button>
-              </div>
-            `);
-          }
-        }
-
-        // --- 6. ОКНО ТАКСОПАРКА ---
-        function openModal(title, html) {
-          document.getElementById('modal-title').innerText = title;
-          document.getElementById('modal-body').innerHTML = html;
-          document.getElementById('modal').style.display = 'flex';
-        }
-        window.closeModal = function () { document.getElementById('modal').style.display = 'none'; };
-
-        window.openGarage = function () {
-          var html = CARS.map(function (c) {
-            var owned = state.ownedCars.includes(c.id);
-            var active = state.activeCarId === c.id;
-            return `
-              <div class="card">
-                <div>
-                  <h4>${c.name} (Тариф ×${c.mult})</h4>
-                  <p>Макс. скорость: ${c.maxSpd * 3} км/ч • Цена: ${c.price.toLocaleString()} ₽</p>
-                </div>
-                <button class="btn ${owned ? 'green' : 'yellow'}" onclick="selectOrBuyCar('${c.id}')">
-                  ${active ? 'На линии' : (owned ? 'Выбрать' : 'Купить')}
-                </button>
-              </div>
-            `;
-          }).join('');
-          openModal('🚘 Таксопарк Kiklaud', html);
-        };
-
-        window.selectOrBuyCar = function (id) {
-          var c = CARS.find(function (x) { return x.id === id; });
-          if (!c) return;
-          if (!state.ownedCars.includes(id)) {
-            if (state.money < c.price) return alert('Недостаточно денег на балансе!');
-            state.money -= c.price;
-            state.ownedCars.push(id);
-          }
-          state.activeCarId = id;
-          currentCarData = buildPlayerCar();
-          save();
-          openGarage();
-        };
-
-        // --- 7. УПРАВЛЕНИЕ И МИНИ-КАРТА ---
-        var input = { left: false, right: false, gas: false, brake: false };
-        function bindBtn(id, key) {
-          var el = document.getElementById(id);
-          el.addEventListener('touchstart', function (e) { e.preventDefault(); input[key] = true; }, { passive: false });
-          el.addEventListener('touchend', function () { input[key] = false; });
-          el.addEventListener('mousedown', function () { input[key] = true; });
-          el.addEventListener('mouseup', function () { input[key] = false; });
-        }
-        bindBtn('btn-left', 'left'); bindBtn('btn-right', 'right');
-        bindBtn('btn-gas', 'gas'); bindBtn('btn-brake', 'brake');
-
-        window.addEventListener('keydown', function (e) {
-          if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = true;
-          if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = true;
-          if (e.code === 'KeyW' || e.code === 'ArrowUp') input.gas = true;
-          if (e.code === 'KeyS' || e.code === 'ArrowDown') input.brake = true;
-        });
-        window.addEventListener('keyup', function (e) {
-          if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = false;
-          if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = false;
-          if (e.code === 'KeyW' || e.code === 'ArrowUp') input.gas = false;
-          if (e.code === 'KeyS' || e.code === 'ArrowDown') input.brake = false;
-        });
-
-        var radarCtx = document.getElementById('radar').getContext('2d');
-        function drawRadar() {
-          radarCtx.fillStyle = '#0b1120';
-          radarCtx.fillRect(0, 0, 160, 160);
-          var scale = 0.16;
-          var px = playerCar.position.x, pz = playerCar.position.z;
-
-          // Дороги на радаре
-          radarCtx.strokeStyle = '#334155';
-          radarCtx.lineWidth = 4;
-          GRID.forEach(function (g) {
-            var sx = 80 + (g - px) * scale;
-            var sz = 80 + (g - pz) * scale;
-            radarCtx.beginPath(); radarCtx.moveTo(sx, 0); radarCtx.lineTo(sx, 160); radarCtx.stroke();
-            radarCtx.beginPath(); radarCtx.moveTo(0, sz); radarCtx.lineTo(160, sz); radarCtx.stroke();
-          });
-
-          // Трафик на радаре
-          radarCtx.fillStyle = '#ef4444';
-          traffic.forEach(function (t) {
-            var tx = 80 + (t.mesh.position.x - px) * scale;
-            var tz = 80 + (t.mesh.position.z - pz) * scale;
-            if (tx > 0 && tx < 160 && tz > 0 && tz < 160) radarCtx.fillRect(tx - 2, tz - 2, 4, 4);
-          });
-
-          // Цель заказа
-          if (order.stage !== 'idle') {
-            var ox = 80 + (order.x - px) * scale;
-            var oz = 80 + (order.z - pz) * scale;
-            radarCtx.fillStyle = order.stage === 'pickup' ? '#facc15' : '#4ade80';
-            radarCtx.beginPath(); radarCtx.arc(Math.max(10, Math.min(150, ox)), Math.max(10, Math.min(150, oz)), 5, 0, Math.PI * 2); radarCtx.fill();
-          }
-
-          // Игрок в центре радара
-          radarCtx.fillStyle = '#38bdf8';
-          radarCtx.beginPath(); radarCtx.arc(80, 80, 4.5, 0, Math.PI * 2); radarCtx.fill();
-        }
-
-        // --- 8. ГЛАВНЫЙ ЦИКЛ ФИЗИКИ ---
-        var carSpeed = 0;
-        var clock = new THREE.Clock();
-        newOrder(); // Сразу выдаём первый заказ на старте!
-
-        function animate() {
-          requestAnimationFrame(animate);
-          var dt = Math.min(clock.getDelta(), 0.05);
-
-          // Управление машиной
-          if (input.gas) carSpeed = Math.min(currentCarData.maxSpd, carSpeed + currentCarData.accel * dt);
-          else if (input.brake) carSpeed = Math.max(-22, carSpeed - currentCarData.accel * 1.5 * dt);
-          else {
-            carSpeed *= Math.pow(0.28, dt);
-            if (Math.abs(carSpeed) < 0.2) carSpeed = 0;
-          }
-
-          if (Math.abs(carSpeed) > 0.6) {
-            var dir = carSpeed > 0 ? 1 : -1;
-            if (input.left) playerCar.rotation.y += 2.2 * dt * dir;
-            if (input.right) playerCar.rotation.y -= 2.2 * dt * dir;
-          }
-
-          var nx = playerCar.position.x + Math.sin(playerCar.rotation.y) * carSpeed * dt;
-          var nz = playerCar.position.z + Math.cos(playerCar.rotation.y) * carSpeed * dt;
-
-          // Проверка столкновений со зданиями и границами
-          var hit = Math.abs(nx) > 960 || Math.abs(nz) > 960;
-          if (!hit) {
-            for (var i = 0; i < colliders.length; i++) {
-              var c = colliders[i];
-              if (nx > c.minX && nx < c.maxX && nz > c.minZ && nz < c.maxZ) { hit = true; break; }
-            }
-          }
-
-          if (!hit) {
-            playerCar.position.x = nx;
-            playerCar.position.z = nz;
-          } else {
-            if (Math.abs(carSpeed) > 8) order.crashes += 1;
-            carSpeed = -carSpeed * 0.4;
-          }
-
-          wheels.forEach(function (w) { w.rotation.x += carSpeed * dt * 1.8; });
-
-          // Движение трафика и проверка ДТП с трафиком
-          traffic.forEach(function (t) {
-            t.mesh.position.x += Math.sin(t.mesh.rotation.y) * t.speed * dt;
-            t.mesh.position.z += Math.cos(t.mesh.rotation.y) * t.speed * dt;
-            if (t.mesh.position.x > 960) t.mesh.position.x = -960;
-            if (t.mesh.position.x < -960) t.mesh.position.x = 960;
-            if (t.mesh.position.z > 960) t.mesh.position.z = -960;
-            if (t.mesh.position.z < -960) t.mesh.position.z = 960;
-
-            if (playerCar.position.distanceTo(t.mesh.position) < 3.4) {
-              if (Math.abs(carSpeed) > 6) order.crashes += 1;
-              carSpeed = -carSpeed * 0.45;
-            }
-          });
-
-          // Стрелка навигатора и дистанция заказа
-          document.getElementById('ui-speed').innerText = Math.round(Math.abs(carSpeed) * 3);
-          if (order.stage !== 'idle') {
-            arrow.position.set(playerCar.position.x, 3.1, playerCar.position.z);
-            arrow.lookAt(order.x, 3.1, order.z);
-            var dist = Math.round(Math.hypot(order.x - playerCar.position.x, order.z - playerCar.position.z));
-            document.getElementById('ui-dist').innerText = 'До цели: ' + dist + ' м';
-            document.getElementById('ui-fare').innerText = order.stage === 'pickup' ? 'Подача' : (order.fare.toLocaleString() + ' ₽');
-            if (dist < 7.5 && Math.abs(carSpeed) < 12) handleOrderArrival();
-          } else {
-            document.getElementById('ui-fare').innerText = 'Свободен';
-            document.getElementById('ui-dist').innerText = 'Нажмите «Новый заказ»';
-          }
-
-          // Плавная камера сзади авто
-          var camX = playerCar.position.x - Math.sin(playerCar.rotation.y) * 12.5;
-          var camZ = playerCar.position.z - Math.cos(playerCar.rotation.y) * 12.5;
-          camera.position.lerp(new THREE.Vector3(camX, 6.2, camZ), 0.14);
-          camera.lookAt(playerCar.position.x, 1.5, playerCar.position.z);
-
-          drawRadar();
-          renderer.render(scene, camera);
-        }
-        animate();
-
-        window.addEventListener('resize', function () {
-          camera.aspect = window.innerWidth / window.innerHeight;
-          camera.updateProjectionMatrix();
-          renderer.setSize(window.innerWidth, window.innerHeight);
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations().then(function (regs) {
+          regs.forEach(function (r) { r.update(); });
         });
       }
+
+      var defaultSave = {
+        money: 15000,
+        level: 1,
+        xp: 0,
+        karma: 0,
+        ownedCars: ['lada_vesta'],
+        activeCarId: 'lada_vesta',
+        ownedRealty: [],
+        completedQuests: [],
+        claimedBp: [],
+        lastDaily: '',
+        stats: { jobsDone: 0 }
+      };
+
+      var state = Object.assign({}, defaultSave, JSON.parse(localStorage.getItem('kiklaud_rp_save') || '{}'));
+      if (!Array.isArray(state.ownedCars)) state.ownedCars = ['lada_vesta'];
+      if (!Array.isArray(state.ownedRealty)) state.ownedRealty = [];
+
+      function renderHub() {
+        document.getElementById('hub-money').innerText = state.money.toLocaleString() + ' ₽';
+        document.getElementById('hub-lvl').innerText = state.level + ' ур. (' + state.xp + '/' + (state.level * 100) + ' XP)';
+        var kVal = state.karma || 0;
+        var kName = kVal >= 20 ? 'Легенда Столицы' : (kVal <= -15 ? 'Ночной Гонщик' : 'Гражданин');
+        document.getElementById('hub-karma').innerText = kVal + ' • ' + kName;
+        document.getElementById('hub-cars').innerText = state.ownedCars.length + ' авто';
+        document.getElementById('hub-realty').innerText = state.ownedRealty.length + ' объектов';
+
+        var today = new Date().toISOString().slice(0, 10);
+        var btnDaily = document.getElementById('btn-daily');
+        if (state.lastDaily === today) {
+          btnDaily.disabled = true;
+          btnDaily.innerText = '✅ Бонус сегодня получен';
+        }
+      }
+
+      window.claimDailyBonus = function () {
+        var today = new Date().toISOString().slice(0, 10);
+        if (state.lastDaily === today) return;
+        state.money += 2500;
+        state.lastDaily = today;
+        localStorage.setItem('kiklaud_rp_save', JSON.stringify(state));
+        renderHub();
+      };
+
+      renderHub();
     })();
   </script>
 </body>
