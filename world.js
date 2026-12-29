@@ -1,588 +1,314 @@
-function buildCityEnvironment(scene, renderer) {
-    const BLOCK_SIZE = 68;
-    const GRID_RADIUS = 95;
-    const CELLS = GRID_RADIUS * 2 + 1;
-    const CITY_SPAN = BLOCK_SIZE * CELLS;
-    const HALF_CITY = CITY_SPAN / 2;
+window.KIKLAUD_WORLD = (function () {
+  const colliders = []; // Коробки столкновений для зданий
+  const poiMeshes = []; // Визуальные маркеры точек взаимодействия
 
-    // 1. БЫСТРЫЕ PBR-ТЕКСТУРЫ АСФАЛЬТА (512x512 ALBEDO + ROUGHNESS + BUMP)
-    const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+  // --- 1. ПРОЦЕДУРНЫЕ ТЕКСТУРЫ (БЕЗ ВНЕШНИХ КАРТИНОК И ЛАГОВ) ---
+  function createRoadTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
     const ctx = c.getContext('2d');
-    const rc = document.createElement('canvas'); rc.width = 512; rc.height = 512;
-    const rctx = rc.getContext('2d');
-    const bc = document.createElement('canvas'); bc.width = 512; bc.height = 512;
-    const bctx = bc.getContext('2d');
+    ctx.fillStyle = '#1e2229';
+    ctx.fillRect(0, 0, 256, 256);
 
-    ctx.fillStyle = '#1b212c'; ctx.fillRect(0, 0, 512, 512);
-    rctx.fillStyle = '#9a9a9a'; rctx.fillRect(0, 0, 512, 512);
-    bctx.fillStyle = '#808080'; bctx.fillRect(0, 0, 512, 512);
-
-    for (let i = 0; i < 6500; i++) {
-        const x = Math.random() * 512, y = Math.random() * 512;
-        const grain = Math.floor(Math.random() * 32);
-        ctx.fillStyle = `rgb(${22 + grain},${26 + grain},${34 + grain})`;
-        ctx.fillRect(x, y, 1.5, 1.5);
-        bctx.fillStyle = grain > 16 ? '#b0b0b0' : '#505050';
-        bctx.fillRect(x, y, 1.4, 1.4);
-        rctx.fillStyle = grain > 20 ? '#686868' : '#b8b8b8';
-        rctx.fillRect(x, y, 1.5, 1.5);
+    // Зернистость асфальта
+    for (let i = 0; i < 4500; i++) {
+      const v = 24 + Math.random() * 22;
+      ctx.fillStyle = `rgb(${v},${v},${v + 4})`;
+      ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
     }
 
-    const roadHalf = 74;
-    ctx.fillStyle = 'rgba(248, 250, 252, 0.90)';
-    bctx.fillStyle = '#dcdcdc';
-    for (let s = roadHalf + 24; s < 512 - roadHalf - 24; s += 22) {
-        ctx.fillRect(s, 0, 11, 2); ctx.fillRect(s, 510, 11, 2);
-        ctx.fillRect(0, s, 2, 11); ctx.fillRect(510, s, 2, 11);
-        bctx.fillRect(s, 0, 11, 2); bctx.fillRect(0, s, 2, 11);
-    }
-    for (let z = 6; z < roadHalf - 5; z += 11) {
-        ctx.fillRect(roadHalf + 4, z, 15, 5); ctx.fillRect(512 - roadHalf - 19, z, 15, 5);
-        ctx.fillRect(roadHalf + 4, 512 - roadHalf + z, 15, 5); ctx.fillRect(512 - roadHalf - 19, 512 - roadHalf + z, 15, 5);
-        ctx.fillRect(z, roadHalf + 4, 5, 15); ctx.fillRect(z, 512 - roadHalf - 19, 5, 15);
-        ctx.fillRect(512 - roadHalf + z, roadHalf + 4, 5, 15); ctx.fillRect(512 - roadHalf + z, 512 - roadHalf - 19, 5, 15);
-    }
+    // Двойная сплошная по центру и разметка по краям
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(123, 0, 3, 256);
+    ctx.fillRect(130, 0, 3, 256);
+    ctx.fillRect(12, 0, 4, 256);
+    ctx.fillRect(240, 0, 4, 256);
 
-    const groundTex = new THREE.CanvasTexture(c);
-    groundTex.wrapS = THREE.RepeatWrapping; groundTex.wrapT = THREE.RepeatWrapping; groundTex.repeat.set(CELLS, CELLS);
-    const roughTex = new THREE.CanvasTexture(rc);
-    roughTex.wrapS = THREE.RepeatWrapping; roughTex.wrapT = THREE.RepeatWrapping; roughTex.repeat.set(CELLS, CELLS);
-    const bumpTex = new THREE.CanvasTexture(bc);
-    bumpTex.wrapS = THREE.RepeatWrapping; bumpTex.wrapT = THREE.RepeatWrapping; bumpTex.repeat.set(CELLS, CELLS);
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
 
-    const ground = new THREE.Mesh(
-        new THREE.PlaneGeometry(CITY_SPAN, CITY_SPAN),
-        new THREE.MeshStandardMaterial({ map: groundTex, roughnessMap: roughTex, bumpMap: bumpTex, bumpScale: 0.04, roughness: 0.56, metalness: 0.24 })
+  function createFacadeTexture(bgHex, winHex, litChance = 0.45) {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = bgHex;
+    ctx.fillRect(0, 0, 256, 256);
+
+    const cols = 6, rows = 8;
+    const padX = 8, padY = 6;
+    const w = (256 - padX * (cols + 1)) / cols;
+    const h = (256 - padY * (rows + 1)) / rows;
+
+    for (let r = 0; r < rows; r++) {
+      for (let col = 0; col < cols; col++) {
+        const isLit = Math.random() < litChance;
+        ctx.fillStyle = isLit ? winHex : '#0f172a';
+        ctx.fillRect(padX + col * (w + padX), padY + r * (h + padY), w, h);
+      }
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  function createRunwayTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 512;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#181b20';
+    ctx.fillRect(0, 0, 256, 512);
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(16, 0, 6, 512);
+    ctx.fillRect(234, 0, 6, 512);
+    // Осевая прерывистая линия ВПП
+    for (let y = 20; y < 512; y += 64) {
+      ctx.fillRect(124, y, 8, 36);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(1, 6);
+    return tex;
+  }
+
+  // --- 2. ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ СТРОИТЕЛЬСТВА ---
+  function addBuilding(scene, x, z, w, h, d, material, addCollider = true) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+    mesh.position.set(x, h / 2, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+
+    if (addCollider) {
+      colliders.push({
+        minX: x - w / 2 - 0.6,
+        maxX: x + w / 2 + 0.6,
+        minZ: z - d / 2 - 0.6,
+        maxZ: z + d / 2 + 0.6
+      });
+    }
+    return mesh;
+  }
+
+  function addRoadSegment(scene, x1, z1, x2, z2, width, roadMat) {
+    const dx = x2 - x1;
+    const dz = z2 - z1;
+    const len = Math.hypot(dx, dz);
+    const angle = Math.atan2(dx, dz);
+
+    const mat = roadMat.clone();
+    mat.map = roadMat.map.clone();
+    mat.map.needsUpdate = true;
+    mat.map.repeat.set(1, Math.max(1, Math.round(len / 18)));
+
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, len), mat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.rotation.z = angle;
+    mesh.position.set((x1 + x2) / 2, 0.04, (z1 + z2) / 2);
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+  }
+
+  function addTree(scene, x, z) {
+    const group = new THREE.Group();
+    const trunk = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.25, 0.35, 2.2, 6),
+      new THREE.MeshStandardMaterial({ color: 0x452715, roughness: 0.9 })
     );
-    ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
+    trunk.position.y = 1.1;
+    const crown = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(1.7, 0),
+      new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.8 })
+    );
+    crown.position.y = 3.1;
+    crown.castShadow = true;
+    group.add(trunk, crown);
+    group.position.set(x, 0, z);
+    scene.add(group);
+  }
+
+  // --- 3. СБОРКА ВСЕГО МИРА KIKLAUD RP ---
+  function build(scene) {
+    const roadTex = createRoadTexture();
+    const roadMat = new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.82, metalness: 0.08 });
+
+    // Материалы зданий под разные районы Москвы
+    const skyscraperMat = new THREE.MeshStandardMaterial({
+      map: createFacadeTexture('#1e293b', '#38bdf8', 0.6),
+      roughness: 0.25, metalness: 0.65
+    });
+    const panelHouseMat = new THREE.MeshStandardMaterial({
+      map: createFacadeTexture('#64748b', '#fef08a', 0.4),
+      roughness: 0.78
+    });
+    const industrialMat = new THREE.MeshStandardMaterial({
+      map: createFacadeTexture('#334155', '#94a3b8', 0.3),
+      roughness: 0.65, metalness: 0.3
+    });
+    const cottageMat = new THREE.MeshStandardMaterial({
+      map: createFacadeTexture('#7c2d12', '#fde047', 0.5),
+      roughness: 0.75
+    });
+
+    // Основная земля (асфальт/бетон города)
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(750, 750),
+      new THREE.MeshStandardMaterial({ color: 0x28313b, roughness: 0.92 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
     scene.add(ground);
 
-    function createBeveledBlockGeo(w, h, d, bevel = 0.22, segs = 2) {
-        const hw = Math.max(0.1, w / 2 - bevel);
-        const hd = Math.max(0.1, d / 2 - bevel);
-        const shape = new THREE.Shape();
-        shape.moveTo(-hw, -hd); shape.lineTo(hw, -hd); shape.lineTo(hw, hd); shape.lineTo(-hw, hd); shape.closePath();
-        const geo = new THREE.ExtrudeGeometry(shape, { depth: Math.max(0.05, h - bevel * 2), bevelEnabled: true, bevelSegments: segs, steps: 1, bevelSize: bevel, bevelThickness: bevel });
-        geo.rotateX(-Math.PI / 2); geo.center();
-        return geo;
-    }
-
-    const tileCanvas = document.createElement('canvas'); tileCanvas.width = 128; tileCanvas.height = 128;
-    const tctx = tileCanvas.getContext('2d');
-    tctx.fillStyle = '#475569'; tctx.fillRect(0, 0, 128, 128);
-    for (let ty = 0; ty < 128; ty += 16) {
-        for (let tx = 0; tx < 128; tx += 16) {
-            const off = ((ty / 16) % 2) * 8, v = 74 + ((tx + ty) % 3) * 9;
-            tctx.fillStyle = `rgb(${v},${v + 8},${v + 16})`; tctx.fillRect((tx + off) % 128 + 1, ty + 1, 14, 14);
-        }
-    }
-    const tileTex = new THREE.CanvasTexture(tileCanvas); tileTex.wrapS = THREE.RepeatWrapping; tileTex.wrapT = THREE.RepeatWrapping; tileTex.repeat.set(14, 14);
-    const sidewalkPavingMat = new THREE.MeshStandardMaterial({ map: tileTex, bumpMap: tileTex, bumpScale: 0.025, roughness: 0.72, metalness: 0.14 });
-    const beveledSidewalkGeo = createBeveledBlockGeo(49.2, 0.28, 49.2, 0.14, 2);
-    const beveledLawnGeo = createBeveledBlockGeo(49.2, 0.28, 49.2, 0.16, 2);
-
-    const manholeCanvas = document.createElement('canvas'); manholeCanvas.width = 64; manholeCanvas.height = 64;
-    const mhCtx = manholeCanvas.getContext('2d');
-    mhCtx.fillStyle = '#27272a'; mhCtx.beginPath(); mhCtx.arc(32, 32, 30, 0, Math.PI * 2); mhCtx.fill();
-    mhCtx.strokeStyle = '#52525b'; mhCtx.lineWidth = 3; mhCtx.stroke();
-    const manholeTex = new THREE.CanvasTexture(manholeCanvas);
-    const manholeGeo = new THREE.CylinderGeometry(0.62, 0.65, 0.04, 16);
-    const manholeMat = new THREE.MeshStandardMaterial({ map: manholeTex, bumpMap: manholeTex, bumpScale: 0.03, metalness: 0.78, roughness: 0.35 });
-    const grateGeo = createBeveledBlockGeo(0.95, 0.04, 0.55, 0.02, 1);
-    const grateMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.85, roughness: 0.3 });
-
-    const portalSteelMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.86, roughness: 0.22 });
-    const salonDarkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.72, roughness: 0.24 });
-    const salonGlassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.85, roughness: 0.08, transparent: true, opacity: 0.55 });
-
-    const HIGHWAY_GZ = 0;
-    const HIGHWAY_Z = HIGHWAY_GZ * BLOCK_SIZE + BLOCK_SIZE / 2;
-    const NORTH_HWY_GX = -10;
-    const NORTH_HWY_X = NORTH_HWY_GX * BLOCK_SIZE + BLOCK_SIZE / 2;
-
-    const hwyH = new THREE.Mesh(new THREE.PlaneGeometry(CITY_SPAN - 40, 22), new THREE.MeshStandardMaterial({ color: 0x111622, roughness: 0.36, metalness: 0.38 }));
-    hwyH.rotation.x = -Math.PI / 2; hwyH.position.set(0, 0.025, HIGHWAY_Z);
-    const hwyV = new THREE.Mesh(new THREE.PlaneGeometry(22, CITY_SPAN - 40), new THREE.MeshStandardMaterial({ color: 0x111622, roughness: 0.36, metalness: 0.38 }));
-    hwyV.rotation.x = -Math.PI / 2; hwyV.position.set(NORTH_HWY_X, 0.024, 0);
-    scene.add(hwyH, hwyV);
-
-    [-0.25, 0.25].forEach(off => {
-        const lH = new THREE.Mesh(new THREE.PlaneGeometry(CITY_SPAN - 40, 0.18), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-        lH.rotation.x = -Math.PI / 2; lH.position.set(0, 0.04, HIGHWAY_Z + off);
-        const lV = new THREE.Mesh(new THREE.PlaneGeometry(0.18, CITY_SPAN - 40), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-        lV.rotation.x = -Math.PI / 2; lV.position.set(NORTH_HWY_X + off, 0.04, 0);
-        scene.add(lH, lV);
+    // Зелёные парковые зоны в районах
+    const grassMat = new THREE.MeshStandardMaterial({ color: 0x1e3f20, roughness: 0.95 });
+    [
+      { x: 0, z: 52, w: 70, d: 28 },      // Сквер у Сити
+      { x: -180, z: -150, w: 130, d: 130 }, // Зелёный массив Тушино
+      { x: -170, z: 170, w: 145, d: 145 }   // Загородный Посад
+    ].forEach(p => {
+      const patch = new THREE.Mesh(new THREE.PlaneGeometry(p.w, p.d), grassMat);
+      patch.rotation.x = -Math.PI / 2;
+      patch.position.set(p.x, 0.02, p.z);
+      patch.receiveShadow = true;
+      scene.add(patch);
     });
 
-    const RIVER_GX = 11;
-    const RIVER_X = RIVER_GX * BLOCK_SIZE;
-    const RIVER_WIDTH = 44;
-    const BRIDGE_GZ_LIST = [-52, -32, -12, 0, 12, 32, 52];
+    // --- ВЫЛЕТНЫЕ МАГИСТРАЛИ И КОЛЬЦЕВАЯ (МКАД-КИКЛАУД) ---
+    const W = 16; // Ширина 4-полосной трассы
+    // Радиальные шоссе из Центра в 4 города
+    addRoadSegment(scene, 0, 0, -180, -150, W, roadMat); // Шоссе в Северное Тушино
+    addRoadSegment(scene, 0, 0, 180, -140, W, roadMat);  // Шоссе в Ново-Стальск (Депо)
+    addRoadSegment(scene, 0, 0, -170, 170, W, roadMat);  // Шоссе в Загородный Посад
+    addRoadSegment(scene, 0, 0, 180, 170, W, roadMat);   // Аэроэкспресс-шоссе в Аэропорт
 
-    const riverMesh = new THREE.Mesh(new THREE.PlaneGeometry(RIVER_WIDTH, CITY_SPAN), new THREE.MeshStandardMaterial({ color: 0x052c44, metalness: 0.9, roughness: 0.08 }));
-    riverMesh.rotation.x = -Math.PI / 2; riverMesh.position.set(RIVER_X, 0.04, 0);
-    scene.add(riverMesh);
+    // Внешняя кольцевая дорога между городами
+    addRoadSegment(scene, -180, -150, 180, -140, W, roadMat);
+    addRoadSegment(scene, 180, -140, 180, 170, W, roadMat);
+    addRoadSegment(scene, 180, 170, -170, 170, W, roadMat);
+    addRoadSegment(scene, -170, 170, -180, -150, W, roadMat);
 
-    const bridgeDeckMat = new THREE.MeshStandardMaterial({ color: 0x161d29, roughness: 0.35, metalness: 0.42 });
-    const archGeo = new THREE.TorusGeometry(23, 0.52, 8, 22, Math.PI);
-    BRIDGE_GZ_LIST.forEach(gz => {
-        const bz = gz * BLOCK_SIZE + BLOCK_SIZE / 2;
-        const deckW = gz === HIGHWAY_GZ ? 22.0 : 15.0;
-        const deck = new THREE.Mesh(createBeveledBlockGeo(RIVER_WIDTH + 6, 0.52, deckW, 0.12, 2), bridgeDeckMat); deck.position.set(RIVER_X, 0.24, bz);
-        const centerLine = new THREE.Mesh(new THREE.PlaneGeometry(RIVER_WIDTH + 6, 0.28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfacc15 })); centerLine.position.set(RIVER_X, 0.51, bz);
-        const archL = new THREE.Mesh(archGeo, portalSteelMat); archL.position.set(RIVER_X, 0.44, bz - deckW / 2 - 0.35);
-        const archR = new THREE.Mesh(archGeo, portalSteelMat); archR.position.set(RIVER_X, 0.44, bz + deckW / 2 + 0.35);
-        scene.add(deck, centerLine, archL, archR);
-    });
+    // --- РАЙОН 1: КИКЛАУД-СИТИ (ДЕЛОВОЙ ЦЕНТР, x:0, z:0) ---
+    // Небоскрёбы в стиле Москва-Сити вокруг центральной площади
+    addBuilding(scene, -24, -46, 16, 48, 16, skyscraperMat); // Башня Офисов
+    addBuilding(scene, 24, -48, 18, 62, 18, skyscraperMat);  // Главная Башня Корпорации
+    addBuilding(scene, 48, -22, 22, 14, 18, skyscraperMat);  // Автосалон Киклауд Моторс
+    addBuilding(scene, -48, -22, 18, 22, 16, skyscraperMat); // Агентство недвижимости
+    addBuilding(scene, 22, 36, 16, 36, 16, skyscraperMat);   // Жилой небоскрёб Сити
+    addBuilding(scene, -36, 26, 18, 12, 16, industrialMat);  // Логистический хаб курьеров
 
-    const colliders = [];
-    const buildingFootprints = [];
-    const interiorDoors = [];
+    // --- РАЙОН 2: СЕВЕРНОЕ ТУШИНО (ЖИЛОЙ МАССИВ И ТАКСОПАРК, x:-180, z:-150) ---
+    addBuilding(scene, -205, -170, 26, 24, 12, panelHouseMat); // Панелька 1
+    addBuilding(scene, -155, -180, 28, 28, 12, panelHouseMat); // Панелька 2
+    addBuilding(scene, -210, -125, 14, 24, 26, panelHouseMat); // Панелька 3
+    addBuilding(scene, -145, -120, 20, 8, 14, industrialMat);  // Здание Таксопарка «Столичный»
 
-    function createSignBoardTex(bgHex, borderHex, title, subTitle) {
-        const sc = document.createElement('canvas'); sc.width = 512; sc.height = 128;
-        const sctx = sc.getContext('2d');
-        sctx.fillStyle = bgHex; sctx.fillRect(0, 0, 512, 128);
-        sctx.strokeStyle = borderHex; sctx.lineWidth = 8; sctx.strokeRect(4, 4, 504, 120);
-        sctx.fillStyle = '#ffffff'; sctx.font = '900 34px Arial'; sctx.textAlign = 'center';
-        sctx.fillText(title, 256, 62);
-        sctx.fillStyle = borderHex; sctx.font = '800 20px Arial';
-        sctx.fillText(subTitle, 256, 102);
-        return new THREE.CanvasTexture(sc);
-    }
+    // --- РАЙОН 3: НОВО-СТАЛЬСК (АВТОБУСНОЕ ДЕПО И ПРОМЗОНА, x:180, z:-140) ---
+    addBuilding(scene, 150, -105, 24, 9, 16, industrialMat);   // Ангар Автобусного депо №1
+    addBuilding(scene, 205, -110, 22, 11, 18, industrialMat);  // Ремонтный бокс
+    addBuilding(scene, 195, -170, 30, 16, 20, industrialMat);  // Логистический терминал
 
-    // МЕЖДУНАРОДНЫЙ АЭРОПОРТ
-    const apX = -16 * BLOCK_SIZE, apZ = -16 * BLOCK_SIZE;
-    const apGroup = new THREE.Group(); apGroup.position.set(apX, 0.24, apZ);
-    const runway = new THREE.Mesh(new THREE.PlaneGeometry(36, 320).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.42 }));
-    runway.position.set(-48, 0.05, 0);
-    for (let rz = -140; rz <= 140; rz += 24) {
-        const stripe = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
-        stripe.position.set(-48, 0.08, rz); apGroup.add(stripe);
-    }
-    const terminalBody = new THREE.Mesh(createBeveledBlockGeo(44, 18, 96, 0.85, 3), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.78, roughness: 0.18 }));
-    terminalBody.position.set(14, 9, 0);
-    const terminalRoof = new THREE.Mesh(createBeveledBlockGeo(50, 1.8, 102, 0.45, 2), new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.82, roughness: 0.15 }));
-    terminalRoof.position.set(14, 18.6, 0);
-    const atcTower = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 4.5, 42, 16), portalSteelMat); atcTower.position.set(22, 21, -56);
-    const atcCabin = new THREE.Mesh(new THREE.CylinderGeometry(6.5, 4.8, 5, 16), salonGlassMat); atcCabin.position.set(22, 43, -56);
-    const apSign = new THREE.Mesh(new THREE.PlaneGeometry(42, 7), new THREE.MeshBasicMaterial({ map: createSignBoardTex('#082f49', '#38bdf8', 'KIKLAUD AIRPORT', 'МЕЖДУНАРОДНЫЙ ТЕРМИНАЛ · ВХОД') }));
-    apSign.position.set(14, 23, 49.5);
-    const apDoorZ = apZ + 53;
-    const apRing = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.8, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide }));
-    apRing.position.set(apX + 14, 0.28, apDoorZ);
-    apGroup.add(runway, terminalBody, terminalRoof, atcTower, atcCabin, apSign);
-    scene.add(apGroup, apRing);
-    colliders.push({ minX: apX - 10, maxX: apX + 38, minZ: apZ - 50, maxZ: apZ + 50 });
-    buildingFootprints.push({ x: apX, z: apZ, w: 120, d: 280, isPark: true });
-    interiorDoors.push({ id: 'bldg_airport', type: 'airport', title: 'Международный Аэропорт', x: apX + 14, z: apDoorZ, buildingX: apX, buildingZ: apZ, accentHex: 0x38bdf8 });
+    // --- РАЙОН 4: ЗАГОРОДНЫЙ ПОСАД (ПРИГОРОД, x:-170, z:170) ---
+    addBuilding(scene, -195, 150, 12, 7, 10, cottageMat);
+    addBuilding(scene, -150, 155, 14, 8, 11, cottageMat);
+    addBuilding(scene, -190, 195, 13, 7, 12, cottageMat);
+    addBuilding(scene, -145, 195, 15, 9, 12, cottageMat);
 
-    // CANARY WHARF
-    const cwX = 4 * BLOCK_SIZE, cwZ = -2 * BLOCK_SIZE;
-    const cwTowerMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.88, roughness: 0.14 });
-    const cwT1 = new THREE.Mesh(createBeveledBlockGeo(24, 125, 24, 0.75, 3), cwTowerMat); cwT1.position.set(cwX - 14, 62.5, cwZ - 8);
-    const cwPyramid = new THREE.Mesh(new THREE.ConeGeometry(16.5, 16, 4).rotateY(Math.PI / 4), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.9, roughness: 0.15 })); cwPyramid.position.set(cwX - 14, 133, cwZ - 8);
-    const cwT2 = new THREE.Mesh(createBeveledBlockGeo(22, 96, 22, 0.65, 3), cwTowerMat); cwT2.position.set(cwX + 15, 48, cwZ - 8);
-    const cwBridge = new THREE.Mesh(createBeveledBlockGeo(14, 5, 7, 0.35, 2), salonGlassMat); cwBridge.position.set(cwX, 46, cwZ - 8);
-    const cwSign = new THREE.Mesh(new THREE.PlaneGeometry(34, 6), new THREE.MeshBasicMaterial({ map: createSignBoardTex('#1e1b4b', '#facc15', 'CANARY WHARF', 'ДЕЛОВОЙ ЦЕНТР И АПАРТАМЕНТЫ') }));
-    cwSign.position.set(cwX, 24, cwZ + 6.5);
-    const cwDoorZ = cwZ + 11;
-    const cwRing = new THREE.Mesh(new THREE.RingGeometry(2.4, 3.5, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })); cwRing.position.set(cwX, 0.28, cwDoorZ);
-    scene.add(cwT1, cwPyramid, cwT2, cwBridge, cwSign, cwRing);
-    colliders.push({ minX: cwX - 28, maxX: cwX + 28, minZ: cwZ - 22, maxZ: cwZ + 6 });
-    buildingFootprints.push({ x: cwX, z: cwZ - 8, w: 56, d: 28, isPark: false });
-    interiorDoors.push({ id: 'bldg_canary', type: 'canary', title: 'Canary Wharf Tower', x: cwX, z: cwDoorZ, buildingX: cwX, buildingZ: cwZ, accentHex: 0xfacc15 });
+    // --- РАЙОН 5: АЭРОПОРТ «ВНУКОВО-КИКЛАУД» (x:180, z:170) ---
+    // Здание пассажирского терминала
+    addBuilding(scene, 152, 138, 34, 13, 18, skyscraperMat);
+    // Диспетчерская вышка
+    addBuilding(scene, 132, 152, 6, 28, 6, skyscraperMat);
 
-    // СТАДИОН KIKLAUD ARENA
-    const stX = 6 * BLOCK_SIZE, stZ = 8 * BLOCK_SIZE;
-    const stGroup = new THREE.Group(); stGroup.position.set(stX, 0.25, stZ);
-    const pitch = new THREE.Mesh(new THREE.PlaneGeometry(66, 94).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.78 })); pitch.position.y = 0.08;
-    const standMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.35 });
-    const bowlN = new THREE.Mesh(createBeveledBlockGeo(88, 16, 12, 0.65, 2), standMat); bowlN.position.set(0, 8, -52);
-    const bowlS = new THREE.Mesh(createBeveledBlockGeo(88, 16, 12, 0.65, 2), standMat); bowlS.position.set(0, 8, 52);
-    const bowlW = new THREE.Mesh(createBeveledBlockGeo(12, 16, 114, 0.65, 2), standMat); bowlW.position.set(-40, 8, 0);
-    const bowlE = new THREE.Mesh(createBeveledBlockGeo(12, 16, 114, 0.65, 2), standMat); bowlE.position.set(40, 8, 0);
-    const stSign = new THREE.Mesh(new THREE.PlaneGeometry(34, 6.2), new THREE.MeshBasicMaterial({ map: createSignBoardTex('#052e16', '#4ade80', 'KIKLAUD ARENA', 'СТАДИОН · ФУТБОЛЬНЫЕ МАТЧИ') })); stSign.position.set(0, 21, 58.5);
-    stGroup.add(pitch, bowlN, bowlS, bowlW, bowlE, stSign);
-    const stDoorZ = stZ + 62;
-    const stRing = new THREE.Mesh(new THREE.RingGeometry(2.5, 3.6, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide })); stRing.position.set(stX, 0.28, stDoorZ);
-    scene.add(stGroup, stRing);
-    colliders.push({ minX: stX - 46, maxX: stX + 46, minZ: stZ - 58, maxZ: stZ + 58 });
-    buildingFootprints.push({ x: stX, z: stZ, w: 92, d: 116, isPark: true });
-    interiorDoors.push({ id: 'stadium_main', type: 'stadium', title: 'Стадион Kiklaud Arena', x: stX, z: stDoorZ, buildingX: stX, buildingZ: stZ, accentHex: 0x22c55e });
+    // Взлётно-посадочная полоса (ВПП)
+    const runway = new THREE.Mesh(
+      new THREE.PlaneGeometry(22, 130),
+      new THREE.MeshStandardMaterial({ map: createRunwayTexture(), roughness: 0.75 })
+    );
+    runway.rotation.x = -Math.PI / 2;
+    runway.position.set(205, 0.05, 175);
+    runway.receiveShadow = true;
+    scene.add(runway);
 
-    function registerLandmarkBuilding(cfg) {
-        const bx = cfg.gx * BLOCK_SIZE, bz = cfg.gz * BLOCK_SIZE;
-        const base = new THREE.Mesh(createBeveledBlockGeo(cfg.w, cfg.h, cfg.d, 0.55, 2), cfg.wallMat || salonDarkMat);
-        base.position.set(bx, cfg.h / 2, bz - 4);
-        const cornice = new THREE.Mesh(createBeveledBlockGeo(cfg.w + 1.1, 0.65, cfg.d + 1.1, 0.16, 2), portalSteelMat);
-        cornice.position.set(bx, cfg.h + 0.1, bz - 4);
-        const neon = new THREE.Mesh(createBeveledBlockGeo(cfg.w + 0.6, 0.35, cfg.d + 0.6, 0.08, 1), new THREE.MeshBasicMaterial({ color: cfg.accentHex }));
-        neon.position.set(bx, cfg.h + 0.45, bz - 4);
-        const canopy = new THREE.Mesh(createBeveledBlockGeo(6.4, 0.45, 3.2, 0.12, 2), portalSteelMat);
-        canopy.position.set(bx, 3.8, bz + cfg.d / 2 - 2.6);
-        const sign = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(cfg.w, 28), 5.2), new THREE.MeshBasicMaterial({ map: createSignBoardTex(cfg.bgHex, cfg.borderHex, cfg.title, cfg.subTitle) }));
-        sign.position.set(bx, cfg.h + 3.4, bz + cfg.d / 2 - 3.6);
-        const doorZ = bz + cfg.d / 2 + 2.5;
-        const doorRing = new THREE.Mesh(new THREE.RingGeometry(2.2, 3.2, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: cfg.accentHex, side: THREE.DoubleSide }));
-        doorRing.position.set(bx, 0.28, doorZ);
-        scene.add(base, cornice, neon, canopy, sign, doorRing);
+    // Статичный пассажирский лайнер у перрона
+    const planeGroup = new THREE.Group();
+    const fuselage = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.2, 2.2, 24, 12),
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3, metalness: 0.4 })
+    );
+    fuselage.rotation.x = Math.PI / 2;
+    fuselage.position.y = 3.2;
+    const wings = new THREE.Mesh(
+      new THREE.BoxGeometry(26, 0.4, 4.5),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.4 })
+    );
+    wings.position.set(0, 3.0, 1);
+    const tail = new THREE.Mesh(
+      new THREE.BoxGeometry(0.5, 5.5, 3.5),
+      new THREE.MeshStandardMaterial({ color: 0x0284c7 })
+    );
+    tail.position.set(0, 5.8, -10);
+    planeGroup.add(fuselage, wings, tail);
+    planeGroup.position.set(178, 0, 175);
+    scene.add(planeGroup);
 
-        colliders.push({ minX: bx - cfg.w / 2 - 0.5, maxX: bx + cfg.w / 2 + 0.5, minZ: bz - 4 - cfg.d / 2 - 0.5, maxZ: bz - 4 + cfg.d / 2 + 0.5 });
-        buildingFootprints.push({ x: bx, z: bz - 4, w: cfg.w, d: cfg.d, isPark: false });
-        const doorObj = { id: cfg.id, type: cfg.type, title: cfg.title, x: bx, z: doorZ, buildingX: bx, buildingZ: bz, accentHex: cfg.accentHex, estateId: cfg.estateId || null };
-        interiorDoors.push(doorObj);
-        return doorObj;
-    }
-
-    const taxiBaseCenter = { x: -2 * BLOCK_SIZE, z: 2 * BLOCK_SIZE, spawnX: -2 * BLOCK_SIZE + 8, spawnZ: 2 * BLOCK_SIZE + 16, name: 'База Таксопарка Kiklaud' };
-    registerLandmarkBuilding({ id: 'bldg_taxibase', type: 'taxibase', title: 'KIKLAUD TAXI BASE', subTitle: 'ДИСПЕТЧЕРСКАЯ · ВХОД ПЕШКОМ', gx: -2, gz: 2, w: 28, h: 8, d: 14, accentHex: 0xeab308, bgHex: '#18181b', borderHex: '#facc15' });
-    const cityHallDoor = registerLandmarkBuilding({ id: 'bldg_cityhall', type: 'cityhall', title: 'ОВАЛЬНЫЙ КАБИНЕТ · МЭРИЯ', subTitle: 'ПРАВИТЕЛЬСТВО И БИРЖА ТРУДА', gx: 0, gz: -2, w: 40, h: 22, d: 30, accentHex: 0xa855f7, bgHex: '#2e1065', borderHex: '#c084fc', wallMat: new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 }) });
-    const carsharingDoor = registerLandmarkBuilding({ id: 'bldg_carsharing', type: 'carsharing', title: 'KIKLAUD DRIVE', subTitle: 'КАРШЕРИНГ И АРЕНДА АВТО', gx: -3, gz: 2, w: 28, h: 8.5, d: 16, accentHex: 0xf43f5e, bgHex: '#4c0519', borderHex: '#fb7185' });
-    const salonDoor = registerLandmarkBuilding({ id: 'bldg_salon', type: 'salon', title: 'KIKLAUD MOTORS', subTitle: 'АВТОСАЛОН: BMW · TESLA · AUDI · AMG', gx: -1, gz: -1, w: 34, h: 12, d: 26, accentHex: 0xec4899, bgHex: '#1e1b4b', borderHex: '#f472b6', wallMat: salonGlassMat });
-    const estateDoor = registerLandmarkBuilding({ id: 'bldg_estate', type: 'estate', title: 'СБЕРБАНК & ESTATE', subTitle: 'БАНК, НЕДВИЖИМОСТЬ И БИЗНЕСЫ', gx: 1, gz: -1, w: 32, h: 36, d: 26, accentHex: 0x22c55e, bgHex: '#052e16', borderHex: '#4ade80', wallMat: new THREE.MeshStandardMaterial({ color: 0x064e3b, metalness: 0.78, roughness: 0.18 }) });
-    const hospitalDoor = registerLandmarkBuilding({ id: 'bldg_hospital', type: 'hospital', title: 'СОВРЕМЕННЫЙ ГОСПИТАЛЬ', subTitle: 'МЕДЦЕНТР И ПАЛАТЫ · ВХОД', gx: -5, gz: -4, w: 42, h: 20, d: 28, accentHex: 0xef4444, bgHex: '#450a0a', borderHex: '#f87171', wallMat: new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.3 }) });
-    const galleryDoor = registerLandmarkBuilding({ id: 'bldg_gallery', type: 'gallery', title: 'KIKLAUD ART GALLERY', subTitle: 'ГАЛЕРЕЯ СОВРЕМЕННОГО ИСКУССТВА', gx: -4, gz: -2, w: 32, h: 14, d: 24, accentHex: 0xf472b6, bgHex: '#500724', borderHex: '#f9a8d4', wallMat: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4 }) });
-    const datacenterDoor = registerLandmarkBuilding({ id: 'bldg_datacenter', type: 'datacenter', title: 'KIKLAUD DATA CENTER', subTitle: 'СЕРВЕРНЫЙ КЛАСТЕР И ОБЛАКО', gx: 5, gz: 5, w: 38, h: 14, d: 28, accentHex: 0x06b6d4, bgHex: '#083344', borderHex: '#22d3ee', wallMat: new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.85, roughness: 0.2 }) });
-    const cafeDoor = registerLandmarkBuilding({ id: 'bldg_cafe', type: 'cafe', title: 'РЕСТОРАН «КРАСНОГОРСК»', subTitle: 'ЛЕНИНГРАДСКОЕ ШОССЕ · КАФЕ', gx: 3, gz: -4, w: 30, h: 10, d: 22, accentHex: 0xf97316, bgHex: '#431407', borderHex: '#fb923c', wallMat: new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.5 }) });
-
-    ESTATE_DB.forEach(est => {
-        if (['house_canary', 'biz_airport', 'biz_gallery', 'biz_dc', 'biz_cafe'].includes(est.id)) return;
-        const ex = est.gx * BLOCK_SIZE, ez = est.gz * BLOCK_SIZE + 23.5;
-        const mColor = est.type === 'Бизнес' ? 0xfacc15 : 0x22c55e;
-        const ring = new THREE.Mesh(new THREE.RingGeometry(1.9, 2.8, 22).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: mColor, side: THREE.DoubleSide }));
-        ring.position.set(ex, 0.28, ez); scene.add(ring);
-        interiorDoors.push({ id: 'est_' + est.id, type: est.type === 'Бизнес' ? 'business_int' : 'apartment_int', title: est.name, x: ex, z: ez, buildingX: ex, buildingZ: est.gz * BLOCK_SIZE, accentHex: mColor, estateId: est.id });
-    });
-
-    const stuntRamps = [
-        { id: 'ramp_1', x: 0, z: 4 * BLOCK_SIZE + 34, reward: 5000, label: 'Трамплин пр-т Гагарина' },
-        { id: 'ramp_2', x: 8 * BLOCK_SIZE + 34, z: HIGHWAY_Z, reward: 8500, label: 'Трамплин Ленинградское ш.' },
-        { id: 'ramp_3', x: 16 * BLOCK_SIZE + 34, z: 0, reward: 12000, label: 'Трамплин г. Новоград' }
+    // --- ДЕРЕВЬЯ В ПАРКАХ И ДВОРАХ ---
+    const treeCoords = [
+      [-12, 48], [12, 48], [-18, 56], [18, 56],
+      [-175, -145], [-190, -145], [-170, -165],
+      [-170, 170], [-165, 180], [-180, 182]
     ];
-    const rampGeo = createBeveledBlockGeo(9, 1.4, 16, 0.22, 2);
-    const rampMat = new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.65, roughness: 0.28 });
-    stuntRamps.forEach(rm => {
-        const rampMesh = new THREE.Mesh(rampGeo, rampMat); rampMesh.position.set(rm.x, 0.9, rm.z); rampMesh.rotation.x = -0.22;
-        scene.add(rampMesh);
+    treeCoords.forEach(([tx, tz]) => addTree(scene, tx, tz));
+
+    // --- МАРКЕРЫ ТОЧЕК ВЗАИМОДЕЙСТВИЯ (POI) ---
+    window.KIKLAUD_DATA.poi.forEach(p => {
+      const markerGroup = new THREE.Group();
+      const ring = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.1, 2.1, 0.16, 24),
+        new THREE.MeshStandardMaterial({ color: p.color, emissive: p.color, emissiveIntensity: 0.65 })
+      );
+      ring.position.y = 0.08;
+
+      const beacon = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.65, 0),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: p.color, emissiveIntensity: 0.8 })
+      );
+      beacon.position.y = 2.2;
+
+      markerGroup.add(ring, beacon);
+      markerGroup.position.set(p.x, 0, p.z);
+      scene.add(markerGroup);
+      poiMeshes.push({ data: p, group: markerGroup, beacon });
     });
 
-    const giftSpots = [
-        { id: 'gift_1', x: -2 * BLOCK_SIZE + 34, z: 6 * BLOCK_SIZE + 34, rewardMoney: 15000, rewardCoins: 25, label: 'Подарок на пр-те Гагарина' },
-        { id: 'gift_2', x: 4 * BLOCK_SIZE + 34,  z: -1 * BLOCK_SIZE + 34, rewardMoney: 20000, rewardCoins: 30, label: 'Подарок в Canary Wharf' },
-        { id: 'gift_3', x: -15 * BLOCK_SIZE + 34, z: -15 * BLOCK_SIZE + 34, rewardMoney: 25000, rewardCoins: 40, label: 'Подарок в Аэропорту' }
-    ];
-    const giftMeshes = [];
-    const giftBagMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 });
-    const giftRibbonMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
-    giftSpots.forEach(gs => {
-        const gGroup = new THREE.Group();
-        const bag = new THREE.Mesh(new THREE.SphereGeometry(1.15, 14, 12), giftBagMat); bag.position.y = 1.15;
-        const band = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.1, 8, 16).rotateX(Math.PI / 2), giftRibbonMat); band.position.y = 2.0;
-        gGroup.add(bag, band); gGroup.position.set(gs.x, 0.1, gs.z); gGroup.visible = !collectedGiftIds.includes(gs.id);
-        scene.add(gGroup); giftMeshes.push({ spot: gs, mesh: gGroup });
-    });
+    return { colliders, poiMeshes };
+  }
 
-    const gasStations = [
-        { x: -BLOCK_SIZE, z: BLOCK_SIZE, name: 'АЗС Московский пр-т' },
-        { x: -8 * BLOCK_SIZE, z: -8 * BLOCK_SIZE, name: 'АЗС Аэропортовское ш.' },
-        { x: 4 * BLOCK_SIZE, z: -5 * BLOCK_SIZE, name: 'АЗС Ленинградское ш.' },
-        { x: 16 * BLOCK_SIZE, z: 1 * BLOCK_SIZE, name: 'АЗС г. Новоград' }
-    ];
-    const tuningStations = [
-        { x: 2 * BLOCK_SIZE, z: -2 * BLOCK_SIZE, name: 'СТО Canary Wharf' },
-        { x: -9 * BLOCK_SIZE, z: -2 * BLOCK_SIZE, name: 'СТО Московский пр-т' },
-        { x: 17 * BLOCK_SIZE, z: 5 * BLOCK_SIZE, name: 'СТО г. Новоград' }
-    ];
-
-    const roofOrangeMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.35, metalness: 0.45 });
-    const gasSignTex = createSignBoardTex('#431407', '#fb923c', 'KIKLAUD FUEL', 'АИ-95 · АИ-100 · ДТ');
-    const stoSignTex = createSignBoardTex('#082f49', '#38bdf8', 'АВТОМОЙКА И СТО', 'ЧИП-ТЮНИНГ · ПОДВЕСКА · ДЕТЕЙЛИНГ');
-
-    gasStations.forEach(gs => {
-        const canopy = new THREE.Mesh(createBeveledBlockGeo(22, 1.2, 15, 0.35, 2), roofOrangeMat); canopy.position.set(gs.x, 5.6, gs.z - 2);
-        const signBoard = new THREE.Mesh(new THREE.PlaneGeometry(14, 3.2), new THREE.MeshBasicMaterial({ map: gasSignTex })); signBoard.position.set(gs.x, 7.6, gs.z + 5.6);
-        const ring = new THREE.Mesh(new THREE.RingGeometry(3.4, 4.5, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xf97316, side: THREE.DoubleSide })); ring.position.set(gs.x, 0.28, gs.z + 8.5);
-        scene.add(canopy, signBoard, ring);
-    });
-    tuningStations.forEach(ts => {
-        const backWall = new THREE.Mesh(createBeveledBlockGeo(20, 6.4, 1.4, 0.25, 2), salonDarkMat); backWall.position.set(ts.x, 3.2, ts.z - 9);
-        const roof = new THREE.Mesh(createBeveledBlockGeo(21, 1.1, 14.5, 0.3, 2), new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.55 })); roof.position.set(ts.x, 6.8, ts.z - 3);
-        const signBoard = new THREE.Mesh(new THREE.PlaneGeometry(16, 3.4), new THREE.MeshBasicMaterial({ map: stoSignTex })); signBoard.position.set(ts.x, 8.8, ts.z + 4.3);
-        const zoneRing = new THREE.Mesh(new THREE.RingGeometry(3.6, 4.8, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide })); zoneRing.position.set(ts.x, 0.28, ts.z + 8.5);
-        scene.add(backWall, roof, signBoard, zoneRing);
-    });
-
-    // 3D-ИНТЕРЬЕР СО СКРУГЛЁННОЙ МЕБЕЛЬЮ
-    const INTERIOR_Y = 400;
-    const interiorRoomGroup = new THREE.Group();
-    interiorRoomGroup.position.set(0, INTERIOR_Y, 0); interiorRoomGroup.visible = false;
-    scene.add(interiorRoomGroup);
-
-    const intFloor = new THREE.Mesh(createBeveledBlockGeo(28, 0.5, 24, 0.1, 2), new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.25, metalness: 0.15 })); intFloor.position.set(0, -0.25, 0);
-    const intCeil = new THREE.Mesh(createBeveledBlockGeo(28, 0.5, 24, 0.1, 2), new THREE.MeshStandardMaterial({ color: 0xf8fafc })); intCeil.position.set(0, 6.4, 0);
-    const intWallMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.55 });
-    const wBack = new THREE.Mesh(createBeveledBlockGeo(28, 6.4, 0.6, 0.12, 2), intWallMat); wBack.position.set(0, 3.2, -12);
-    const wFront = new THREE.Mesh(createBeveledBlockGeo(28, 6.4, 0.6, 0.12, 2), intWallMat); wFront.position.set(0, 3.2, 12);
-    const wLeft = new THREE.Mesh(createBeveledBlockGeo(0.6, 6.4, 24, 0.12, 2), intWallMat); wLeft.position.set(-14, 3.2, 0);
-    const wRight = new THREE.Mesh(createBeveledBlockGeo(0.6, 6.4, 24, 0.12, 2), intWallMat); wRight.position.set(14, 3.2, 0);
-
-    const ovalDesk = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.1, 1.05, 24), new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.3, metalness: 0.2 })); ovalDesk.position.set(0, 0.52, -7.2);
-    const blueRug = new THREE.Mesh(new THREE.CircleGeometry(6.5, 28).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.85 })); blueRug.position.set(0, 0.02, -3.5);
-    const sofaSeat = new THREE.Mesh(createBeveledBlockGeo(5.5, 0.55, 1.8, 0.18, 3), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.65 })); sofaSeat.position.set(-8.5, 0.35, 2);
-    const sofaBack = new THREE.Mesh(createBeveledBlockGeo(5.5, 0.85, 0.45, 0.16, 3), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.65 })); sofaBack.position.set(-8.5, 0.78, 1.3);
-    const serverRack1 = new THREE.Mesh(createBeveledBlockGeo(1.8, 4.2, 2.2, 0.15, 2), new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.82, roughness: 0.2 })); serverRack1.position.set(9.5, 2.1, -6);
-    const serverRack2 = serverRack1.clone(); serverRack2.position.set(9.5, 2.1, -2);
-    const artFrame1 = new THREE.Mesh(createBeveledBlockGeo(4.4, 2.8, 0.22, 0.08, 2), new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.7 })); artFrame1.position.set(-6, 3.2, -11.55);
-    const artFrame2 = new THREE.Mesh(createBeveledBlockGeo(4.4, 2.8, 0.22, 0.08, 2), new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.7 })); artFrame2.position.set(6, 3.2, -11.55);
-    const terminalRing = new THREE.Mesh(new THREE.RingGeometry(1.4, 2.1, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })); terminalRing.position.set(0, 0.04, -3.5);
-    const intLight = new THREE.PointLight(0xffffff, 1.5, 42); intLight.position.set(0, 5.4, 0);
-
-    interiorRoomGroup.add(intFloor, intCeil, wBack, wFront, wLeft, wRight, ovalDesk, blueRug, sofaSeat, sofaBack, serverRack1, serverRack2, artFrame1, artFrame2, terminalRing, intLight);
-
-    // АРХИТЕКТУРНЫЕ ФАСАДЫ ЗДАНИЙ С РЕЛЬЕФНЫМИ ОКОННЫМИ РАМАМИ
-    function makeArchitecturalFacade(baseColor, glassDark, glassLit, frameColor) {
-        const fc = document.createElement('canvas'); fc.width = 256; fc.height = 512;
-        const fctx = fc.getContext('2d');
-        const ec = document.createElement('canvas'); ec.width = 256; ec.height = 512;
-        const ectx2 = ec.getContext('2d');
-        const bmc = document.createElement('canvas'); bmc.width = 256; bmc.height = 512;
-        const bmctx = bmc.getContext('2d');
-
-        fctx.fillStyle = baseColor; fctx.fillRect(0, 0, 256, 512);
-        ectx2.fillStyle = '#000000'; ectx2.fillRect(0, 0, 256, 512);
-        bmctx.fillStyle = '#c8c8c8'; bmctx.fillRect(0, 0, 256, 512);
-
-        fctx.fillStyle = frameColor; bmctx.fillStyle = '#ffffff';
-        for (let y = 0; y < 512; y += 20) { fctx.fillRect(0, y, 256, 3); bmctx.fillRect(0, y, 256, 3); }
-
-        const cols = 8, rows = 24, padX = 7, padY = 4;
-        const wW = (256 - padX * (cols + 1)) / cols, wH = (512 - padY * (rows + 1)) / rows;
-        for (let r = 0; r < rows; r++) {
-            for (let col = 0; col < cols; col++) {
-                const wx = padX + col * (wW + padX), wy = padY + r * (wH + padY);
-                const isLit = ((r * 11 + col * 19 + r * col) % 6 === 0);
-                fctx.fillStyle = isLit ? glassLit : glassDark;
-                fctx.fillRect(wx, wy, wW, wH);
-                bmctx.fillStyle = '#282828';
-                bmctx.fillRect(wx, wy, wW, wH);
-                if (isLit) { ectx2.fillStyle = glassLit; ectx2.fillRect(wx, wy, wW, wH); }
-            }
-        }
-        return { map: new THREE.CanvasTexture(fc), emissiveMap: new THREE.CanvasTexture(ec), bumpMap: new THREE.CanvasTexture(bmc) };
+  // Проверка столкновений со зданиями
+  function checkCollision(x, z, radius = 0.8) {
+    for (let i = 0; i < colliders.length; i++) {
+      const c = colliders[i];
+      if (x + radius > c.minX && x - radius < c.maxX && z + radius > c.minZ && z - radius < c.maxZ) {
+        return true;
+      }
     }
+    return false;
+  }
 
-    const fCondo = makeArchitecturalFacade('#0f172a', '#1e3a8a', '#fef08a', '#38bdf8');
-    const fGlass = makeArchitecturalFacade('#0c1629', '#0284c7', '#bae6fd', '#0369a1');
-    const fPanel = makeArchitecturalFacade('#3b4759', '#0f172a', '#fde68a', '#475569');
-    const fBrick = makeArchitecturalFacade('#5c3d33', '#18202c', '#fed7aa', '#291d1a');
-    const fCottage = makeArchitecturalFacade('#78553a', '#1e293b', '#fef08a', '#451a03');
-
-    const styles = [
-        new THREE.MeshStandardMaterial({ map: fCondo.map, emissiveMap: fCondo.emissiveMap, bumpMap: fCondo.bumpMap, bumpScale: 0.08, emissive: 0xfef08a, emissiveIntensity: 0.78, metalness: 0.82, roughness: 0.16 }),
-        new THREE.MeshStandardMaterial({ map: fGlass.map, emissiveMap: fGlass.emissiveMap, bumpMap: fGlass.bumpMap, bumpScale: 0.08, emissive: 0x7dd3fc, emissiveIntensity: 0.72, metalness: 0.88, roughness: 0.14 }),
-        new THREE.MeshStandardMaterial({ map: fPanel.map, emissiveMap: fPanel.emissiveMap, bumpMap: fPanel.bumpMap, bumpScale: 0.08, emissive: 0xfde68a, emissiveIntensity: 0.65, roughness: 0.62 }),
-        new THREE.MeshStandardMaterial({ map: fBrick.map, emissiveMap: fBrick.emissiveMap, bumpMap: fBrick.bumpMap, bumpScale: 0.08, emissive: 0xfed7aa, emissiveIntensity: 0.65, roughness: 0.72 }),
-        new THREE.MeshStandardMaterial({ map: fCottage.map, emissiveMap: fCottage.emissiveMap, bumpMap: fCottage.bumpMap, bumpScale: 0.08, emissive: 0xfef08a, emissiveIntensity: 0.60, roughness: 0.75 })
-    ];
-
-    const instBuckets = [[], [], [], [], []];
-    const corniceList = [];
-    const sidewalkList = [];
-    const lawnList = [];
-    const manholeList = [];
-    const grateList = [];
-    const treeTrunkList = [];
-    const treeCrownList = [];
-    const pineTrunkList = [];
-    const pineTier1List = [];
-    const pineTier2List = [];
-    const roofList = [];
-    const roadNodes = [];
-    const trafficLights = [];
-
-    function getCityZone(gx, gz) {
-        if (gx >= -22 && gx <= -12 && gz >= -22 && gz <= -12) return 'г. Аэропорт-Сити';
-        if (gx >= -18 && gx <= 10 && gz >= -16 && gz <= 16) {
-            if (gx >= 2 && gz <= 8 && gz >= -5 && gz <= 2) return 'г. Канэри-Уорф';
-            if (Math.abs(gx) <= 5 && Math.abs(gz) <= 5) return 'г. Киклауд-Сити (Центр)';
-            if (gx <= -7 && gz >= 5) return 'Набережная Темзы';
-            if (gx >= 2 && gz >= 4) return 'бульвар Космонавтов';
-            if (gz >= 6) return 'проспект Гагарина';
-            return 'Московский проспект';
-        }
-        if (gx >= 13 && gx <= 42 && gz >= -18 && gz <= 18) return 'г. Новоград';
-        if (gx >= -32 && gx <= -4 && gz >= -45 && gz <= -18) return 'г. Северный Град';
-        if (Math.abs(gx) <= 55 && Math.abs(gz) <= 55) return 'Ленинградское шоссе';
-        return 'Загородный округ';
+  // Определение текущего района по координатам
+  function getCurrentDistrict(x, z) {
+    let closest = window.KIKLAUD_DATA.districts[0];
+    let minD = Infinity;
+    for (const d of window.KIKLAUD_DATA.districts) {
+      const dist = Math.hypot(x - d.x, z - d.z);
+      if (dist < minD) {
+        minD = dist;
+        closest = d;
+      }
     }
+    return closest;
+  }
 
-    function queueBuilding(x, z, w, d, h, styleIdx, hasGableRoof) {
-        instBuckets[styleIdx].push({ x, y: h / 2 + 0.24, z, w, h, d });
-        corniceList.push({ x, y: h + 0.45, z, w: w + 0.85, d: d + 0.85 });
-        if (hasGableRoof) roofList.push({ x, y: h + 1.9, z, w: w + 1.2, d: d + 1.2 });
-        colliders.push({ minX: x - w / 2 - 0.5, maxX: x + w / 2 + 0.5, minZ: z - d / 2 - 0.5, maxZ: z + d / 2 + 0.5 });
-        if (Math.abs(x) < 3400 && Math.abs(z) < 3400) buildingFootprints.push({ x, z, w, d, isPark: false });
-    }
-
-    const BUILD_RADIUS = 56;
-    for (let gx = -BUILD_RADIUS; gx <= BUILD_RADIUS; gx++) {
-        for (let gz = -BUILD_RADIUS; gz <= BUILD_RADIUS; gz++) {
-            const areaName = getCityZone(gx, gz);
-            const isNature = (areaName === 'Загородный округ');
-            if (isNature && (Math.abs(gx) % 2 !== 0 || Math.abs(gz) % 2 !== 0)) continue;
-
-            const cx = gx * BLOCK_SIZE, cz = gz * BLOCK_SIZE;
-
-            if (!isNature && Math.abs(gx) < 55 && Math.abs(gz) < 55 && (gx + gz) % 2 === 0) {
-                const rx = cx + BLOCK_SIZE / 2, rz = cz + BLOCK_SIZE / 2;
-                roadNodes.push({ x: rx, z: rz, curbX: cx + 22.0, curbZ: rz - 6.8, pedX: cx + 21.5, pedZ: rz - 10.5, area: areaName, gx, gz });
-
-                if (Math.abs(gx) <= 18 && Math.abs(gz) <= 18) {
-                    manholeList.push({ x: rx + 2.8, z: rz + 2.8 });
-                    grateList.push({ x: cx + 24.2, z: rz - 8.2 });
-                }
-
-                if ((Math.abs(gx) <= 8 && Math.abs(gz) <= 8 && (gx + gz) % 4 === 0) || (gz === HIGHWAY_GZ && gx % 5 === 0 && Math.abs(gx) < 50)) {
-                    if (Math.abs(rx - RIVER_X) > 20) {
-                        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 5.2, 10), portalSteelMat); pole.position.set(rx - 9.2, 2.6, rz - 9.2);
-                        const boxBody = new THREE.Mesh(createBeveledBlockGeo(0.42, 1.15, 0.34, 0.06, 1), salonDarkMat); boxBody.position.set(rx - 9.2, 4.45, rz - 9.05);
-                        const redMat = new THREE.MeshBasicMaterial({ color: 0x450a0a });
-                        const yelMat = new THREE.MeshBasicMaterial({ color: 0x422006 });
-                        const grnMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
-                        const bRed = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 10), redMat); bRed.position.set(rx - 9.2, 4.80, rz - 8.86);
-                        const bYel = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 10), yelMat); bYel.position.set(rx - 9.2, 4.45, rz - 8.86);
-                        const bGrn = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 10), grnMat); bGrn.position.set(rx - 9.2, 4.10, rz - 8.86);
-                        scene.add(pole, boxBody, bRed, bYel, bGrn);
-                        trafficLights.push({ redMat, yelMat, grnMat, x: rx, z: rz, state: 'green' });
-                    }
-                }
-            }
-
-            if (gx === RIVER_GX) continue;
-            if (Math.abs(gx - (-16)) <= 1 && Math.abs(gz - (-16)) <= 2) continue;
-            if (Math.abs(gx - 6) <= 1 && Math.abs(gz - 8) <= 1) continue;
-            if (interiorDoors.some(d => Math.hypot(d.buildingX - cx, d.buildingZ - cz) < 28)) { sidewalkList.push({ x: cx, z: cz }); continue; }
-            if (gasStations.some(g => Math.hypot(g.x - cx, g.z - cz) < 16)) continue;
-            if (tuningStations.some(t => Math.hypot(t.x - cx, t.z - cz) < 16)) continue;
-
-            const hash = Math.abs(gx * 17 + gz * 23);
-
-            if (isNature) {
-                lawnList.push({ x: cx, z: cz });
-                if (hash % 3 === 0) {
-                    pineTrunkList.push({ x: cx - 10, z: cz - 10 }, { x: cx + 11, z: cz + 9 });
-                    pineTier1List.push({ x: cx - 10, z: cz - 10 }, { x: cx + 11, z: cz + 9 });
-                    pineTier2List.push({ x: cx - 10, z: cz - 10 }, { x: cx + 11, z: cz + 9 });
-                } else if (hash % 7 === 1) {
-                    queueBuilding(cx, cz, 13, 12, 7.5, 4, true);
-                } else {
-                    treeTrunkList.push({ x: cx - 8, z: cz + 8 });
-                    treeCrownList.push({ x: cx - 8, z: cz + 8 });
-                }
-                continue;
-            }
-
-            const isPrivateSector = (areaName === 'Набережная Темзы' || areaName === 'Ленинградское шоссе');
-            if (isPrivateSector) lawnList.push({ x: cx, z: cz });
-            else sidewalkList.push({ x: cx, z: cz });
-
-            if (isPrivateSector) {
-                queueBuilding(cx - 8, cz - 6, 13, 12, 7.5 + (hash % 3), 4, true);
-                queueBuilding(cx + 9, cz + 7, 12, 11, 7.0 + (hash % 3), 4, true);
-                if (hash % 2 === 0) { pineTrunkList.push({ x: cx + 11, z: cz - 11 }); pineTier1List.push({ x: cx + 11, z: cz - 11 }); pineTier2List.push({ x: cx + 11, z: cz - 11 }); }
-            } else if (areaName.includes('Киклауд') || areaName.includes('Канэри') || areaName.includes('Новоград') || areaName.includes('Северный')) {
-                if (hash % 7 === 0) {
-                    pineTrunkList.push({ x: cx - 10, z: cz - 10 }, { x: cx + 10, z: cz + 10 });
-                    pineTier1List.push({ x: cx - 10, z: cz - 10 }, { x: cx + 10, z: cz + 10 });
-                    pineTier2List.push({ x: cx - 10, z: cz - 10 }, { x: cx + 10, z: cz + 10 });
-                } else if (hash % 2 === 0) {
-                    queueBuilding(cx, cz - 2, 25, 25, 86 + (hash % 54), 0, false);
-                } else {
-                    queueBuilding(cx - 10, cz, 20, 24, 64 + (hash % 38), 1, false);
-                    queueBuilding(cx + 11, cz - 2, 18, 22, 48 + (hash % 24), 0, false);
-                }
-            } else {
-                queueBuilding(cx - 10, cz - 8, 21, 14, 22 + (hash % 12), 2, false);
-                queueBuilding(cx + 10, cz + 7, 20, 14, 20 + ((hash + 1) % 12), 3, false);
-            }
-        }
-    }
-
-    const dummy = new THREE.Object3D();
-
-    if (sidewalkList.length > 0) {
-        const swMesh = new THREE.InstancedMesh(beveledSidewalkGeo, sidewalkPavingMat, sidewalkList.length);
-        sidewalkList.forEach((p, idx) => { dummy.position.set(p.x, 0.14, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); swMesh.setMatrixAt(idx, dummy.matrix); });
-        scene.add(swMesh);
-    }
-
-    if (lawnList.length > 0) {
-        const lawnMesh = new THREE.InstancedMesh(beveledLawnGeo, new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.85 }), lawnList.length);
-        lawnList.forEach((p, idx) => { dummy.position.set(p.x, 0.14, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); lawnMesh.setMatrixAt(idx, dummy.matrix); });
-        scene.add(lawnMesh);
-    }
-
-    if (manholeList.length > 0) {
-        const mhMesh = new THREE.InstancedMesh(manholeGeo, manholeMat, manholeList.length);
-        manholeList.forEach((p, idx) => { dummy.position.set(p.x, 0.03, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); mhMesh.setMatrixAt(idx, dummy.matrix); });
-        scene.add(mhMesh);
-    }
-
-    if (grateList.length > 0) {
-        const grMesh = new THREE.InstancedMesh(grateGeo, grateMat, grateList.length);
-        grateList.forEach((p, idx) => { dummy.position.set(p.x, 0.03, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); grMesh.setMatrixAt(idx, dummy.matrix); });
-        scene.add(grMesh);
-    }
-
-    const beveledBuildingUnit = createBeveledBlockGeo(1, 1, 1, 0.028, 3);
-    instBuckets.forEach((list, sIdx) => {
-        if (list.length === 0) return;
-        const im = new THREE.InstancedMesh(beveledBuildingUnit, styles[sIdx], list.length);
-        list.forEach((b, idx) => { dummy.position.set(b.x, b.y, b.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(b.w, b.h, b.d); dummy.updateMatrix(); im.setMatrixAt(idx, dummy.matrix); });
-        scene.add(im);
-    });
-
-    if (corniceList.length > 0) {
-        const cm = new THREE.InstancedMesh(beveledBuildingUnit, new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.35 }), corniceList.length);
-        corniceList.forEach((b, idx) => { dummy.position.set(b.x, b.y, b.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(b.w, 0.55, b.d); dummy.updateMatrix(); cm.setMatrixAt(idx, dummy.matrix); });
-        scene.add(cm);
-    }
-
-    if (roofList.length > 0) {
-        const roofCone = new THREE.ConeGeometry(0.72, 1, 4).rotateY(Math.PI / 4);
-        const rm = new THREE.InstancedMesh(roofCone, new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.65 }), roofList.length);
-        roofList.forEach((r, idx) => { dummy.position.set(r.x, r.y, r.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(r.w, 3.2, r.d); dummy.updateMatrix(); rm.setMatrixAt(idx, dummy.matrix); });
-        scene.add(rm);
-    }
-
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3e2723, roughness: 0.85 });
-    if (treeTrunkList.length > 0) {
-        const tm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.42, 3.0, 12), trunkMat, treeTrunkList.length);
-        const cm = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(2.6, 2), new THREE.MeshStandardMaterial({ color: 0x1b4332, roughness: 0.78 }), treeCrownList.length);
-        treeTrunkList.forEach((t, idx) => {
-            dummy.position.set(t.x, 1.5, t.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); tm.setMatrixAt(idx, dummy.matrix);
-            dummy.position.set(t.x, 4.0, t.z); dummy.updateMatrix(); cm.setMatrixAt(idx, dummy.matrix);
-        });
-        scene.add(tm, cm);
-    }
-    if (pineTrunkList.length > 0) {
-        const pineMat = new THREE.MeshStandardMaterial({ color: 0x064e3b, roughness: 0.8 });
-        const ptm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.20, 0.38, 2.6, 12), trunkMat, pineTrunkList.length);
-        const pt1 = new THREE.InstancedMesh(new THREE.ConeGeometry(2.2, 3.8, 14), pineMat, pineTier1List.length);
-        const pt2 = new THREE.InstancedMesh(new THREE.ConeGeometry(1.5, 3.0, 14), pineMat, pineTier2List.length);
-        pineTrunkList.forEach((t, idx) => {
-            dummy.position.set(t.x, 1.3, t.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); ptm.setMatrixAt(idx, dummy.matrix);
-            dummy.position.set(t.x, 3.6, t.z); dummy.updateMatrix(); pt1.setMatrixAt(idx, dummy.matrix);
-            dummy.position.set(t.x, 5.5, t.z); dummy.updateMatrix(); pt2.setMatrixAt(idx, dummy.matrix);
-        });
-        scene.add(ptm, pt1, pt2);
-    }
-
-    return {
-        BLOCK_SIZE, GRID_RADIUS, HALF_CITY, RIVER_GX, RIVER_X, RIVER_WIDTH, BRIDGE_GZ_LIST,
-        HIGHWAY_Z, NORTH_HWY_X, INTERIOR_Y, interiorRoomGroup, interiorDoors, giftMeshes, stuntRamps,
-        taxiBaseCenter, cityHallDoor, carsharingDoor, salonDoor, estateDoor, hospitalDoor, galleryDoor, datacenterDoor, cafeDoor,
-        gasStations, tuningStations, colliders, roadNodes, trafficLights, buildingFootprints
-    };
-}
+  return { build, checkCollision, getCurrentDistrict };
+})();
