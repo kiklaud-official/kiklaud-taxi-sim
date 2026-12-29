@@ -1,17 +1,16 @@
 {
-  "name": "Kiklaud Taxi Evo RP",
-  "short_name": "Kiklaud Taxi",
+  "name": "Kiklaud RP — Столичный симулятор",
+  "short_name": "Kiklaud RP",
   "start_url": "./index.html",
-  "display": "standalone",
+  "display": "fullscreen",
   "orientation": "landscape",
-  "background_color": "#050811",
-  "theme_color": "#050811",
+  "background_color": "#090d16",
+  "theme_color": "#090d16",
   "icons": [
     {
-      "src": "https://flaticon.com",
+      "src": "Icon.png",
       "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
+      "type": "image/png"
     }
   ]
 }
