@@ -1,23 +1,25 @@
 function loadThreeScript(url) {
     return new Promise((resolve, reject) => {
         const s = document.createElement('script');
-        s.src = url; s.onload = resolve; s.onerror = reject;
+        s.src = url;
+        s.async = true;
+        s.onload = resolve;
+        s.onerror = reject;
         document.head.appendChild(s);
     });
 }
 
 (async function startEngine() {
     if (typeof THREE === 'undefined') {
-        const mirrors = [
-            ['https:/', 'cloudflare.com', 'ajax', 'libs', 'three.js', 'r128', 'three.min.js'].join('/'),
-            ['https:/', 'cdn.jsdelivr.net', 'npm', 'three@0.128.0', 'build', 'three.min.js'].join('/'),
-            ['https:/', 'unpkg.com', 'three@0.128.0', 'build', 'three.min.js'].join('/')
-        ];
-        for (let i = 0; i < mirrors.length; i++) {
-            try { await loadThreeScript(mirrors[i]); if (typeof THREE !== 'undefined') break; } catch (e) {}
+        try {
+            await loadThreeScript('https://jsdelivr.net');
+        } catch (e) {
+            try { await loadThreeScript('https://unpkg.com'); } catch (e2) {}
         }
     }
-    if (typeof THREE !== 'undefined' && typeof buildCityEnvironment === 'function') initGameLoop();
+    if (typeof THREE !== 'undefined' && typeof buildCityEnvironment === 'function') {
+        requestAnimationFrame(() => initGameLoop());
+    }
 })();
 
 function initGameLoop() {
@@ -49,34 +51,33 @@ function initGameLoop() {
 
     scene.background = new THREE.Color(skyPresets[0].fog);
     const skyDome = new THREE.Mesh(
-        new THREE.SphereGeometry(2800, 24, 16),
+        new THREE.SphereGeometry(2600, 20, 14),
         new THREE.MeshBasicMaterial({ map: createSkyTexture(skyPresets[0].top, skyPresets[0].mid, skyPresets[0].bot), side: THREE.BackSide, depthWrite: false, fog: false })
     );
     scene.add(skyDome);
-    scene.fog = new THREE.FogExp2(skyPresets[0].fog, 0.00062);
+    scene.fog = new THREE.FogExp2(skyPresets[0].fog, 0.00065);
 
-    // PMREM ENVIRONMENT MAP ДЛЯ ФОТОРЕАЛИСТИЧНЫХ ОТРАЖЕНИЙ НА КУЗОВЕ И СТЁКЛАХ
     try {
         const pmrem = new THREE.PMREMGenerator(renderer);
         const envScene = new THREE.Scene();
         envScene.add(new THREE.Mesh(
-            new THREE.SphereGeometry(50, 16, 12),
+            new THREE.SphereGeometry(40, 12, 8),
             new THREE.MeshBasicMaterial({ map: createSkyTexture('#1e3a8a', '#93c5fd', '#fef08a'), side: THREE.BackSide })
         ));
         scene.environment = pmrem.fromScene(envScene).texture;
         pmrem.dispose();
     } catch (e) {}
 
-    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 2900);
+    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 2600);
     const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, skyPresets[0].hemiInt);
     scene.add(hemiLight);
 
     const dirLight = new THREE.DirectionalLight(skyPresets[0].sunCol, skyPresets[0].sunInt);
-    dirLight.position.set(180, 260, 140);
+    dirLight.position.set(160, 240, 120);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.width = 1024; dirLight.shadow.mapSize.height = 1024;
-    dirLight.shadow.camera.left = -160; dirLight.shadow.camera.right = 160;
-    dirLight.shadow.camera.top = 160; dirLight.shadow.camera.bottom = -160;
+    dirLight.shadow.camera.left = -140; dirLight.shadow.camera.right = 140;
+    dirLight.shadow.camera.top = 140; dirLight.shadow.camera.bottom = -140;
     scene.add(dirLight);
 
     let gameMinutes = 8 * 60;
@@ -205,7 +206,6 @@ function initGameLoop() {
     const roofPanel = new THREE.Mesh(makeBevelPart(1.52, 0.06, 1.15, 0.02, 2), bodyMat); roofPanel.position.set(0, 1.54, -0.22);
     const altChassisMesh = new THREE.Mesh(CAR_GEOS.suvLower, bodyMat); altChassisMesh.visible = false;
 
-    // Составные элементы кузова: аэродинамические зеркала заднего вида, дверные ручки, пороги и выхлопные трубы
     const mirrorGeo = makeBevelPart(0.22, 0.12, 0.14, 0.03, 3);
     const handleGeo = makeBevelPart(0.05, 0.04, 0.18, 0.01, 2);
     [-1.02, 1.02].forEach(sx => {
@@ -347,7 +347,6 @@ function initGameLoop() {
         document.getElementById('blink-h').classList.toggle('active', blinkerState === 'hazard');
     };
 
-    // 3D-КОКПИТ LOGITECH G29 СО СКРУГЛЁННЫМИ ЭЛЕМЕНТАМИ
     const cockpitGroup = new THREE.Group();
     const dashBase = new THREE.Mesh(makeBevelPart(1.72, 0.22, 0.48, 0.04, 3), trimMat); dashBase.position.set(0, 0.78, 0.88);
     const naviScreen = new THREE.Mesh(makeBevelPart(0.28, 0.17, 0.02, 0.005, 2), new THREE.MeshBasicMaterial({ color: 0x0284c7 })); naviScreen.position.set(0, 0.95, 0.72); naviScreen.rotation.y = Math.PI;
@@ -393,7 +392,6 @@ function initGameLoop() {
     chassisPivot.add(cockpitGroup);
     applyBrandBodyKit(initCar);
 
-    // ДЕТАЛИЗИРОВАННЫЕ КОЛЁСА С ТОРМОЗНЫМИ ДИСКАМИ, СУППОРТАМИ И РЕЛЬЕФНЫМ ПРОТЕКТОРОМ
     const treadCanvas = document.createElement('canvas'); treadCanvas.width = 64; treadCanvas.height = 128;
     const trCtx = treadCanvas.getContext('2d');
     trCtx.fillStyle = '#111827'; trCtx.fillRect(0, 0, 64, 128);
@@ -431,7 +429,6 @@ function initGameLoop() {
         saveGameProgress();
     };
 
-    // АНАТОМИЧЕСКИЙ 3D-ПЕРСОНАЖ (ОКРУГЛЫЙ ТОРС, СУСТАВЫ, ВОРОТНИК, КРОССОВКИ СО СКОСОМ)
     function createHumanMesh(shirtHex, pantsHex, hairHex, hasHat) {
         const person = new THREE.Group();
         const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.62 });
@@ -506,14 +503,14 @@ function initGameLoop() {
             speed = 0; isOnFoot = true; playerHeading = heading;
             playerPedMesh.position.set(carGroup.position.x - Math.cos(heading) * 2.1, 0.22, carGroup.position.z + Math.sin(heading) * 2.1);
             playerPedMesh.rotation.y = playerHeading; playerPedMesh.visible = true; exteriorBodyGroup.visible = true;
-            document.getElementById('btn-toggle-vehicle').textContent = '🚘 СЕСТЬ В АВТО [F]';
+            document.getElementById('btn-toggle-vehicle').textContent = '🚘';
             document.getElementById('blinker-bar').style.display = 'none';
             document.getElementById('speedo-sub-lbl').innerHTML = 'ПЕШКОМ · <span id="gear-val">WALK</span>';
             showToast('ВЫ ВЫШЛИ ИЗ МАШИНЫ · ПОДОЙДИТЕ К ДВЕРИ ЗДАНИЯ', true);
         } else {
             if (Math.hypot(playerPedMesh.position.x - carGroup.position.x, playerPedMesh.position.z - carGroup.position.z) > 8.5) { showToast('ПОДОЙДИТЕ БЛИЖЕ К СВОЕМУ АВТОМОБИЛЮ'); return; }
             isOnFoot = false; playerPedMesh.visible = false;
-            document.getElementById('btn-toggle-vehicle').textContent = '🚶 ВЫЙТИ ИЗ АВТО [F]';
+            document.getElementById('btn-toggle-vehicle').textContent = '🚶';
             document.getElementById('blinker-bar').style.display = 'flex';
             document.getElementById('speedo-sub-lbl').innerHTML = 'KM/H · <span id="gear-val">P</span>';
             document.getElementById('btn-enter-interior').style.display = 'none';
@@ -546,7 +543,7 @@ function initGameLoop() {
         playerPedMesh.position.set(savedOutdoorPos.x, 0.22, savedOutdoorPos.z);
         activeInterior = null; closeGameModal();
         document.getElementById('btn-exit-interior').style.display = 'none';
-        document.getElementById('btn-toggle-vehicle').style.display = 'block';
+        document.getElementById('btn-toggle-vehicle').style.display = 'flex';
         showToast('ВЫ ВЫШЛИ НА УЛИЦУ');
     };
 
@@ -1278,7 +1275,7 @@ function initGameLoop() {
         const dpr = window.devicePixelRatio || 1;
         renderer.setPixelRatio(preset === 'ultra' ? Math.min(dpr, 2) : (preset === 'high' ? Math.min(dpr, 1.5) : 1.0));
         renderer.shadowMap.enabled = (preset === 'ultra' || preset === 'high');
-        camera.far = preset === 'low' ? 1200 : 2800;
+        camera.far = preset === 'low' ? 1200 : 2600;
         camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); saveGameProgress();
     };
     applyGraphicsPreset(currentGfxPreset);
@@ -1705,7 +1702,7 @@ function initGameLoop() {
                 minimapDistEl.textContent = `${arrowIcon} ${Math.round(totalRouteMeters)} М`;
             }
 
-            if (missionStage === 'custom' && distToM < 6.5) { showToast('ВЫ ПРИБЫЛИ · ВЫЙДИТЕ ИЗ АВТО [F]', true); window.clearCustomWaypoint(); }
+            if (missionStage === 'custom' && distToM < 6.5) { showToast('ВЫ ПРИБЫЛИ · ВЫЙДИТЕ ИЗ АВТО [🚶]', true); window.clearCustomWaypoint(); }
             else if (missionStage === 'pickup' && distToM < 5.5 && kmh < 10) {
                 missionStage = 'anim_in'; speed = 0; setNavBanner('ПОСАДКА...');
                 passengerAnim = {
@@ -1757,15 +1754,15 @@ function initGameLoop() {
             camera.lookAt(carGroup.position.x, carGroup.position.y + 0.8, carGroup.position.z);
         }
 
-        // МИНИ-КАРТА СО ВСТРОЕННЫМ НАВИГАТОРОМ
         mctx.clearRect(0, 0, 152, 152); mctx.fillStyle = '#141c27'; mctx.fillRect(0, 0, 152, 152);
         mctx.save(); mctx.translate(76, 76); mctx.rotate(heading - Math.PI);
         const scale = 0.24;
         mctx.fillStyle = '#242f3f'; mctx.fillRect(-600, -600, 1200, 1200);
         mctx.fillStyle = '#074366'; mctx.fillRect((RIVER_X - RIVER_WIDTH / 2 - carGroup.position.x) * scale, -600, RIVER_WIDTH * scale, 1200);
         if (buildingFootprints) {
-                for (let b = 0; b < buildingFootprints.length; b++) {
+            for (let b = 0; b < buildingFootprints.length; b++) {
                 const fp = buildingFootprints[b];
+               
                 const bx = (fp.x - carGroup.position.x) * scale, bz = (fp.z - carGroup.position.z) * scale;
                 if (Math.abs(bx) > 100 || Math.abs(bz) > 100) continue;
                 mctx.fillStyle = fp.isPark ? '#165336' : '#334155';
@@ -1787,4 +1784,3 @@ function initGameLoop() {
     window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
     requestAnimationFrame(animate);
 }
-
