@@ -1,5 +1,14 @@
-const CACHE_NAME = 'kiklaud-rp-v2';
-const ASSETS = ['./', './index.html', './data.js', './world.js', './game.js', './manifest.json'];
+const CACHE_NAME = 'kiklaud-rp-v5';
+const ASSETS = [
+  './',
+  './index.html',
+  './rp.html',
+  './taxi.html',
+  './data.js',
+  './world.js',
+  './game.js',
+  './manifest.json'
+];
 
 self.addEventListener('install', e => {
   self.skipWaiting();
