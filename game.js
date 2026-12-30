@@ -7,13 +7,15 @@
     level: 1,
     xp: 0,
     karma: 0,
+    fuel: 100,
+    hunger: 100,
     job: 'Гражданин',
     jobId: null,
     gfxQuality: 'ultra',
-    timeOfDay: 'day', // day, sunset, night
+    timeOfDay: 'day',
     ownedCars: ['lada_vesta'],
     activeCarId: 'lada_vesta',
-    carTune: {}, // { carId: { color: 0x..., stage1: true } }
+    carTune: {},
     ownedRealty: [],
     completedQuests: [],
     claimedBp: [],
@@ -29,6 +31,8 @@
   if (!state.carTune) state.carTune = {};
   if (!state.gfxQuality) state.gfxQuality = 'ultra';
   if (!state.timeOfDay) state.timeOfDay = 'day';
+  if (typeof state.fuel !== 'number') state.fuel = 100;
+  if (typeof state.hunger !== 'number') state.hunger = 100;
 
   function saveGame() {
     localStorage.setItem('kiklaud_rp_save', JSON.stringify(state));
@@ -123,6 +127,14 @@
 
   var worldObjects = WORLD.build(scene);
 
+  // Координаты 4 действующих АЗС вдоль вылетных трасс
+  var GAS_STATIONS = [
+    { name: 'АЗС «Киклауд-Нефть» Север-Запад', x: -3200, z: -2900 },
+    { name: 'АЗС «Киклауд-Нефть» Восток', x: 3400, z: -2800 },
+    { name: 'АЗС «Киклауд-Нефть» Юг-Запад', x: -3100, z: 3200 },
+    { name: 'АЗС «Киклауд-Нефть» Аэро-Трасса', x: 3500, z: 3400 }
+  ];
+
   // --- 2. ПЕРСОНАЖ И 3D-НАВИГАТОР ---
   var player = new THREE.Group();
   var jacketMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.45 });
@@ -170,8 +182,13 @@
   navArrow.visible = false;
   scene.add(navArrow);
 
-  // --- 3. АВТОМОБИЛЬ С ПОДДЕРЖКОЙ ТЮНИНГА ---
-  var carState = { mesh: null, data: null, inCar: false, speed: 0, wheels: [] };
+  // --- 3. АВТОМОБИЛЬ С ФАРАМИ И ТЮНИНГОМ ---
+  var carState = { mesh: null, data: null, inCar: false, speed: 0, wheels: [], beams: [], lightsOn: true };
+
+  window.toggleHeadlights = function () {
+    carState.lightsOn = !carState.lightsOn;
+    carState.beams.forEach(function (b) { b.visible = carState.lightsOn; });
+  };
 
   function buildCarMesh(carData) {
     var group = new THREE.Group();
@@ -226,14 +243,24 @@
       group.add(taxiSign);
     }
 
+    carState.beams = [];
     var headMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xe0f2fe, emissiveIntensity: 1 });
     var tailMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 0.95 });
+    var beamMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.14, depthWrite: false });
+
     [-w * 0.35, w * 0.35].forEach(function (lx) {
       var fl = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.2, 0.1), headMat);
       fl.position.set(lx, 0.82, l / 2 + 0.03);
+
+      var beam = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 15), beamMat);
+      beam.rotation.x = -Math.PI / 2;
+      beam.position.set(lx * 1.1, 0.09, l / 2 + 7.5);
+      beam.visible = carState.lightsOn;
+      carState.beams.push(beam);
+
       var rl = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.2, 0.1), tailMat);
       rl.position.set(lx, 0.86, -l / 2 - 0.03);
-      group.add(fl, rl);
+      group.add(fl, beam, rl);
     });
 
     carState.wheels = [];
@@ -283,6 +310,8 @@
     interiorState.inside = true;
     interiorState.returnX = r.x;
     interiorState.returnZ = r.z + 18;
+    state.hunger = 100; // Дома персонаж отдыхает и восстанавливает сытость
+    saveGame();
     player.position.set(0, 2000, 4);
     closeModal();
   };
@@ -425,6 +454,45 @@
   window.setGfx = function (q) { applyGraphicsQuality(q); openSettings(); };
   window.setTod = function (m) { applyTimeOfDay(m); openSettings(); };
 
+  // --- ДОСТАВКА ЕДЫ И ПОИСК АЗС ---
+  window.openFoodApp = function () {
+    var menu = [
+      { name: 'Кофе и круассан «Киклауд»', add: 25, price: 350 },
+      { name: 'Двойной Бургер-Комбо', add: 60, price: 750 },
+      { name: 'Бизнес-ланч в Сити', add: 100, price: 1300 }
+    ];
+    var html = menu.map(function (m) {
+      return '<div class="item-card"><div class="item-info"><h4>' + m.name + '</h4><p>Восстанавливает +' + m.add + '% сытости</p></div>' +
+        '<button class="action-btn green" onclick="buyFood(' + m.add + ',' + m.price + ')">' + m.price + ' ₽</button></div>';
+    }).join('');
+    openCustomModal('🍔 Доставка еды «Вкусно — и Киклауд»', html);
+  };
+
+  window.buyFood = function (add, price) {
+    if (state.money < price) return alert('Недостаточно средств!');
+    state.money -= price;
+    state.hunger = Math.min(100, state.hunger + add);
+    saveGame();
+    closeModal();
+  };
+
+  window.findNearestGas = function () {
+    var pos = carState.inCar ? carState.mesh.position : player.position;
+    var best = GAS_STATIONS[0], minD = Infinity;
+    GAS_STATIONS.forEach(function (g) {
+      var d = Math.hypot(g.x - pos.x, g.z - pos.z);
+      if (d < minD) { minD = d; best = g; }
+    });
+    setGpsTarget(best.x, best.z, best.name);
+  };
+
+  window.refuelCar = function (cost) {
+    if (state.money < cost) return alert('Недостаточно средств!');
+    state.money -= cost;
+    state.fuel = 100;
+    saveGame();
+  };
+
   window.openTuning = function () {
     var car = DATA.cars.find(function (c) { return c.id === state.activeCarId; }) || DATA.cars[0];
     var tune = state.carTune[car.id] || {};
@@ -467,6 +535,7 @@
     openTuning();
   };
 
+  // --- ПЛАНШЕТ MAJESTIC / KIKLAUD OS (СЕТКА ПРИЛОЖЕНИЙ) ---
   window.openApp = function (app) {
     if (app === 'map') {
       var poiList = DATA.poi.map(function (p) {
@@ -503,20 +572,23 @@
 
     } else if (app === 'phone') {
       var car = DATA.cars.find(function (c) { return c.id === state.activeCarId; }) || DATA.cars[0];
-      var phoneHtml =
-        '<div class="item-card"><div class="item-info"><h4>🚗 Вызов авто: ' + car.name + '</h4><p>Доставить личную машину к вам</p></div>' +
-        '<button class="action-btn green" onclick="callMyCar()">Вызвать</button></div>' +
-        '<div class="item-card"><div class="item-info"><h4>🔧 Тюнинг-ателье</h4><p>Покраска авто и чип-тюнинг Stage 1</p></div>' +
-        '<button class="action-btn" onclick="openTuning()">Открыть</button></div>' +
-        '<div class="item-card"><div class="item-info"><h4>🏢 Моя недвижимость (' + state.ownedRealty.length + ')</h4><p>Вход внутрь апартаментов и пассивный доход</p></div>' +
-        '<button class="action-btn gold" onclick="openRealtyShop()">Открыть</button></div>' +
-        '<div class="item-card"><div class="item-info"><h4>🚕 Режим «Ночное Такси»</h4><p>Отдельный симулятор такси с трафиком</p></div>' +
-        '<button class="action-btn" onclick="location.href=\'taxi.html\'">Запуск</button></div>' +
-        '<div class="item-card"><div class="item-info"><h4>✈️ Режим «Аэропорт»</h4><p>Работа на перроне и VIP-трансферы</p></div>' +
-        '<button class="action-btn" onclick="location.href=\'airport.html\'">Запуск</button></div>' +
-        '<div class="item-card"><div class="item-info"><h4>🚌 Режим «Автобусное депо №1»</h4><p>Городские маршруты и остановки</p></div>' +
-        '<button class="action-btn" onclick="location.href=\'bus.html\'">Запуск</button></div>';
-      openCustomModal('📱 Планшет Kiklaud OS', phoneHtml);
+      var gridHtml =
+        '<div class="os-grid">' +
+          '<div class="os-app" onclick="callMyCar()"><div class="ico">🚗</div><div class="lbl">Авто</div><div class="sub">' + car.name.split(' ')[0] + '</div></div>' +
+          '<div class="os-app" onclick="findNearestGas()"><div class="ico">⛽</div><div class="lbl">Найти АЗС</div><div class="sub">Бак ' + Math.round(state.fuel) + '%</div></div>' +
+          '<div class="os-app" onclick="openFoodApp()"><div class="ico">🍔</div><div class="lbl">Доставка</div><div class="sub">Сытость ' + Math.round(state.hunger) + '%</div></div>' +
+          '<div class="os-app" onclick="openTuning()"><div class="ico">🔧</div><div class="lbl">Тюнинг</div><div class="sub">Стайлинг</div></div>' +
+          '<div class="os-app" onclick="openRealtyShop()"><div class="ico">🏢</div><div class="lbl">Жильё</div><div class="sub">' + state.ownedRealty.length + ' объ.</div></div>' +
+          '<div class="os-app" onclick="openSettings()"><div class="ico">⚙️</div><div class="lbl">Графика</div><div class="sub">' + state.gfxQuality.toUpperCase() + '</div></div>' +
+          '<div class="os-app" onclick="location.href=\'taxi.html\'"><div class="ico">🚕</div><div class="lbl">Такси</div><div class="sub">Симулятор</div></div>' +
+          '<div class="os-app" onclick="location.href=\'airport.html\'"><div class="ico">✈️</div><div class="lbl">Аэропорт</div><div class="sub">Внуково</div></div>' +
+          '<div class="os-app" onclick="location.href=\'bus.html\'"><div class="ico">🚌</div><div class="lbl">Автобусы</div><div class="sub">Депо №1</div></div>' +
+        '</div>' +
+        '<div class="item-card" style="margin-top:6px;">' +
+          '<div class="item-info"><h4>🆘 Экстренная канистра топлива (+50%)</h4><p>Доставка бензина на трассу если кончился бак</p></div>' +
+          '<button class="action-btn gold" onclick="refuelCar(2500); closeModal();">2 500 ₽</button>' +
+        '</div>';
+      openCustomModal('📱 Планшет Kiklaud OS', gridHtml);
 
     } else if (app === 'bp') {
       var bpHtml = DATA.battlePass.map(function (b) {
@@ -618,6 +690,7 @@
     keys[e.code] = true;
     if (e.code === 'KeyE') triggerInteraction();
     if (e.code === 'KeyF') toggleVehicle();
+    if (e.code === 'KeyL') toggleHeadlights();
     if (e.code === 'KeyM') openApp('map');
     if (e.code === 'KeyP') openApp('phone');
   });
@@ -698,7 +771,13 @@
   };
 
   var currentPoi = null;
+  var nearGasStation = null;
+
   window.triggerInteraction = function () {
+    if (nearGasStation) {
+      refuelCar(1200);
+      return;
+    }
     if (!currentPoi) return;
     if (currentPoi.type === 'job') {
       var job = DATA.jobs[currentPoi.jobId];
@@ -731,6 +810,10 @@
     document.getElementById('ui-job').innerText = state.job;
     document.getElementById('ui-lvl').innerText = state.level;
     document.getElementById('ui-xp').innerText = state.xp + '/' + (state.level * 100);
+    document.getElementById('ui-hunger').innerText = Math.round(state.hunger) + '%';
+    document.getElementById('ui-fuel').innerText = Math.round(state.fuel) + '%';
+    var fBar = document.getElementById('fuel-bar');
+    if (fBar) fBar.style.width = Math.max(0, Math.min(100, state.fuel)) + '%';
 
     var nextQ = DATA.quests.find(function (q) { return !state.completedQuests.includes(q.id); });
     document.getElementById('ui-quest').innerText = nextQ
@@ -743,6 +826,7 @@
   var miniCanvas = document.getElementById('minimap-canvas');
   var miniCtx = miniCanvas.getContext('2d');
   var clock = new THREE.Clock();
+  var hudSyncTimer = 0;
 
   function animate() {
     requestAnimationFrame(animate);
@@ -754,6 +838,17 @@
       p.beacon.rotation.y += dt * 2;
       p.beacon.position.y = 3.5 + Math.sin(time * 3) * 0.35;
     });
+
+    // Постепенный расход сытости
+    state.hunger = Math.max(10, state.hunger - dt * 0.12);
+    hudSyncTimer += dt;
+    if (hudSyncTimer > 1.5) {
+      hudSyncTimer = 0;
+      document.getElementById('ui-hunger').innerText = Math.round(state.hunger) + '%';
+      document.getElementById('ui-fuel').innerText = Math.round(state.fuel) + '%';
+      var fBar = document.getElementById('fuel-bar');
+      if (fBar) fBar.style.width = Math.max(0, Math.min(100, state.fuel)) + '%';
+    }
 
     var activePos = player.position;
     var activeRot = player.rotation.y;
@@ -769,11 +864,13 @@
       if (keys['KeyD'] || keys['ArrowRight']) steerInput = 1;
 
       var tune = state.carTune[carState.data.id] || {};
-      var maxSpd = carState.data.maxSpeed * (tune.stage1 ? 1.25 : 1.0);
-      var accel = carState.data.accel * (tune.stage1 ? 1.25 : 1.0);
+      var hasFuel = state.fuel > 0;
+      var maxSpd = (hasFuel ? carState.data.maxSpeed : 14) * (tune.stage1 ? 1.25 : 1.0);
+      var accel = (hasFuel ? carState.data.accel : 8) * (tune.stage1 ? 1.25 : 1.0);
 
       if (gas) {
         carState.speed = Math.min(maxSpd, carState.speed + accel * dt);
+        if (hasFuel) state.fuel = Math.max(0, state.fuel - dt * 0.28);
       } else if (brake) {
         carState.speed = Math.max(-maxSpd * 0.4, carState.speed - accel * 1.4 * dt);
       } else {
@@ -801,7 +898,6 @@
       var speedKmh = Math.round(Math.abs(carState.speed) * 3.2);
       document.getElementById('speed-val').innerText = speedKmh;
 
-      // Проверка камер скорости на автобанах (лимит 130 км/ч)
       if (worldObjects.speedCameras) {
         for (var sc = 0; sc < worldObjects.speedCameras.length; sc++) {
           var cam = worldObjects.speedCameras[sc];
@@ -817,7 +913,7 @@
         }
       }
     } else {
-      var sprint = keys['ShiftLeft'] || touchInput.gas;
+      var sprint = (keys['ShiftLeft'] || touchInput.gas) && state.hunger > 15;
       var walkSpeed = sprint ? 14 : 7;
       var mx = touchInput.joyX, mz = touchInput.joyZ;
       if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
@@ -834,12 +930,10 @@
         var nz = player.position.z + mz * walkSpeed * dt;
 
         if (interiorState.inside) {
-          // Ограничение стен комнаты 24x20
           if (Math.abs(nx) < 10.5 && Math.abs(nz) < 8.5) {
             player.position.x = nx;
             player.position.z = nz;
           }
-          // Красное кольцо выхода из квартиры
           if (Math.hypot(player.position.x, player.position.z - 7.5) < 2.0) {
             exitInterior();
           }
@@ -876,18 +970,32 @@
       }
     }
 
+    // Проверка близости к АЗС и POI
     currentPoi = null;
+    nearGasStation = null;
     if (!interiorState.inside) {
-      for (var j = 0; j < DATA.poi.length; j++) {
-        var p = DATA.poi[j];
-        if (Math.hypot(activePos.x - p.x, activePos.z - p.z) < 6.5) {
-          currentPoi = p;
+      for (var g = 0; g < GAS_STATIONS.length; g++) {
+        if (Math.hypot(activePos.x - GAS_STATIONS[g].x, activePos.z - GAS_STATIONS[g].z) < 16) {
+          nearGasStation = GAS_STATIONS[g];
           break;
         }
       }
+      if (!nearGasStation) {
+        for (var j = 0; j < DATA.poi.length; j++) {
+          var p = DATA.poi[j];
+          if (Math.hypot(activePos.x - p.x, activePos.z - p.z) < 6.5) {
+            currentPoi = p;
+            break;
+          }
+        }
+      }
     }
+
     var banner = document.getElementById('interact-banner');
-    if (currentPoi) {
+    if (nearGasStation) {
+      banner.style.display = 'block';
+      banner.innerText = '⛽ Нажмите E: Заправить полный бак (1 200 ₽)';
+    } else if (currentPoi) {
       banner.style.display = 'block';
       banner.innerText = 'Нажмите E: ' + currentPoi.name;
     } else {
