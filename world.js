@@ -4,7 +4,9 @@ window.KIKLAUD_WORLD = (function () {
   var poiMeshes = [];
   var pedestrians = [];
   var trafficCars = [];
-  var minimapScale = 0.065; // Управляемый зум мини-карты
+  var speedCameras = [];
+  var streetLampBulbs = [];
+  var minimapScale = 0.065;
 
   function setMinimapZoom(mult) {
     minimapScale = Math.max(0.015, Math.min(0.28, minimapScale * mult));
@@ -24,7 +26,6 @@ window.KIKLAUD_WORLD = (function () {
       ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
     }
 
-    // Двойная жёлтая сплошная и белые обочины
     ctx.fillStyle = '#facc15';
     ctx.fillRect(123, 0, 3, 256);
     ctx.fillRect(130, 0, 3, 256);
@@ -135,26 +136,22 @@ window.KIKLAUD_WORLD = (function () {
     colliders.push({ minX: x - 20, maxX: x + 20, minZ: z - 20, maxZ: z + 20 });
   }
 
-  // Точный мост с красной аркой строго по направлению дороги над рекой
   function addExactBridge(scene, x, z, angle, roadWidth, riverWidth) {
     var bridgeGroup = new THREE.Group();
     var bridgeLen = riverWidth + 46;
 
-    // Бетонное полотно моста с отбойниками
     var deck = new THREE.Mesh(
       new THREE.BoxGeometry(roadWidth + 8, 1.4, bridgeLen),
       new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 })
     );
     deck.position.y = 0.75;
 
-    // Красные боковые отбойники
     var railMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4, metalness: 0.5 });
     var leftRail = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.2, bridgeLen), railMat);
     leftRail.position.set(-(roadWidth / 2 + 3.4), 1.8, 0);
     var rightRail = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.2, bridgeLen), railMat);
     rightRail.position.set(roadWidth / 2 + 3.4, 1.8, 0);
 
-    // Арка строго вдоль моста
     var arch = new THREE.Mesh(new THREE.TorusGeometry(bridgeLen * 0.42, 1.8, 8, 24, Math.PI), railMat);
     arch.rotation.y = Math.PI / 2;
     arch.position.y = 1.4;
@@ -163,6 +160,39 @@ window.KIKLAUD_WORLD = (function () {
     bridgeGroup.position.set(x, 0, z);
     bridgeGroup.rotation.y = angle;
     scene.add(bridgeGroup);
+  }
+
+  // Рамка камеры фиксации скорости на автобане (лимит 130 км/ч)
+  function addSpeedCameraGantry(scene, x, z, angle, roadWidth) {
+    var gantry = new THREE.Group();
+    var metalMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.7, roughness: 0.3 });
+    var halfW = roadWidth / 2 + 2.5;
+
+    var p1 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 8.5, 0.9), metalMat);
+    p1.position.set(-halfW, 4.25, 0);
+    var p2 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 8.5, 0.9), metalMat);
+    p2.position.set(halfW, 4.25, 0);
+    var beam = new THREE.Mesh(new THREE.BoxGeometry(roadWidth + 6, 0.8, 0.8), metalMat);
+    beam.position.set(0, 8.2, 0);
+
+    var camBox = new THREE.Mesh(
+      new THREE.BoxGeometry(2.2, 1.1, 1.1),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a })
+    );
+    camBox.position.set(0, 8.2, 0);
+
+    var flash = new THREE.Mesh(
+      new THREE.BoxGeometry(0.5, 0.4, 1.2),
+      new THREE.MeshBasicMaterial({ color: 0xef4444 })
+    );
+    flash.position.set(0, 8.2, 0);
+
+    gantry.add(p1, p2, beam, camBox, flash);
+    gantry.position.set(x, 0, z);
+    gantry.rotation.y = angle;
+    scene.add(gantry);
+
+    speedCameras.push({ x: x, z: z, limitKmh: 130, cooldown: 0 });
   }
 
   function addCoolingTower(scene, x, z) {
@@ -208,7 +238,6 @@ window.KIKLAUD_WORLD = (function () {
     var cx = (x1 + x2) / 2;
     var cz = (z1 + z2) / 2;
 
-    // Тротуарная подложка под дорогой (шире асфальта на 8 метров)
     if (sidewalkMat) {
       var sw = new THREE.Mesh(new THREE.PlaneGeometry(width + 10, len + 6), sidewalkMat);
       sw.rotation.x = -Math.PI / 2;
@@ -230,7 +259,6 @@ window.KIKLAUD_WORLD = (function () {
     mesh.receiveShadow = true;
     scene.add(mesh);
 
-    // Если дорога пересекает Реку-Киклауд (z = 650), ставим точный мост в точке пересечения!
     if (DATA.river) {
       var rz = DATA.river.z;
       if ((z1 < rz && z2 > rz) || (z1 > rz && z2 < rz)) {
@@ -241,24 +269,85 @@ window.KIKLAUD_WORLD = (function () {
     }
   }
 
-  // --- 3. РЕГУЛЯРНЫЕ КВАРТАЛЫ И ТРОТУАРЫ В 5 ГОРОДАХ ---
+  // --- 3. 3D-ИНТЕРЬЕР ЛИЧНОЙ НЕДВИЖИМОСТИ (НА ВЫСОТЕ Y = 2000) ---
+  function buildInterior(scene) {
+    var baseY = 2000;
+    var floor = new THREE.Mesh(
+      new THREE.BoxGeometry(24, 0.5, 20),
+      new THREE.MeshStandardMaterial({ color: 0x3f2e21, roughness: 0.45 })
+    );
+    floor.position.set(0, baseY - 0.25, 0);
+
+    var wallMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+    var glassMat = new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.28, roughness: 0.1 });
+
+    // Стены и панорамное окно с видом на небо
+    var backWall = new THREE.Mesh(new THREE.BoxGeometry(24, 6, 0.5), glassMat);
+    backWall.position.set(0, baseY + 3, -10);
+    var frontWall = new THREE.Mesh(new THREE.BoxGeometry(24, 6, 0.5), wallMat);
+    frontWall.position.set(0, baseY + 3, 10);
+    var leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.5, 6, 20), wallMat);
+    leftWall.position.set(-12, baseY + 3, 0);
+    var rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.5, 6, 20), wallMat);
+    rightWall.position.set(12, baseY + 3, 0);
+    var ceiling = new THREE.Mesh(new THREE.BoxGeometry(24, 0.5, 20), wallMat);
+    ceiling.position.set(0, baseY + 6, 0);
+
+    // Мебель: Диван, Журнальный столик, Рабочий стол, Кровать и Неоновая подсветка
+    var sofa = new THREE.Mesh(new THREE.BoxGeometry(5.5, 1.2, 2.2), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+    sofa.position.set(-4, baseY + 0.6, -4);
+    var table = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.6, 1.6), new THREE.MeshStandardMaterial({ color: 0xd97706 }));
+    table.position.set(-4, baseY + 0.3, -1.2);
+    var bed = new THREE.Mesh(new THREE.BoxGeometry(4.5, 1.0, 5.2), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+    bed.position.set(6.5, baseY + 0.5, -5.5);
+
+    var neonStrip = new THREE.Mesh(
+      new THREE.BoxGeometry(22, 0.2, 0.2),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+    );
+    neonStrip.position.set(0, baseY + 5.6, -9.6);
+
+    // Свет внутри комнаты
+    var roomLight = new THREE.PointLight(0xfef08a, 1.2, 30);
+    roomLight.position.set(0, baseY + 5, 0);
+
+    // Кольцо выхода из квартиры
+    var exitRing = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.8, 1.8, 0.15, 24),
+      new THREE.MeshBasicMaterial({ color: 0xf43f5e })
+    );
+    exitRing.position.set(0, baseY + 0.08, 7.5);
+
+    scene.add(floor, backWall, frontWall, leftWall, rightWall, ceiling, sofa, table, bed, neonStrip, roomLight, exitRing);
+  }
+
+  // --- 4. КВАРТАЛЫ, УЛИЧНЫЕ ФОНАРИ И ТРОТУАРЫ ---
   function buildCityDistrictGrid(scene, centerX, centerZ, roadMat, sidewalkMat, buildingMat, floorsMin, floorsMax) {
-    // В каждом городе строим аккуратную сетку 3x3 квартала с улицами и тротуарами
     var step = 140;
     var offsets = [-step, 0, step];
+    var poleGeo = new THREE.CylinderGeometry(0.14, 0.2, 7.5, 6);
+    var poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7 });
+    var bulbGeo = new THREE.BoxGeometry(0.9, 0.22, 0.35);
 
     offsets.forEach(function (off) {
       addRoadSegment(scene, centerX - step * 1.4, centerZ + off, centerX + step * 1.4, centerZ + off, 18, roadMat, sidewalkMat);
       addRoadSegment(scene, centerX + off, centerZ - step * 1.4, centerX + off, centerZ + step * 1.4, 18, roadMat, sidewalkMat);
+
+      // Фонарные столбы вдоль улиц
+      var bulbMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+      streetLampBulbs.push(bulbMat);
+      var pole = new THREE.Mesh(poleGeo, poleMat);
+      pole.position.set(centerX + off + 10.5, 3.75, centerZ + off + 10.5);
+      var bulb = new THREE.Mesh(bulbGeo, bulbMat);
+      bulb.position.set(centerX + off + 9.8, 7.4, centerZ + off + 10.5);
+      scene.add(pole, bulb);
     });
 
-    // Здания ставим строго внутри кварталов (между улицами), оставляя тротуары свободными
     var blockCenters = [-step / 2, step / 2];
     blockCenters.forEach(function (bx) {
       blockCenters.forEach(function (bz) {
         var wx = centerX + bx;
         var wz = centerZ + bz;
-        // Пропускаем центральную площадь, если там стоят точки POI
         if (Math.abs(bx) < 80 && Math.abs(bz) < 80 && centerX === 0 && centerZ === 0) return;
 
         var h = floorsMin + Math.random() * (floorsMax - floorsMin);
@@ -267,12 +356,10 @@ window.KIKLAUD_WORLD = (function () {
       });
     });
 
-    // Запускаем пешеходов строго по тротуарам этого города (вдоль проспекта)
     spawnSidewalkPedestrians(scene, centerX - step * 1.3, centerZ + 11.5, centerX + step * 1.3, centerZ + 11.5, 6);
     spawnSidewalkPedestrians(scene, centerX + 11.5, centerZ - step * 1.3, centerX + 11.5, centerZ + step * 1.3, 6);
   }
 
-  // --- 4. ПЕШЕХОДЫ СТРОГО НА ТРОТУАРАХ ---
   function spawnSidewalkPedestrians(scene, x1, z1, x2, z2, count) {
     var shirtColors = [0xef4444, 0x3b82f6, 0x10b981, 0xf59e0b, 0x8b5cf6, 0xec4899];
     var skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d });
@@ -298,14 +385,12 @@ window.KIKLAUD_WORLD = (function () {
       pedestrians.push({
         mesh: ped, lLeg: lLeg, rLeg: rLeg,
         x1: x1, z1: z1, x2: x2, z2: z2,
-        t: t,
-        dir: i % 2 === 0 ? 1 : -1,
+        t: t, dir: i % 2 === 0 ? 1 : -1,
         speed: 2.2 + Math.random() * 1.1
       });
     }
   }
 
-  // --- 5. ОПТИМИЗИРОВАННЫЕ ПАРКИ И ЛЕСА ---
   function buildForests(scene) {
     var treePositions = [];
     DATA.districts.forEach(function (d) {
@@ -368,16 +453,14 @@ window.KIKLAUD_WORLD = (function () {
       scene.add(car);
 
       trafficCars.push({
-        mesh: car,
-        road: road,
-        progress: Math.random(),
+        mesh: car, road: road, progress: Math.random(),
         dir: i % 2 === 0 ? 1 : -1,
         speed: isBus ? 26 : (36 + Math.random() * 24)
       });
     }
   }
 
-  // --- 6. СБОРКА МЕГАПОЛИСА ---
+  // --- 5. СБОРКА МЕГАПОЛИСА ---
   function build(scene) {
     var roadTex = createRoadTexture();
     var roadMat = new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.78, metalness: 0.12 });
@@ -394,7 +477,6 @@ window.KIKLAUD_WORLD = (function () {
     var indMat = new THREE.MeshStandardMaterial({ map: createFacadeTexture('#334155', '#94a3b8', 0.3), roughness: 0.65 });
     var cottageMat = new THREE.MeshStandardMaterial({ map: createFacadeTexture('#78350f', '#fde047', 0.6), roughness: 0.7 });
 
-    // Натуральный тёмно-зелёный/земляной ландшафт (не слепит и не сливается с небом)
     var ground = new THREE.Mesh(
       new THREE.PlaneGeometry(32000, 32000),
       new THREE.MeshStandardMaterial({ color: 0x1e3528, roughness: 0.95 })
@@ -403,7 +485,6 @@ window.KIKLAUD_WORLD = (function () {
     ground.receiveShadow = true;
     scene.add(ground);
 
-    // Асфальтовые площади под 5 городами
     var cityPadMat = new THREE.MeshStandardMaterial({ color: 0x262d38, roughness: 0.9 });
     DATA.districts.forEach(function (d) {
       var pad = new THREE.Mesh(new THREE.PlaneGeometry(520, 520), cityPadMat);
@@ -413,7 +494,6 @@ window.KIKLAUD_WORLD = (function () {
       scene.add(pad);
     });
 
-    // Река-Киклауд с гранитными набережными
     if (DATA.river) {
       var riverMesh = new THREE.Mesh(
         new THREE.PlaneGeometry(32000, DATA.river.width),
@@ -430,16 +510,22 @@ window.KIKLAUD_WORLD = (function () {
       });
     }
 
-    // Все магистрали и автоматические мосты над рекой
     DATA.roads.forEach(function (r) { addRoadSegment(scene, r.x1, r.z1, r.x2, r.z2, r.w, roadMat, sidewalkMat); });
 
-    // АЗС вдоль вылетных трасс
+    // Камеры скорости на 4 вылетных автобанах
+    DATA.roads.slice(0, 4).forEach(function (r) {
+      var mx = (r.x1 + r.x2) * 0.45;
+      var mz = (r.z1 + r.z2) * 0.45;
+      var ang = Math.atan2(r.x2 - r.x1, r.z2 - r.z1);
+      addSpeedCameraGantry(scene, mx, mz, ang, r.w);
+    });
+
     addGasStation(scene, -3200, -2900);
     addGasStation(scene, 3400, -2800);
     addGasStation(scene, -3100, 3200);
     addGasStation(scene, 3500, 3400);
 
-    // === 1. КИКЛАУД-СИТИ (ЦЕНТР) ===
+    // 5 городов
     buildCityDistrictGrid(scene, 0, 0, roadMat, sidewalkMat, glassBlue, 45, 95);
     addSpiralTower(scene, -95, -240, 42, 11, glassBlue, glassGold);
     addSpiralTower(scene, 110, -250, 46, 13, glassGold, glassBlue);
@@ -448,7 +534,6 @@ window.KIKLAUD_WORLD = (function () {
     addBoxBuilding(scene, -115, -340, 22, 48, 22, brickRed);
     addBoxBuilding(scene, 115, -340, 22, 48, 22, brickRed);
 
-    // === 2. СЕВЕРНОЕ ТУШИНО (-9500, -8800) ===
     buildCityDistrictGrid(scene, -9500, -8800, roadMat, sidewalkMat, panelMat, 32, 54);
     var stadium = new THREE.Mesh(
       new THREE.CylinderGeometry(75, 65, 26, 24, 1, true),
@@ -458,15 +543,12 @@ window.KIKLAUD_WORLD = (function () {
     scene.add(stadium);
     colliders.push({ minX: -9570, maxX: -9430, minZ: -9220, maxZ: -9080 });
 
-    // === 3. НОВО-СТАЛЬСК (9800, -8500) ===
     buildCityDistrictGrid(scene, 9800, -8500, roadMat, sidewalkMat, indMat, 18, 34);
     addCoolingTower(scene, 10050, -8680);
     addCoolingTower(scene, 9920, -8750);
 
-    // === 4. ЗАГОРОДНЫЙ ПОСАД (-9200, 9200) ===
     buildCityDistrictGrid(scene, -9200, 9200, roadMat, sidewalkMat, cottageMat, 10, 16);
 
-    // === 5. АЭРОПОРТ «ВНУКОВО-КИКЛАУД» (9600, 9400) ===
     addBoxBuilding(scene, 9350, 9120, 110, 28, 48, glassBlue);
     var dome = new THREE.Mesh(
       new THREE.SphereGeometry(34, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2),
@@ -486,7 +568,6 @@ window.KIKLAUD_WORLD = (function () {
     });
     spawnSidewalkPedestrians(scene, 9260, 9160, 9450, 9160, 8);
 
-    // Маркеры POI
     DATA.poi.forEach(function (p) {
       var group = new THREE.Group();
       var ring = new THREE.Mesh(
@@ -505,13 +586,19 @@ window.KIKLAUD_WORLD = (function () {
       poiMeshes.push({ data: p, group: group, beacon: beacon });
     });
 
+    buildInterior(scene);
     buildForests(scene);
     spawnTraffic(scene);
 
-    return { colliders: colliders, poiMeshes: poiMeshes, pedestrians: pedestrians, trafficCars: trafficCars };
+    return {
+      colliders: colliders,
+      poiMeshes: poiMeshes,
+      pedestrians: pedestrians,
+      trafficCars: trafficCars,
+      speedCameras: speedCameras
+    };
   }
 
-  // --- 7. ДВИЖЕНИЕ ПЕШЕХОДОВ ПО ТРОТУАРАМ И ТРАФИКА ПО ТРАССАМ ---
   function updateWorld(dt, time) {
     for (var i = 0; i < pedestrians.length; i++) {
       var p = pedestrians[i];
@@ -570,7 +657,6 @@ window.KIKLAUD_WORLD = (function () {
     return closest;
   }
 
-  // --- 8. НАВИГАТОР НА МИНИ-КАРТЕ И БОЛЬШОЙ КАРТЕ ---
   function drawMapCanvas(ctx, w, h, px, pz, pRot, target, isMini) {
     ctx.fillStyle = '#090d16';
     ctx.fillRect(0, 0, w, h);
@@ -584,14 +670,12 @@ window.KIKLAUD_WORLD = (function () {
       return { x: cx + wx * scale, y: cy + wz * scale };
     }
 
-    // Река на карте
     if (DATA.river) {
       var rPt = toScreen(0, DATA.river.z);
       ctx.fillStyle = 'rgba(2, 132, 199, 0.6)';
       ctx.fillRect(0, rPt.y - Math.max(2, (DATA.river.width * scale) / 2), w, Math.max(4, DATA.river.width * scale));
     }
 
-    // Города и подписи на карте
     DATA.districts.forEach(function (d) {
       var pt = toScreen(d.x, d.z);
       ctx.fillStyle = 'rgba(56, 189, 248, 0.12)';
@@ -607,7 +691,6 @@ window.KIKLAUD_WORLD = (function () {
       }
     });
 
-    // Дорожная сеть
     ctx.strokeStyle = '#64748b';
     ctx.lineWidth = isMini ? Math.max(2, 24 * scale) : 2.2;
     DATA.roads.forEach(function (r) {
@@ -616,8 +699,16 @@ window.KIKLAUD_WORLD = (function () {
       ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
     });
 
-    // Трафик на мини-карте
+    // Камеры скорости на карте
     if (isMini) {
+      ctx.fillStyle = '#ef4444';
+      for (var c = 0; c < speedCameras.length; c++) {
+        var cp = toScreen(speedCameras[c].x, speedCameras[c].z);
+        if (cp.x > 0 && cp.x < w && cp.y > 0 && cp.y < h) {
+          ctx.beginPath(); ctx.arc(cp.x, cp.y, 3.5, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
       ctx.fillStyle = '#f87171';
       for (var t = 0; t < trafficCars.length; t++) {
         var tp = toScreen(trafficCars[t].mesh.position.x, trafficCars[t].mesh.position.z);
@@ -625,14 +716,12 @@ window.KIKLAUD_WORLD = (function () {
       }
     }
 
-    // Точки POI
     DATA.poi.forEach(function (p) {
       var pt = toScreen(p.x, p.z);
       ctx.fillStyle = p.hex || '#38bdf8';
       ctx.beginPath(); ctx.arc(pt.x, pt.y, isMini ? 4.5 : 4, 0, Math.PI * 2); ctx.fill();
     });
 
-    // GPS-маршрут и индикатор края экрана на мини-карте
     if (target && target.visible) {
       var pStart = toScreen(px, pz);
       var pEnd = toScreen(target.x, target.z);
@@ -647,12 +736,8 @@ window.KIKLAUD_WORLD = (function () {
       var drawY = Math.max(10, Math.min(h - 10, pEnd.y));
       ctx.fillStyle = '#4ade80';
       ctx.beginPath(); ctx.arc(drawX, drawY, 5.5, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#052e16';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
     }
 
-    // Стрелка игрока
     var pMe = toScreen(px, pz);
     ctx.save();
     ctx.translate(pMe.x, pMe.y);
