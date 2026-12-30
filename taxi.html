@@ -6,93 +6,122 @@
   <title>Kiklaud Taxi RTX — Ночной Проспект</title>
   <link rel="manifest" href="manifest.json" />
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
-    body { overflow: hidden; background: #050811; color: #f8fafc; user-select: none; touch-action: none; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { overflow: hidden; background: #050811; color: #f8fafc; user-select: none; }
 
-    /* Адаптивный верхний HUD */
+    /* ВЕРХНИЙ HUD */
     #top-bar {
-      position: fixed; top: 10px; left: 10px; right: 10px;
-      display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
-      z-index: 10; pointer-events: none;
+      position: fixed; top: 14px; left: 14px; right: 14px;
+      display: flex; justify-content: space-between; align-items: flex-start;
+      pointer-events: none; z-index: 20; gap: 12px;
     }
-    .left-cluster { display: flex; align-items: flex-start; gap: 8px; pointer-events: auto; }
-    #radar-wrap {
-      width: 86px; height: 86px; border-radius: 50%; overflow: hidden;
-      border: 2px solid #facc15; background: #070b14;
-      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.75); flex-shrink: 0;
+    .hud-panel {
+      background: rgba(10, 14, 24, 0.88);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+      pointer-events: auto;
+    }
+
+    .left-hud { display: flex; flex-direction: column; gap: 8px; max-width: 310px; }
+    .loc-box { padding: 10px 14px; }
+    .server-tag { font-size: 11px; font-weight: 900; letter-spacing: 0.8px; color: #facc15; text-transform: uppercase; }
+    .status-title { font-size: 13px; font-weight: 700; color: #f8fafc; margin-top: 3px; line-height: 1.3; }
+    .karma-line { font-size: 11px; color: #38bdf8; margin-top: 3px; font-weight: 600; }
+
+    /* Плашка активного GPS-маршрута */
+    #gps-strip {
+      padding: 9px 14px;
+      background: linear-gradient(135deg, rgba(250, 204, 21, 0.2), rgba(10, 14, 24, 0.92));
+      border-color: rgba(250, 204, 21, 0.45);
+    }
+    .gps-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .gps-dest { font-size: 12px; font-weight: 700; color: #f8fafc; }
+    .gps-dist { font-size: 14px; font-weight: 900; color: #facc15; white-space: nowrap; }
+
+    /* Правый блок: Кошелёк и кнопки */
+    .right-hud { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+    .wallet-box { padding: 10px 16px; text-align: right; min-width: 185px; }
+    .money-text { font-size: 20px; font-weight: 900; color: #4ade80; }
+    .player-meta { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+
+    .toolbar { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; pointer-events: auto; }
+    .tool-btn {
+      background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #f8fafc; border-radius: 12px; padding: 8px 12px; font-size: 12px; font-weight: 700;
+      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .tool-btn:hover { background: #1e293b; border-color: #facc15; }
+    .tool-btn.hub { border-color: rgba(56, 189, 248, 0.5); color: #38bdf8; }
+
+    /* МИНИ-КАРТА С НАВИГАТОРОМ И ЗУМОМ */
+    #minimap-container {
+      position: fixed; bottom: 16px; left: 16px; z-index: 20;
+      width: 176px; height: 176px; border-radius: 22px;
+      background: rgba(10, 14, 24, 0.92); border: 2px solid rgba(250, 204, 21, 0.6);
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.75); overflow: hidden;
     }
     #radar { width: 100%; height: 100%; display: block; }
-
-    .hud-glass {
-      background: rgba(10, 15, 28, 0.86); backdrop-filter: blur(14px);
-      border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 14px;
-      padding: 8px 12px; box-shadow: 0 8px 28px rgba(0,0,0,0.6); pointer-events: auto;
+    .map-controls { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; gap: 4px; }
+    .zoom-btn {
+      width: 24px; height: 24px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(15, 23, 42, 0.88); color: #fff; font-weight: 900; font-size: 14px; cursor: pointer;
     }
-    .brand { font-size: 11px; font-weight: 900; color: #facc15; letter-spacing: 0.7px; text-transform: uppercase; }
-    .status-txt { font-size: 12px; color: #f8fafc; font-weight: 600; margin-top: 2px; max-width: 175px; line-height: 1.25; }
-    .karma-txt { font-size: 10px; color: #38bdf8; margin-top: 3px; font-weight: 600; }
-
-    .right-cluster { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: auto; }
-    .wallet-card { text-align: right; }
-    .money { font-size: 16px; font-weight: 900; color: #4ade80; }
-    .sub-stat { font-size: 10px; color: #94a3b8; }
-
-    .btn-row { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
-    .nav-btn {
-      background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(250, 204, 21, 0.45);
-      color: #fff; border-radius: 10px; padding: 7px 10px; font-size: 11px; font-weight: 700;
-      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center;
+    .map-label {
+      position: absolute; bottom: 6px; left: 8px; right: 8px;
+      background: rgba(9, 13, 22, 0.8); border-radius: 6px; padding: 2px 6px;
+      font-size: 10px; color: #facc15; font-weight: 700; text-align: center; pointer-events: none;
     }
-    .nav-btn.hub { border-color: rgba(56, 189, 248, 0.55); color: #38bdf8; }
-    .nav-btn:active { transform: scale(0.94); }
 
-    /* Приборная панель */
-    #dash {
-      position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%);
-      background: rgba(10, 15, 28, 0.88); backdrop-filter: blur(12px);
-      border: 1px solid rgba(250, 204, 21, 0.35); border-radius: 16px;
-      padding: 6px 16px; display: flex; align-items: center; gap: 14px; z-index: 10;
-      white-space: nowrap;
+    /* СПИДОМЕТР */
+    #speedo-panel {
+      position: fixed; bottom: 16px; right: 16px; z-index: 20;
+      padding: 12px 20px; text-align: right; min-width: 155px;
+      border-color: rgba(250, 204, 21, 0.45);
     }
-    @media (orientation: landscape) {
-      #dash { bottom: 16px; }
-    }
-    .spd-val { font-size: 22px; font-weight: 900; color: #38bdf8; line-height: 1; }
-    .spd-unit { font-size: 9px; color: #94a3b8; text-align: center; }
-    .fare-col { border-left: 1px solid rgba(255,255,255,0.14); padding-left: 12px; }
-    .fare-num { font-size: 14px; font-weight: 800; color: #facc15; }
-    .fare-sub { font-size: 10px; color: #cbd5e1; }
+    .speed-big { font-size: 32px; font-weight: 900; color: #38bdf8; line-height: 1; }
+    .speed-sub { font-size: 10px; color: #94a3b8; letter-spacing: 1px; margin-top: 2px; }
+    .car-title { font-size: 11px; color: #facc15; font-weight: 700; margin-top: 6px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 4px; }
 
-    /* Крупные педали и руль под палец */
-    #steer-pad {
-      position: fixed; bottom: 16px; left: 16px; display: flex; gap: 12px; z-index: 10;
+    #pc-hint {
+      position: fixed; bottom: 16px; left: 206px; z-index: 15;
+      background: rgba(10, 14, 24, 0.78); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 12px; padding: 8px 12px; font-size: 11px; color: #cbd5e1; display: flex; gap: 12px;
     }
+    #pc-hint b { color: #facc15; }
+
+    /* СЕНСОРНОЕ УПРАВЛЕНИЕ ТОЛЬКО НА ТЕЛЕФОНАХ */
+    .touch-only { display: none; }
+    @media (pointer: coarse) {
+      .touch-only { display: flex; }
+      #pc-hint { display: none; }
+      #minimap-container { top: 105px; bottom: auto; left: 14px; width: 112px; height: 112px; border-radius: 50%; }
+      .map-label { display: none; }
+      #speedo-panel { bottom: 105px; right: 14px; padding: 8px 14px; min-width: 115px; }
+    }
+
+    #steer-pad { position: fixed; bottom: 18px; left: 18px; gap: 12px; z-index: 20; }
     .ctrl {
-      width: 68px; height: 68px; border-radius: 20px; border: 2px solid rgba(255,255,255,0.24);
-      background: rgba(15, 23, 42, 0.88); color: #fff; font-size: 22px; font-weight: 900;
-      display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 20px rgba(0,0,0,0.55);
+      width: 66px; height: 66px; border-radius: 18px; border: 2px solid rgba(255,255,255,0.24);
+      background: rgba(15, 23, 42, 0.9); color: #fff; font-size: 22px; font-weight: 900;
+      align-items: center; justify-content: center;
     }
-    .ctrl:active { transform: scale(0.92); background: #334155; }
-
-    #pedal-pad {
-      position: fixed; bottom: 16px; right: 16px; display: flex; gap: 10px; align-items: flex-end; z-index: 10;
-    }
+    #pedal-pad { position: fixed; bottom: 18px; right: 18px; gap: 10px; align-items: flex-end; z-index: 20; }
     #btn-brake { background: rgba(220, 38, 38, 0.9); font-size: 12px; }
-    #btn-gas { background: rgba(22, 163, 74, 0.92); height: 80px; width: 72px; font-size: 13px; }
+    #btn-gas { background: rgba(22, 163, 74, 0.92); height: 78px; width: 70px; font-size: 13px; }
 
-    /* Полноразмерное адаптивное модальное окно */
+    /* МОДАЛЬНОЕ ОКНО */
     #modal {
       display: none; position: fixed; inset: 0; background: rgba(3, 6, 14, 0.84);
-      backdrop-filter: blur(8px); align-items: center; justify-content: center; z-index: 30; padding: 16px;
+      backdrop-filter: blur(8px); align-items: center; justify-content: center; z-index: 40; padding: 16px;
     }
     .modal-card {
       background: #0f172a; border: 1px solid rgba(250, 204, 21, 0.4);
-      border-radius: 20px; width: 100%; max-width: 440px; max-height: 85vh;
-      display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,0.8);
+      border-radius: 20px; width: 100%; max-width: 480px; max-height: 85vh;
+      display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,0.85);
     }
-    .modal-head {
-      padding: 14px 18px; background: #1e293b; display: flex; justify-content: space-between; align-items: center;
-    }
+    .modal-head { padding: 14px 18px; background: #1e293b; display: flex; justify-content: space-between; align-items: center; }
     .modal-head h3 { font-size: 16px; font-weight: 800; color: #facc15; }
     .x-btn { background: none; border: none; color: #94a3b8; font-size: 26px; cursor: pointer; line-height: 1; }
     .modal-body { padding: 14px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
@@ -112,46 +141,68 @@
 </head>
 <body>
   <div id="top-bar">
-    <div class="left-cluster">
-      <div id="radar-wrap"><canvas id="radar" width="160" height="160"></canvas></div>
-      <div class="hud-glass">
-        <div class="brand">🚕 KIKLAUD TAXI</div>
-        <div class="status-txt" id="ui-status">⏳ Загрузка графики...</div>
-        <div class="karma-txt" id="ui-karma">Карма: 0 (Водитель)</div>
+    <div class="left-hud">
+      <div class="hud-panel loc-box">
+        <span class="server-tag">🚕 KIKLAUD TAXI • НОЧНАЯ СМЕНА</span>
+        <div class="status-title" id="ui-status">⏳ Загрузка проспектов...</div>
+        <div class="karma-line" id="ui-karma">Карма: 0 (Водитель)</div>
+      </div>
+
+      <div class="hud-panel" id="gps-strip">
+        <div class="gps-row">
+          <div>
+            <div style="font-size:10px; color:#94a3b8;">🧭 НАВИГАТОР ТАКСИ</div>
+            <div class="gps-dest" id="ui-gps-stage">Поиск заказа</div>
+          </div>
+          <div class="gps-dist" id="ui-gps-dist">—</div>
+        </div>
       </div>
     </div>
 
-    <div class="right-cluster">
-      <div class="hud-glass wallet-card">
-        <div class="money" id="ui-money">15 000 ₽</div>
-        <div class="sub-stat" id="ui-lvl">1 ур. • Рейсов: 0</div>
+    <div class="right-hud">
+      <div class="hud-panel wallet-box">
+        <div class="money-text" id="ui-money">15 000 ₽</div>
+        <div class="player-meta" id="ui-lvl">Уровень 1 • Рейсов: 0</div>
       </div>
-      <div class="btn-row">
-        <a href="index.html" class="nav-btn hub">🏠 В хаб</a>
-        <button class="nav-btn" onclick="openGarage()">🚘 Парк</button>
-        <button class="nav-btn" onclick="toggleWeather()">🌧️ Погода</button>
-        <button class="nav-btn" onclick="newOrder()">📲 Заказ</button>
+
+      <div class="toolbar">
+        <a href="index.html" class="tool-btn hub">🏠 Хаб</a>
+        <a href="rp.html" class="tool-btn">🏙️ В город</a>
+        <button class="tool-btn" onclick="openGarage()">🚘 Парк</button>
+        <button class="tool-btn" onclick="toggleWeather()">🌧️ Погода</button>
+        <button class="tool-btn" onclick="openSettings()">⚙️ Графика</button>
+        <button class="tool-btn" onclick="newOrder()">📲 Заказ</button>
       </div>
     </div>
   </div>
 
-  <div id="dash">
-    <div>
-      <div class="spd-val" id="ui-speed">0</div>
-      <div class="spd-unit">КМ/Ч</div>
+  <!-- МИНИ-КАРТА С ЗУМОМ -->
+  <div id="minimap-container">
+    <canvas id="radar" width="220" height="220"></canvas>
+    <div class="map-controls">
+      <button class="zoom-btn" onclick="zoomRadar(1.3)">+</button>
+      <button class="zoom-btn" onclick="zoomRadar(0.75)">−</button>
     </div>
-    <div class="fare-col">
-      <div class="fare-num" id="ui-fare">Ожидание</div>
-      <div class="fare-sub" id="ui-dist">Нажмите «Заказ»</div>
-    </div>
+    <div class="map-label" id="ui-fare-badge">Ожидание заказа</div>
   </div>
 
-  <div id="steer-pad">
+  <div id="pc-hint">
+    <span><b>WASD / Стрелки</b> — Управление</span>
+    <span><b>Пробел / S</b> — Тормоз</span>
+  </div>
+
+  <div class="hud-panel" id="speedo-panel">
+    <div class="speed-big" id="ui-speed">0</div>
+    <div class="speed-sub">КМ/Ч</div>
+    <div class="car-title" id="ui-car-name">Vesta Эконом Такси</div>
+  </div>
+
+  <div id="steer-pad" class="touch-only">
     <button class="ctrl" id="btn-left">◀</button>
     <button class="ctrl" id="btn-right">▶</button>
   </div>
 
-  <div id="pedal-pad">
+  <div id="pedal-pad" class="touch-only">
     <button class="ctrl" id="btn-brake">ТОРМ</button>
     <button class="ctrl" id="btn-gas">ГАЗ</button>
   </div>
@@ -190,100 +241,90 @@
         var defaultSave = {
           money: 15000, level: 1, xp: 0, karma: 0,
           ownedCars: ['lada_vesta'], activeCarId: 'lada_vesta',
-          ownedRealty: [], completedQuests: [], claimedBp: [],
+          gfxQuality: 'ultra',
           stats: { jobsDone: 0 }
         };
         var state = Object.assign({}, defaultSave, JSON.parse(localStorage.getItem('kiklaud_rp_save') || '{}'));
         if (!state.stats) state.stats = { jobsDone: 0 };
         if (!Array.isArray(state.ownedCars)) state.ownedCars = ['lada_vesta'];
+        if (!state.gfxQuality) state.gfxQuality = 'ultra';
+
+        var CARS = [
+          { id: 'lada_vesta', name: 'Vesta Эконом Такси', price: 12000, maxSpd: 58, accel: 32, color: 0xf1f5f9, mult: 1.0 },
+          { id: 'kia_k5', name: 'K5 Комфорт+ (Жёлтый)', price: 28000, maxSpd: 74, accel: 40, color: 0xfacc15, mult: 1.35 },
+          { id: 'bmw_m5', name: 'M5 Business Black', price: 95000, maxSpd: 98, accel: 58, color: 0x1e293b, mult: 1.8 },
+          { id: 'g_class', name: 'G-63 VIP Кортеж', price: 160000, maxSpd: 88, accel: 50, color: 0x090d16, mult: 2.3 }
+        ];
 
         function save() {
           localStorage.setItem('kiklaud_rp_save', JSON.stringify(state));
           document.getElementById('ui-money').innerText = state.money.toLocaleString() + ' ₽';
-          document.getElementById('ui-lvl').innerText = state.level + ' ур. • Рейсов: ' + state.stats.jobsDone;
+          document.getElementById('ui-lvl').innerText = 'Уровень ' + state.level + ' • Рейсов: ' + state.stats.jobsDone;
           var kVal = state.karma || 0;
           var kTitle = kVal >= 20 ? 'Легенда Столицы' : (kVal <= -15 ? 'Ночной Гонщик' : 'Водитель');
           document.getElementById('ui-karma').innerText = 'Карма: ' + kVal + ' (' + kTitle + ')';
         }
         save();
 
-        var CARS = [
-          { id: 'lada_vesta', name: 'Vesta Эконом Такси', price: 12000, maxSpd: 56, accel: 32, color: 0xf1f5f9, mult: 1.0 },
-          { id: 'kia_k5', name: 'K5 Комфорт+ (Жёлтый)', price: 28000, maxSpd: 72, accel: 40, color: 0xfacc15, mult: 1.35 },
-          { id: 'bmw_m5', name: 'M5 Business Black', price: 95000, maxSpd: 96, accel: 58, color: 0x1e293b, mult: 1.8 },
-          { id: 'g_class', name: 'G-63 VIP Кортеж', price: 160000, maxSpd: 86, accel: 50, color: 0x090d16, mult: 2.3 }
-        ];
-
-        // --- 1. СЦЕНА И ФИЗИЧЕСКИ КОРРЕКТНЫЙ РЕНДЕР ---
         var scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x070d19);
-        scene.fog = new THREE.FogExp2(0x070d19, 0.0038);
+        scene.background = new THREE.Color(0x091120);
+        scene.fog = new THREE.FogExp2(0x091120, 0.0022);
 
-        var camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 420);
+        var camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 650);
         var renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
         renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
         renderer.toneMappingExposure = 1.15;
         document.body.appendChild(renderer.domElement);
 
-        // Процедурная карта окружения (Environment Map) для бликов на кузове и мокром асфальте
         var pmrem = new THREE.PMREMGenerator(renderer);
         var envScene = new THREE.Scene();
         envScene.background = new THREE.Color(0x0f172a);
-        var envLight1 = new THREE.Mesh(new THREE.BoxGeometry(20, 2, 20), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
-        envLight1.position.set(0, 15, 0);
-        var envLight2 = new THREE.Mesh(new THREE.BoxGeometry(10, 10, 2), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-        envLight2.position.set(12, 6, 12);
-        envScene.add(envLight1, envLight2);
-        scene.environment = pmrem.fromScene(envScene).texture;
+        var envL1 = new THREE.Mesh(new THREE.BoxGeometry(20, 2, 20), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+        envL1.position.set(0, 15, 0);
+        envScene.add(envL1);
+        var envTex = pmrem.fromScene(envScene).texture;
 
-        scene.add(new THREE.HemisphereLight(0x93c5fd, 0x090d16, 1.0));
+        function applyGfx(q) {
+          state.gfxQuality = q;
+          if (q === 'low') {
+            renderer.setPixelRatio(1.0); camera.far = 350; scene.environment = null;
+          } else if (q === 'medium') {
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5)); camera.far = 550; scene.environment = envTex;
+          } else {
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2.0)); camera.far = 850; scene.environment = envTex;
+          }
+          camera.updateProjectionMatrix();
+          save();
+        }
+        applyGfx(state.gfxQuality);
+
+        scene.add(new THREE.HemisphereLight(0x93c5fd, 0x090d16, 1.05));
         var moonLight = new THREE.DirectionalLight(0xe0f2fe, 1.1);
         moonLight.position.set(90, 160, 70);
         scene.add(moonLight);
 
-        // --- 2. ПРОЦЕДУРНЫЕ PBR-ТЕКСТУРЫ (МОКРЫЙ АСФАЛЬТ С ЛУЖАМИ И НЕОН) ---
         var isWetWeather = true;
         function makeWetRoadTextures() {
           var cMap = document.createElement('canvas'); cMap.width = 256; cMap.height = 256;
           var ctx = cMap.getContext('2d');
-          ctx.fillStyle = '#151922'; ctx.fillRect(0, 0, 256, 256);
-
-          // Зернистость асфальта
-          for (var i = 0; i < 4500; i++) {
-            var v = 18 + Math.random() * 20;
-            ctx.fillStyle = 'rgb(' + v + ',' + v + ',' + (v + 6) + ')';
-            ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
-          }
-
-          // Разметка
+          ctx.fillStyle = '#171c26'; ctx.fillRect(0, 0, 256, 256);
           ctx.fillStyle = '#facc15'; ctx.fillRect(123, 0, 4, 256); ctx.fillRect(129, 0, 4, 256);
           ctx.fillStyle = '#f8fafc'; ctx.fillRect(10, 0, 4, 256); ctx.fillRect(242, 0, 4, 256);
-          for (var y = 12; y < 256; y += 48) {
-            ctx.fillRect(66, y, 3, 24); ctx.fillRect(187, y, 3, 24);
-          }
+          for (var y = 12; y < 256; y += 48) { ctx.fillRect(66, y, 3, 24); ctx.fillRect(187, y, 3, 24); }
 
-          // Карта шероховатости (тёмные пятна = гладкие зеркальные лужи)
           var cRough = document.createElement('canvas'); cRough.width = 256; cRough.height = 256;
           var rCtx = cRough.getContext('2d');
-          rCtx.fillStyle = '#b0b0b0'; rCtx.fillRect(0, 0, 256, 256);
-          for (var p = 0; p < 18; p++) {
-            var grad = rCtx.createRadialGradient(
-              Math.random() * 256, Math.random() * 256, 4,
-              Math.random() * 256, Math.random() * 256, 38
-            );
-            grad.addColorStop(0, '#141414');
-            grad.addColorStop(1, 'rgba(176,176,176,0)');
-            rCtx.fillStyle = grad;
-            rCtx.fillRect(0, 0, 256, 256);
+          rCtx.fillStyle = '#a0a0a0'; rCtx.fillRect(0, 0, 256, 256);
+          for (var p = 0; p < 16; p++) {
+            var grad = rCtx.createRadialGradient(Math.random() * 256, Math.random() * 256, 4, Math.random() * 256, Math.random() * 256, 38);
+            grad.addColorStop(0, '#141414'); grad.addColorStop(1, 'rgba(160,160,160,0)');
+            rCtx.fillStyle = grad; rCtx.fillRect(0, 0, 256, 256);
           }
-
           var mapTex = new THREE.CanvasTexture(cMap);
           var roughTex = new THREE.CanvasTexture(cRough);
           mapTex.wrapS = mapTex.wrapT = roughTex.wrapS = roughTex.wrapT = THREE.RepeatWrapping;
-          mapTex.repeat.set(1, 90);
-          roughTex.repeat.set(1, 90);
+          mapTex.repeat.set(1, 90); roughTex.repeat.set(1, 90);
           return { map: mapTex, rough: roughTex };
         }
 
@@ -293,8 +334,7 @@
           ctx.fillStyle = '#090d16'; ctx.fillRect(0, 0, 256, 256);
           for (var y = 10; y < 246; y += 20) {
             for (var x = 10; x < 246; x += 20) {
-              var rnd = Math.random();
-              ctx.fillStyle = rnd > 0.55 ? accent : (rnd > 0.35 ? '#1e293b' : '#0f172a');
+              ctx.fillStyle = Math.random() > 0.52 ? accent : '#161e2e';
               ctx.fillRect(x, y, 12, 13);
             }
           }
@@ -304,12 +344,7 @@
         }
 
         var roadTexPair = makeWetRoadTextures();
-        var roadMat = new THREE.MeshStandardMaterial({
-          map: roadTexPair.map,
-          roughnessMap: roadTexPair.rough,
-          roughness: 0.32,
-          metalness: 0.45
-        });
+        var roadMat = new THREE.MeshStandardMaterial({ map: roadTexPair.map, roughnessMap: roadTexPair.rough, roughness: 0.32, metalness: 0.45 });
 
         window.toggleWeather = function () {
           isWetWeather = !isWetWeather;
@@ -318,17 +353,12 @@
           rainPoints.visible = isWetWeather;
         };
 
-        var ground = new THREE.Mesh(
-          new THREE.PlaneGeometry(2400, 2400),
-          new THREE.MeshStandardMaterial({ color: 0x0b101b, roughness: 0.85 })
-        );
+        var ground = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), new THREE.MeshStandardMaterial({ color: 0x0d1320, roughness: 0.85 }));
         ground.rotation.x = -Math.PI / 2;
         scene.add(ground);
 
         var GRID = [-880, -660, -440, -220, 0, 220, 440, 660, 880];
         var colliders = [];
-
-        // Строим проспекты и уличные фонари с тёплым свечением
         var poleGeo = new THREE.CylinderGeometry(0.14, 0.2, 7.5, 6);
         var poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.3 });
         var bulbGeo = new THREE.BoxGeometry(0.9, 0.2, 0.35);
@@ -336,26 +366,18 @@
 
         GRID.forEach(function (coord) {
           var rH = new THREE.Mesh(new THREE.PlaneGeometry(2000, 22), roadMat);
-          rH.rotation.x = -Math.PI / 2; rH.rotation.z = Math.PI / 2;
-          rH.position.set(0, 0.04, coord);
-          scene.add(rH);
-
+          rH.rotation.x = -Math.PI / 2; rH.rotation.z = Math.PI / 2; rH.position.set(0, 0.04, coord);
           var rV = new THREE.Mesh(new THREE.PlaneGeometry(22, 2000), roadMat);
-          rV.rotation.x = -Math.PI / 2;
-          rV.position.set(coord, 0.05, 0);
-          scene.add(rV);
+          rV.rotation.x = -Math.PI / 2; rV.position.set(coord, 0.05, 0);
+          scene.add(rH, rV);
 
-          // Фонарные столбы вдоль дорог каждые 110 м
           for (var pos = -880; pos <= 880; pos += 110) {
-            var pole = new THREE.Mesh(poleGeo, poleMat);
-            pole.position.set(coord + 12.2, 3.75, pos);
-            var bulb = new THREE.Mesh(bulbGeo, bulbMat);
-            bulb.position.set(coord + 11.4, 7.4, pos);
+            var pole = new THREE.Mesh(poleGeo, poleMat); pole.position.set(coord + 12.2, 3.75, pos);
+            var bulb = new THREE.Mesh(bulbGeo, bulbMat); bulb.position.set(coord + 11.4, 7.4, pos);
             scene.add(pole, bulb);
           }
         });
 
-        // Небоскрёбы со стеклянными бликами и неоновыми поясами
         var matBlue = new THREE.MeshStandardMaterial({ map: makeWinTex('#38bdf8'), roughness: 0.18, metalness: 0.75 });
         var matGold = new THREE.MeshStandardMaterial({ map: makeWinTex('#facc15'), roughness: 0.22, metalness: 0.65 });
         var matPurple = new THREE.MeshStandardMaterial({ map: makeWinTex('#c084fc'), roughness: 0.18, metalness: 0.75 });
@@ -374,40 +396,27 @@
             b.position.set(cx, h / 2, cz);
             scene.add(b);
 
-            // Неоновая корона на крыше небоскрёбов
             if (isCenter) {
-              var nCol = neonColors[(ix + iz) % neonColors.length];
-              var crown = new THREE.Mesh(
-                new THREE.BoxGeometry(w + 1.5, 1.8, d + 1.5),
-                new THREE.MeshBasicMaterial({ color: nCol })
-              );
+              var crown = new THREE.Mesh(new THREE.BoxGeometry(w + 1.5, 1.8, d + 1.5), new THREE.MeshBasicMaterial({ color: neonColors[(ix + iz) % neonColors.length] }));
               crown.position.set(cx, h - 1.5, cz);
               scene.add(crown);
             }
-
             colliders.push({ minX: cx - w / 2 - 1.5, maxX: cx + w / 2 + 1.5, minZ: cz - d / 2 - 1.5, maxZ: cz + d / 2 + 1.5 });
           }
         }
 
-        // Лёгкий дождь (частицы)
         var rainGeo = new THREE.BufferGeometry();
         var rainCount = 700;
         var rainPos = new Float32Array(rainCount * 3);
         for (var r = 0; r < rainCount * 3; r += 3) {
-          rainPos[r] = (Math.random() - 0.5) * 140;
-          rainPos[r + 1] = Math.random() * 45;
-          rainPos[r + 2] = (Math.random() - 0.5) * 140;
+          rainPos[r] = (Math.random() - 0.5) * 140; rainPos[r + 1] = Math.random() * 45; rainPos[r + 2] = (Math.random() - 0.5) * 140;
         }
         rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
-        var rainPoints = new THREE.Points(
-          rainGeo,
-          new THREE.PointsMaterial({ color: 0xbae6fd, size: 0.25, transparent: true, opacity: 0.55 })
-        );
+        var rainPoints = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0xbae6fd, size: 0.25, transparent: true, opacity: 0.55 }));
         scene.add(rainPoints);
 
-        // --- 3. ДЕТАЛИЗИРОВАННАЯ 3D-МАШИНА С ЛУЧАМИ ФАР ---
         var playerCar = new THREE.Group();
-        var carChassisGroup = new THREE.Group(); // Для крена кузова при поворотах
+        var carChassisGroup = new THREE.Group();
         playerCar.add(carChassisGroup);
         var wheels = [];
 
@@ -417,70 +426,33 @@
           wheels = [];
 
           var cData = CARS.find(function (c) { return c.id === state.activeCarId; }) || CARS[0];
-          var paintMat = new THREE.MeshPhysicalMaterial({
-            color: cData.color, roughness: 0.15, metalness: 0.75, clearcoat: 1.0, clearcoatRoughness: 0.08
-          });
-          var glassMat = new THREE.MeshPhysicalMaterial({
-            color: 0x050811, roughness: 0.05, metalness: 0.9, clearcoat: 1.0
-          });
+          document.getElementById('ui-car-name').innerText = cData.name;
+
+          var paintMat = new THREE.MeshPhysicalMaterial({ color: cData.color, roughness: 0.15, metalness: 0.75, clearcoat: 1.0 });
+          var glassMat = new THREE.MeshPhysicalMaterial({ color: 0x050811, roughness: 0.05, metalness: 0.9, clearcoat: 1.0 });
           var trimMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 });
 
-          var body = new THREE.Mesh(new THREE.BoxGeometry(2.12, 0.76, 4.7), paintMat);
-          body.position.y = 0.8;
-
-          var fBumper = new THREE.Mesh(new THREE.BoxGeometry(2.18, 0.34, 0.28), trimMat);
-          fBumper.position.set(0, 0.52, 2.38);
-          var rBumper = new THREE.Mesh(new THREE.BoxGeometry(2.18, 0.34, 0.28), trimMat);
-          rBumper.position.set(0, 0.52, -2.38);
-
-          var cabin = new THREE.Mesh(new THREE.BoxGeometry(1.84, 0.64, 2.45), glassMat);
-          cabin.position.set(0, 1.46, -0.15);
-
-          var roof = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.1, 2.35), paintMat);
-          roof.position.set(0, 1.79, -0.15);
-
-          // Спойлер для спорткаров
-          if (cData.id === 'bmw_m5') {
-            var spoiler = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.1, 0.32), trimMat);
-            spoiler.position.set(0, 1.32, -2.2);
-            carChassisGroup.add(spoiler);
-          }
-
-          // Светящийся плафон ТАКСИ
-          var sign = new THREE.Mesh(
-            new THREE.BoxGeometry(0.76, 0.22, 0.3),
-            new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xfacc15, emissiveIntensity: 1.2 })
-          );
+          var body = new THREE.Mesh(new THREE.BoxGeometry(2.12, 0.76, 4.7), paintMat); body.position.y = 0.8;
+          var cabin = new THREE.Mesh(new THREE.BoxGeometry(1.84, 0.64, 2.45), glassMat); cabin.position.set(0, 1.46, -0.15);
+          var roof = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.1, 2.35), paintMat); roof.position.set(0, 1.79, -0.15);
+          var sign = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.22, 0.3), new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xfacc15, emissiveIntensity: 1.2 }));
           sign.position.set(0, 1.92, -0.1);
 
-          // Фары + объёмные световые лучи на асфальте
           var hlMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
           var tlMat = new THREE.MeshBasicMaterial({ color: 0xff1e1e });
-          var beamMat = new THREE.MeshBasicMaterial({
-            color: 0xe0f2fe, transparent: true, opacity: 0.14, depthWrite: false
-          });
+          var beamMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.14, depthWrite: false });
 
           [-0.72, 0.72].forEach(function (lx) {
-            var fl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.18, 0.1), hlMat);
-            fl.position.set(lx, 0.82, 2.36);
-
-            var beam = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 14), beamMat);
-            beam.rotation.x = -Math.PI / 2;
-            beam.position.set(lx * 1.1, 0.08, 9.2);
-
-            var rl = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.18, 0.1), tlMat);
-            rl.position.set(lx, 0.86, -2.36);
-
+            var fl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.18, 0.1), hlMat); fl.position.set(lx, 0.82, 2.36);
+            var beam = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 14), beamMat); beam.rotation.x = -Math.PI / 2; beam.position.set(lx * 1.1, 0.08, 9.2);
+            var rl = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.18, 0.1), tlMat); rl.position.set(lx, 0.86, -2.36);
             carChassisGroup.add(fl, beam, rl);
           });
 
-          carChassisGroup.add(body, fBumper, rBumper, cabin, roof, sign);
+          carChassisGroup.add(body, cabin, roof, sign);
 
-          // Колёса с металлическими дисками
-          var tireGeo = new THREE.CylinderGeometry(0.44, 0.44, 0.32, 14);
-          tireGeo.rotateZ(Math.PI / 2);
-          var rimGeo = new THREE.CylinderGeometry(0.26, 0.26, 0.34, 10);
-          rimGeo.rotateZ(Math.PI / 2);
+          var tireGeo = new THREE.CylinderGeometry(0.44, 0.44, 0.32, 14); tireGeo.rotateZ(Math.PI / 2);
+          var rimGeo = new THREE.CylinderGeometry(0.26, 0.26, 0.34, 10); rimGeo.rotateZ(Math.PI / 2);
           var rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.2 });
 
           [[-1.08, 1.45], [1.08, 1.45], [-1.08, -1.45], [1.08, -1.45]].forEach(function (p) {
@@ -496,20 +468,14 @@
         var currentCarData = buildPlayerCar();
         scene.add(playerCar);
 
-        // --- 4. ЖИВОЙ ТРАФИК С ФАРАМИ ---
         var traffic = [];
         var trafficColors = [0xef4444, 0x3b82f6, 0x10b981, 0xe2e8f0, 0xf97316];
         for (var t = 0; t < 30; t++) {
           var tGroup = new THREE.Group();
-          var tBody = new THREE.Mesh(
-            new THREE.BoxGeometry(2.0, 1.15, 4.4),
-            new THREE.MeshStandardMaterial({ color: trafficColors[t % trafficColors.length], roughness: 0.25, metalness: 0.6 })
-          );
+          var tBody = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.15, 4.4), new THREE.MeshStandardMaterial({ color: trafficColors[t % trafficColors.length], roughness: 0.25, metalness: 0.6 }));
           tBody.position.y = 0.82;
-          var tHead = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.18, 0.1), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
-          tHead.position.set(0, 0.78, 2.22);
-          var tTail = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.18, 0.1), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-          tTail.position.set(0, 0.82, -2.22);
+          var tHead = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.18, 0.1), new THREE.MeshBasicMaterial({ color: 0xfef08a })); tHead.position.set(0, 0.78, 2.22);
+          var tTail = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.18, 0.1), new THREE.MeshBasicMaterial({ color: 0xef4444 })); tTail.position.set(0, 0.82, -2.22);
           tGroup.add(tBody, tHead, tTail);
 
           var isVertical = t % 2 === 0;
@@ -526,23 +492,12 @@
           traffic.push({ mesh: tGroup, speed: 20 + Math.random() * 14 });
         }
 
-        // --- 5. ЗАКАЗЫ ТАКСИ И СЕКРЕТНЫЕ ПАССАЖИРЫ ---
         var order = { stage: 'idle', x: 0, z: 0, fare: 0, isSecret: false, crashes: 0 };
+        var beacon = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.5, 0.3, 24), new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.85 }));
+        beacon.visible = false; scene.add(beacon);
 
-        var beacon = new THREE.Mesh(
-          new THREE.CylinderGeometry(4.5, 4.5, 0.3, 24),
-          new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.85 })
-        );
-        beacon.visible = false;
-        scene.add(beacon);
-
-        var arrow = new THREE.Mesh(
-          new THREE.ConeGeometry(0.55, 1.4, 4),
-          new THREE.MeshBasicMaterial({ color: 0xfacc15 })
-        );
-        arrow.rotation.x = Math.PI / 2;
-        arrow.visible = false;
-        scene.add(arrow);
+        var arrow = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.4, 4), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+        arrow.rotation.x = Math.PI / 2; arrow.visible = false; scene.add(arrow);
 
         function randomRoadPoint(minDist) {
           for (var k = 0; k < 30; k++) {
@@ -555,66 +510,48 @@
 
         window.newOrder = function () {
           var pt = randomRoadPoint(220);
-          order.stage = 'pickup';
-          order.x = pt.x; order.z = pt.z;
-          order.crashes = 0;
+          order.stage = 'pickup'; order.x = pt.x; order.z = pt.z; order.crashes = 0;
           order.isSecret = (state.stats.jobsDone + 1) % 3 === 0;
           beacon.position.set(pt.x, 0.15, pt.z);
           beacon.material.color.setHex(order.isSecret ? 0xc084fc : 0xfacc15);
           beacon.visible = true;
           arrow.material.color.setHex(order.isSecret ? 0xc084fc : 0xfacc15);
           arrow.visible = true;
-          document.getElementById('ui-status').innerText = order.isSecret
-            ? '🕵️ Аномальный вызов! Заберите тайного клиента'
-            : '🟡 Подача машины к пассажиру';
+          document.getElementById('ui-status').innerText = order.isSecret ? '🕵️ Аномальный вызов! Заберите тайного клиента' : '🟡 Подача машины к пассажиру';
+          document.getElementById('ui-gps-stage').innerText = 'Подача к клиенту';
+          document.getElementById('ui-fare-badge').innerText = 'Подача машины';
         };
 
         function handleOrderArrival() {
           if (order.stage === 'pickup') {
             var dest = randomRoadPoint(440);
             var dist = Math.hypot(dest.x - playerCar.position.x, dest.z - playerCar.position.z);
-            order.stage = 'dropoff';
-            order.x = dest.x; order.z = dest.z;
+            order.stage = 'dropoff'; order.x = dest.x; order.z = dest.z;
             order.fare = Math.round((1600 + dist * 4.8) * currentCarData.mult * (order.isSecret ? 1.8 : 1.0));
             beacon.position.set(dest.x, 0.15, dest.z);
             beacon.material.color.setHex(0x4ade80);
             arrow.material.color.setHex(0x4ade80);
-            document.getElementById('ui-status').innerText = order.isSecret
-              ? '🕵️ Тайный рейс: везите клиента без лишних аварий!'
-              : '🟢 Везём пассажира в точку назначения';
+            document.getElementById('ui-status').innerText = order.isSecret ? '🕵️ Тайный рейс: везите клиента без аварий!' : '🟢 Везём пассажира в точку назначения';
+            document.getElementById('ui-gps-stage').innerText = 'Доставка пассажира';
+            document.getElementById('ui-fare-badge').innerText = 'Тариф: ' + order.fare.toLocaleString() + ' ₽';
           } else if (order.stage === 'dropoff') {
-            order.stage = 'idle';
-            beacon.visible = false;
-            arrow.visible = false;
-            carSpeed = 0;
-
+            order.stage = 'idle'; beacon.visible = false; arrow.visible = false; carSpeed = 0;
             var cleanBonus = order.crashes === 0 ? 1.35 : 1.0;
             var finalPay = Math.round(order.fare * cleanBonus);
-            state.money += finalPay;
-            state.stats.jobsDone += 1;
-            state.xp += 50;
+            state.money += finalPay; state.stats.jobsDone += 1; state.xp += 50;
             state.karma = (state.karma || 0) + (order.crashes === 0 ? 5 : -3);
-            if (state.xp >= state.level * 100) {
-              state.xp -= state.level * 100;
-              state.level += 1;
-            }
+            if (state.xp >= state.level * 100) { state.xp -= state.level * 100; state.level += 1; }
             save();
 
-            var secretText = order.isSecret
-              ? '<p style="color:#c084fc; margin-top:4px;">Тайный пассажир оставил кейс с премией за скорость и молчание!</p>'
-              : '';
-            openModal('Заказ выполнен!', `
-              <div class="list-item" style="flex-direction:column; align-items:flex-start;">
-                <h4 style="color:#4ade80; font-size:17px;">Заработано: +${finalPay.toLocaleString()} ₽</h4>
-                <p>Столкновений за рейс: ${order.crashes} (${order.crashes === 0 ? 'Бонус +35% за чистую езду!' : 'Без бонуса аккуратности'})</p>
-                ${secretText}
-                <button class="act-btn gold" style="width:100%; margin-top:12px; padding:12px;" onclick="closeModal(); newOrder();">Взять следующий заказ</button>
-              </div>
-            `);
+            var secretText = order.isSecret ? '<p style="color:#c084fc; margin-top:4px;">Тайный пассажир оставил кейс с премией за скорость и молчание!</p>' : '';
+            var html = '<div class="list-item" style="flex-direction:column; align-items:flex-start;">' +
+              '<h4 style="color:#4ade80; font-size:17px;">Заработано: +' + finalPay.toLocaleString() + ' ₽</h4>' +
+              '<p>Столкновений за рейс: ' + order.crashes + '</p>' + secretText +
+              '<button class="act-btn gold" style="width:100%; margin-top:12px; padding:12px;" onclick="closeModal(); newOrder();">Взять следующий заказ</button></div>';
+            openModal('Заказ выполнен!', html);
           }
         }
 
-        // --- 6. ТАКСОПАРК И УПРАВЛЕНИЕ ---
         function openModal(title, html) {
           document.getElementById('modal-title').innerText = title;
           document.getElementById('modal-body').innerHTML = html;
@@ -622,21 +559,28 @@
         }
         window.closeModal = function () { document.getElementById('modal').style.display = 'none'; };
 
+        window.openSettings = function () {
+          var levels = [
+            { id: 'low', name: 'Низкая (FPS)', desc: 'Без отражений, обзор 350м.' },
+            { id: 'medium', name: 'Высокая', desc: 'Отражения PBR, обзор 550м.' },
+            { id: 'ultra', name: 'Ультра RTX', desc: 'Максимальное сглаживание и обзор 850м.' }
+          ];
+          var html = levels.map(function (l) {
+            var isCur = state.gfxQuality === l.id;
+            return '<div class="list-item"><div><h4>' + l.name + '</h4><p>' + l.desc + '</p></div>' +
+              '<button class="act-btn ' + (isCur ? 'green' : '') + '" onclick="setGfx(\'' + l.id + '\')">' + (isCur ? 'Активно' : 'Выбрать') + '</button></div>';
+          }).join('');
+          openModal('⚙️ Настройки графики', html);
+        };
+        window.setGfx = function (q) { applyGfx(q); openSettings(); };
+
         window.openGarage = function () {
           var html = CARS.map(function (c) {
             var owned = state.ownedCars.includes(c.id);
             var active = state.activeCarId === c.id;
-            return `
-              <div class="list-item">
-                <div>
-                  <h4>${c.name} (×${c.mult})</h4>
-                  <p>${Math.round(c.maxSpd * 3)} км/ч • ${c.price.toLocaleString()} ₽</p>
-                </div>
-                <button class="act-btn ${owned ? 'green' : 'gold'}" onclick="selectOrBuyCar('${c.id}')">
-                  ${active ? 'На линии' : (owned ? 'Выбрать' : 'Купить')}
-                </button>
-              </div>
-            `;
+            return '<div class="list-item"><div><h4>' + c.name + ' (×' + c.mult + ')</h4><p>' + Math.round(c.maxSpd * 3) + ' км/ч • ' + c.price.toLocaleString() + ' ₽</p></div>' +
+              '<button class="act-btn ' + (owned ? 'green' : 'gold') + '" onclick="selectOrBuyCar(\'' + c.id + '\')">' +
+              (active ? 'На линии' : (owned ? 'Выбрать' : 'Купить')) + '</button></div>';
           }).join('');
           openModal('🚘 Таксопарк Kiklaud', html);
         };
@@ -646,13 +590,9 @@
           if (!c) return;
           if (!state.ownedCars.includes(id)) {
             if (state.money < c.price) return alert('Недостаточно средств!');
-            state.money -= c.price;
-            state.ownedCars.push(id);
+            state.money -= c.price; state.ownedCars.push(id);
           }
-          state.activeCarId = id;
-          currentCarData = buildPlayerCar();
-          save();
-          openGarage();
+          state.activeCarId = id; currentCarData = buildPlayerCar(); save(); openGarage();
         };
 
         var input = { left: false, right: false, gas: false, brake: false };
@@ -660,62 +600,74 @@
           var el = document.getElementById(id);
           el.addEventListener('touchstart', function (e) { e.preventDefault(); input[key] = true; }, { passive: false });
           el.addEventListener('touchend', function () { input[key] = false; });
-          el.addEventListener('mousedown', function () { input[key] = true; });
-          el.addEventListener('mouseup', function () { input[key] = false; });
         }
-        bindBtn('btn-left', 'left'); bindBtn('btn-right', 'right');
-        bindBtn('btn-gas', 'gas'); bindBtn('btn-brake', 'brake');
+        bindBtn('btn-left', 'left'); bindBtn('btn-right', 'right'); bindBtn('btn-gas', 'gas'); bindBtn('btn-brake', 'brake');
 
         window.addEventListener('keydown', function (e) {
           if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = true;
           if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = true;
           if (e.code === 'KeyW' || e.code === 'ArrowUp') input.gas = true;
-          if (e.code === 'KeyS' || e.code === 'ArrowDown') input.brake = true;
+          if (e.code === 'KeyS' || e.code === 'ArrowDown' || e.code === 'Space') input.brake = true;
         });
         window.addEventListener('keyup', function (e) {
           if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = false;
           if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = false;
           if (e.code === 'KeyW' || e.code === 'ArrowUp') input.gas = false;
-          if (e.code === 'KeyS' || e.code === 'ArrowDown') input.brake = false;
+          if (e.code === 'KeyS' || e.code === 'ArrowDown' || e.code === 'Space') input.brake = false;
         });
 
+        // Навигатор мини-карты с зумом и линией маршрута
+        var radarScale = 0.16;
+        window.zoomRadar = function (m) { radarScale = Math.max(0.06, Math.min(0.42, radarScale * m)); };
         var radarCtx = document.getElementById('radar').getContext('2d');
+
         function drawRadar() {
           radarCtx.fillStyle = '#070b14';
-          radarCtx.fillRect(0, 0, 160, 160);
-          var scale = 0.16;
+          radarCtx.fillRect(0, 0, 220, 220);
           var px = playerCar.position.x, pz = playerCar.position.z;
 
           radarCtx.strokeStyle = '#334155';
-          radarCtx.lineWidth = 4;
+          radarCtx.lineWidth = Math.max(2, 22 * radarScale);
           GRID.forEach(function (g) {
-            var sx = 80 + (g - px) * scale;
-            var sz = 80 + (g - pz) * scale;
-            radarCtx.beginPath(); radarCtx.moveTo(sx, 0); radarCtx.lineTo(sx, 160); radarCtx.stroke();
-            radarCtx.beginPath(); radarCtx.moveTo(0, sz); radarCtx.lineTo(160, sz); radarCtx.stroke();
+            var sx = 110 + (g - px) * radarScale;
+            var sz = 110 + (g - pz) * radarScale;
+            radarCtx.beginPath(); radarCtx.moveTo(sx, 0); radarCtx.lineTo(sx, 220); radarCtx.stroke();
+            radarCtx.beginPath(); radarCtx.moveTo(0, sz); radarCtx.lineTo(220, sz); radarCtx.stroke();
           });
 
           radarCtx.fillStyle = '#ef4444';
           traffic.forEach(function (t) {
-            var tx = 80 + (t.mesh.position.x - px) * scale;
-            var tz = 80 + (t.mesh.position.z - pz) * scale;
-            if (tx > 0 && tx < 160 && tz > 0 && tz < 160) radarCtx.fillRect(tx - 2, tz - 2, 4, 4);
+            var tx = 110 + (t.mesh.position.x - px) * radarScale;
+            var tz = 110 + (t.mesh.position.z - pz) * radarScale;
+            if (tx > 0 && tx < 220 && tz > 0 && tz < 220) radarCtx.fillRect(tx - 2, tz - 2, 4, 4);
           });
 
           if (order.stage !== 'idle') {
-            var ox = 80 + (order.x - px) * scale;
-            var oz = 80 + (order.z - pz) * scale;
+            var ox = 110 + (order.x - px) * radarScale;
+            var oz = 110 + (order.z - pz) * radarScale;
+
+            // Линия маршрута GPS от машины до клиента
+            radarCtx.strokeStyle = order.stage === 'pickup' ? '#facc15' : '#4ade80';
+            radarCtx.lineWidth = 2.5;
+            radarCtx.setLineDash([5, 4]);
+            radarCtx.beginPath(); radarCtx.moveTo(110, 110); radarCtx.lineTo(ox, oz); radarCtx.stroke();
+            radarCtx.setLineDash([]);
+
             radarCtx.fillStyle = order.stage === 'pickup' ? '#facc15' : '#4ade80';
             radarCtx.beginPath();
-            radarCtx.arc(Math.max(10, Math.min(150, ox)), Math.max(10, Math.min(150, oz)), 5.5, 0, Math.PI * 2);
+            radarCtx.arc(Math.max(12, Math.min(208, ox)), Math.max(12, Math.min(208, oz)), 6, 0, Math.PI * 2);
             radarCtx.fill();
           }
 
+          // Стрелка игрока с учётом поворота
+          radarCtx.save();
+          radarCtx.translate(110, 110);
+          radarCtx.rotate(-playerCar.rotation.y);
           radarCtx.fillStyle = '#38bdf8';
-          radarCtx.beginPath(); radarCtx.arc(80, 80, 4.5, 0, Math.PI * 2); radarCtx.fill();
+          radarCtx.beginPath(); radarCtx.moveTo(0, -7); radarCtx.lineTo(5, 6); radarCtx.lineTo(-5, 6); radarCtx.closePath(); radarCtx.fill();
+          radarCtx.restore();
         }
 
-        // --- 7. ГЛАВНЫЙ ЦИКЛ РЕНДЕРА И ФИЗИКИ ---
         var carSpeed = 0;
         var clock = new THREE.Clock();
         newOrder();
@@ -737,8 +689,6 @@
             if (input.left) { playerCar.rotation.y += 2.2 * dt * dir; steerVal = -1; }
             if (input.right) { playerCar.rotation.y -= 2.2 * dt * dir; steerVal = 1; }
           }
-
-          // Реалистичный крен кузова при повороте
           carChassisGroup.rotation.z += (steerVal * 0.06 * (carSpeed / 60) - carChassisGroup.rotation.z) * 0.15;
 
           var nx = playerCar.position.x + Math.sin(playerCar.rotation.y) * carSpeed * dt;
@@ -752,28 +702,18 @@
             }
           }
 
-          if (!hit) {
-            playerCar.position.x = nx;
-            playerCar.position.z = nz;
-          } else {
-            if (Math.abs(carSpeed) > 8) order.crashes += 1;
-            carSpeed = -carSpeed * 0.4;
-          }
+          if (!hit) { playerCar.position.x = nx; playerCar.position.z = nz; }
+          else { if (Math.abs(carSpeed) > 8) order.crashes += 1; carSpeed = -carSpeed * 0.4; }
 
           wheels.forEach(function (w) { w.rotation.x += carSpeed * dt * 1.8; });
 
-          // Анимация дождя вокруг машины
           if (rainPoints.visible) {
             rainPoints.position.set(playerCar.position.x, 0, playerCar.position.z);
             var posArr = rainPoints.geometry.attributes.position.array;
-            for (var r = 1; r < posArr.length; r += 3) {
-              posArr[r] -= 42 * dt;
-              if (posArr[r] < 0) posArr[r] = 45;
-            }
+            for (var r = 1; r < posArr.length; r += 3) { posArr[r] -= 42 * dt; if (posArr[r] < 0) posArr[r] = 45; }
             rainPoints.geometry.attributes.position.needsUpdate = true;
           }
 
-          // Трафик
           traffic.forEach(function (t) {
             t.mesh.position.x += Math.sin(t.mesh.rotation.y) * t.speed * dt;
             t.mesh.position.z += Math.cos(t.mesh.rotation.y) * t.speed * dt;
@@ -781,11 +721,7 @@
             if (t.mesh.position.x < -960) t.mesh.position.x = 960;
             if (t.mesh.position.z > 960) t.mesh.position.z = -960;
             if (t.mesh.position.z < -960) t.mesh.position.z = 960;
-
-            if (playerCar.position.distanceTo(t.mesh.position) < 3.4) {
-              if (Math.abs(carSpeed) > 6) order.crashes += 1;
-              carSpeed = -carSpeed * 0.45;
-            }
+            if (playerCar.position.distanceTo(t.mesh.position) < 3.4) { if (Math.abs(carSpeed) > 6) order.crashes += 1; carSpeed = -carSpeed * 0.45; }
           });
 
           document.getElementById('ui-speed').innerText = Math.round(Math.abs(carSpeed) * 3);
@@ -793,12 +729,12 @@
             arrow.position.set(playerCar.position.x, 3.1, playerCar.position.z);
             arrow.lookAt(order.x, 3.1, order.z);
             var dist = Math.round(Math.hypot(order.x - playerCar.position.x, order.z - playerCar.position.z));
-            document.getElementById('ui-dist').innerText = 'До цели: ' + dist + ' м';
-            document.getElementById('ui-fare').innerText = order.stage === 'pickup' ? 'Подача' : (order.fare.toLocaleString() + ' ₽');
+            document.getElementById('ui-gps-dist').innerText = dist >= 1000 ? ((dist / 1000).toFixed(1) + ' км') : (dist + ' м');
             if (dist < 7.5 && Math.abs(carSpeed) < 12) handleOrderArrival();
           } else {
-            document.getElementById('ui-fare').innerText = 'Свободен';
-            document.getElementById('ui-dist').innerText = 'Нажмите «Заказ»';
+            document.getElementById('ui-gps-stage').innerText = 'Свободен';
+            document.getElementById('ui-gps-dist').innerText = '—';
+            document.getElementById('ui-fare-badge').innerText = 'Нажмите «Заказ»';
           }
 
           var camX = playerCar.position.x - Math.sin(playerCar.rotation.y) * 12.2;
