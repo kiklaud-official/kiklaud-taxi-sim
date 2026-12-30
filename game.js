@@ -617,7 +617,7 @@
     var dt = Math.min(clock.getDelta(), 0.05);
     var time = clock.getElapsedTime();
 
-    WORLD.updatePedestrians(dt, time);
+    WORLD.updateWorld(dt, time);
     worldObjects.poiMeshes.forEach(function (p) {
       p.beacon.rotation.y += dt * 2;
       p.beacon.position.y = 3.5 + Math.sin(time * 3) * 0.35;
