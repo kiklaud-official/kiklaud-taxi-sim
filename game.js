@@ -260,3 +260,544 @@
     closeModal();
   }
   window.startJobOrder = startJobOrder;
+  function completeOrderWithMinigame() {
+    activeOrder.active = false;
+    orderMarker.visible = false;
+    navArrow.visible = false;
+    document.getElementById('gps-strip').style.display = 'none';
+    carState.speed = 0;
+
+    var html = '<div class="item-card" style="flex-direction:column; align-items:flex-start;">' +
+      '<h4>Пункт прибытия: ' + activeOrder.targetName + '</h4>' +
+      '<p>Выполнить VIP-сервис при завершении заказа для максимальной премии?</p>' +
+      '<button class="action-btn green" style="width:100%; margin-top:8px;" onclick="finishOrderPay(1.5)">Выполнить (+50% бонус)</button>' +
+      '<button class="action-btn" style="width:100%; margin-top:6px;" onclick="finishOrderPay(1.0)">Стандартная сдача</button>' +
+      '</div>';
+    openCustomModal('Завершение рейса — Интерактив', html);
+  }
+
+  window.finishOrderPay = function (mult) {
+    var totalPay = Math.round(activeOrder.pay * mult);
+    state.money += totalPay;
+    state.xp += activeOrder.xp;
+    state.karma = (state.karma || 0) + (mult > 1 ? 4 : 1);
+    state.stats.jobsDone += 1;
+    if (state.xp >= state.level * 100) {
+      state.xp -= state.level * 100;
+      state.level += 1;
+    }
+    checkQuests();
+    saveGame();
+
+    var html = '<div class="item-card" style="flex-direction:column; align-items:flex-start;">' +
+      '<h4 style="color:#4ade80;">+ ' + totalPay.toLocaleString() + ' ₽ и +' + activeOrder.xp + ' XP</h4>' +
+      '<button class="action-btn green" style="width:100%; margin-top:8px;" onclick="startJobOrder(\'' + state.jobId + '\')">Взять следующий заказ</button>' +
+      '<button class="action-btn" style="width:100%; margin-top:6px;" onclick="closeModal()">Завершить</button>' +
+      '</div>';
+    openCustomModal('Рейс выполнен!', html);
+  };
+
+  setInterval(function () {
+    if (state.ownedRealty.length === 0) return;
+    var inc = 0;
+    state.ownedRealty.forEach(function (id) {
+      var r = DATA.realty.find(function (x) { return x.id === id; });
+      if (r) inc += r.income;
+    });
+    if (inc > 0) {
+      state.money += inc;
+      saveGame();
+    }
+  }, 30000);
+
+  function checkQuests() {
+    if (state.stats.jobsDone >= 1 && !state.completedQuests.includes('q1')) {
+      state.completedQuests.push('q1'); state.money += 3000; state.xp += 50;
+    }
+    if (state.ownedCars.length >= 2 && !state.completedQuests.includes('q2')) {
+      state.completedQuests.push('q2'); state.money += 5000; state.xp += 80;
+    }
+    if (state.ownedRealty.length >= 1 && !state.completedQuests.includes('q3')) {
+      state.completedQuests.push('q3'); state.money += 10000; state.xp += 120;
+    }
+  }
+
+  function openCustomModal(title, html) {
+    document.getElementById('modal-title').innerText = title;
+    document.getElementById('modal-body').innerHTML = html;
+    document.getElementById('modal-overlay').style.display = 'flex';
+  }
+  window.closeModal = function () {
+    document.getElementById('modal-overlay').style.display = 'none';
+  };
+
+  window.changeMinimapZoom = function (mult) {
+    WORLD.setMinimapZoom(mult);
+  };
+
+  window.clearGpsTarget = function () {
+    activeOrder.active = false;
+    navArrow.visible = false;
+    orderMarker.visible = false;
+    document.getElementById('gps-strip').style.display = 'none';
+  };
+
+  window.openSettings = function () {
+    var levels = [
+      { id: 'low', name: 'Низкая (Максимум FPS)', desc: 'Без теней и отражений, дальность 750м.' },
+      { id: 'medium', name: 'Высокая (Баланс)', desc: 'Тени, PBR-отражения, дальность 1300м.' },
+      { id: 'ultra', name: 'Ультра RTX (Максимум)', desc: 'Мягкие тени 2048px, 2x сглаживание, обзор 1900м.' }
+    ];
+    var html = levels.map(function (l) {
+      var isCur = state.gfxQuality === l.id;
+      return '<div class="item-card">' +
+        '<div class="item-info"><h4>' + l.name + '</h4><p>' + l.desc + '</p></div>' +
+        '<button class="action-btn ' + (isCur ? 'green' : '') + '" onclick="setGfx(\'' + l.id + '\')">' +
+        (isCur ? 'Активно' : 'Выбрать') + '</button></div>';
+    }).join('');
+    openCustomModal('⚙️ Настройки графики', html);
+  };
+  window.setGfx = function (q) { applyGraphicsQuality(q); openSettings(); };
+
+  window.openApp = function (app) {
+    if (app === 'map') {
+      var poiList = DATA.poi.map(function (p) {
+        return '<div class="item-card">' +
+          '<div class="item-info"><h4>' + p.name + '</h4><p>Район: ' + p.district + '</p></div>' +
+          '<button class="action-btn" onclick="setGpsTarget(' + p.x + ',' + p.z + ',\'' + p.name + '\')">Маршрут</button></div>';
+      }).join('');
+
+      var mapHtml = '<canvas id="bigmap-canvas" width="440" height="280"></canvas>' +
+        '<p style="font-size:11px; color:#94a3b8; text-align:center;">Кликните в любую точку карты выше, чтобы проложить GPS-маршрут</p>' +
+        poiList;
+      openCustomModal('🗺️ Навигатор Мегаполиса 30x30 км', mapHtml);
+
+      setTimeout(function () {
+        var bigCanvas = document.getElementById('bigmap-canvas');
+        if (!bigCanvas) return;
+        var bCtx = bigCanvas.getContext('2d');
+        var activePos = carState.inCar ? carState.mesh.position : player.position;
+        var activeRot = carState.inCar ? carState.mesh.rotation.y : player.rotation.y;
+        var targetObj = orderMarker.visible ? { visible: true, x: activeOrder.targetX, z: activeOrder.targetZ } : null;
+
+        WORLD.drawMapCanvas(bCtx, bigCanvas.width, bigCanvas.height, activePos.x, activePos.z, activeRot, targetObj, false);
+
+        bigCanvas.onclick = function (e) {
+          var rect = bigCanvas.getBoundingClientRect();
+          var clickX = (e.clientX - rect.left) / rect.width;
+          var clickY = (e.clientY - rect.top) / rect.height;
+          var half = DATA.worldHalfSize || 15000;
+          var wx = Math.round((clickX - 0.5) * half * 2);
+          var wz = Math.round((clickY - 0.5) * half * 2);
+          setGpsTarget(wx, wz, 'Точка (' + wx + ', ' + wz + ')');
+        };
+      }, 30);
+
+    } else if (app === 'phone') {
+      var car = DATA.cars.find(function (c) { return c.id === state.activeCarId; }) || DATA.cars[0];
+      var phoneHtml =
+        '<div class="item-card"><div class="item-info"><h4>🚗 Вызов авто: ' + car.name + '</h4><p>Доставить личную машину к вам</p></div>' +
+        '<button class="action-btn green" onclick="callMyCar()">Вызвать</button></div>' +
+        '<div class="item-card"><div class="item-info"><h4>🚕 Режим «Ночное Такси»</h4><p>Отдельный симулятор такси с трафиком</p></div>' +
+        '<button class="action-btn gold" onclick="location.href=\'taxi.html\'">Запуск</button></div>' +
+        '<div class="item-card"><div class="item-info"><h4>✈️ Режим «Аэропорт»</h4><p>Работа на перроне и VIP-трансферы</p></div>' +
+        '<button class="action-btn gold" onclick="location.href=\'airport.html\'">Запуск</button></div>' +
+        '<div class="item-card"><div class="item-info"><h4>🚌 Режим «Автобусное депо №1»</h4><p>Городские маршруты и остановки</p></div>' +
+        '<button class="action-btn gold" onclick="location.href=\'bus.html\'">Запуск</button></div>' +
+        '<div class="item-card"><div class="item-info"><h4>🏢 Моя недвижимость (' + state.ownedRealty.length + ')</h4><p>Пассивный доход каждые 30с</p></div>' +
+        '<button class="action-btn" onclick="openRealtyShop()">Открыть</button></div>';
+      openCustomModal('📱 Планшет Kiklaud OS', phoneHtml);
+
+    } else if (app === 'bp') {
+      var bpHtml = DATA.battlePass.map(function (b) {
+        var unlocked = state.level >= b.lvl;
+        var claimed = state.claimedBp.includes(b.lvl);
+        var disAttr = (!unlocked || claimed) ? 'disabled' : '';
+        var btnText = claimed ? 'Получено' : (unlocked ? 'Забрать' : 'Нужен ' + b.lvl + ' ур.');
+        return '<div class="item-card">' +
+          '<div class="item-info"><h4>Уровень ' + b.lvl + ': ' + b.title + '</h4><p>Награда: ' + b.reward + '</p></div>' +
+          '<button class="action-btn ' + (claimed ? '' : 'gold') + '" ' + disAttr + ' onclick="claimBp(' + b.lvl + ')">' + btnText + '</button></div>';
+      }).join('');
+      openCustomModal('🏆 Сезонный Battle Pass', bpHtml);
+    }
+  };
+
+  window.callMyCar = function () {
+    if (carState.inCar) toggleVehicle();
+    spawnActiveCar(player.position.x + 5, player.position.z + 4, player.rotation.y);
+    closeModal();
+  };
+
+  window.setGpsTarget = function (x, z, name) {
+    activeOrder.active = false;
+    activeOrder.targetX = x;
+    activeOrder.targetZ = z;
+    activeOrder.targetName = name;
+    orderMarker.position.set(x, 0.15, z);
+    orderMarker.visible = true;
+    navArrow.visible = true;
+    closeModal();
+  };
+
+  window.claimBp = function (lvl) {
+    var item = DATA.battlePass.find(function (b) { return b.lvl === lvl; });
+    if (!item || state.claimedBp.includes(lvl) || state.level < lvl) return;
+    state.claimedBp.push(lvl);
+    state.money += item.money;
+    saveGame();
+    openApp('bp');
+  };
+
+  window.openCarShop = function () {
+    var html = DATA.cars.map(function (c) {
+      var owned = state.ownedCars.includes(c.id);
+      var isSelected = state.activeCarId === c.id;
+      var label = isSelected ? 'Выбрана' : (owned ? 'Взять' : 'Купить');
+      return '<div class="item-card">' +
+        '<div class="item-info"><h4>' + c.name + '</h4><p>' + Math.round(c.maxSpeed * 3.2) + ' км/ч • ' + c.price.toLocaleString() + ' ₽</p></div>' +
+        '<button class="action-btn ' + (owned ? 'green' : '') + '" onclick="buyOrSelectCar(\'' + c.id + '\')">' + label + '</button></div>';
+    }).join('');
+    openCustomModal('🚘 Автосалон «Киклауд Моторс»', html);
+  };
+
+  window.buyOrSelectCar = function (carId) {
+    var car = DATA.cars.find(function (c) { return c.id === carId; });
+    if (!car) return;
+    if (!state.ownedCars.includes(carId)) {
+      if (state.money < car.price) return alert('Недостаточно средств!');
+      state.money -= car.price;
+      state.ownedCars.push(carId);
+    }
+    state.activeCarId = carId;
+    checkQuests();
+    saveGame();
+    spawnActiveCar(player.position.x + 6, player.position.z + 5, 0);
+    openCarShop();
+  };
+
+  window.openRealtyShop = function () {
+    var html = DATA.realty.map(function (r) {
+      var owned = state.ownedRealty.includes(r.id);
+      return '<div class="item-card">' +
+        '<div class="item-info"><h4>' + r.name + ' (' + r.category + ')</h4><p>+' + r.income + ' ₽/30с • ' + r.price.toLocaleString() + ' ₽</p></div>' +
+        '<button class="action-btn ' + (owned ? '' : 'gold') + '" ' + (owned ? 'disabled' : '') + ' onclick="buyRealty(\'' + r.id + '\')">' +
+        (owned ? 'Куплено' : 'Купить') + '</button></div>';
+    }).join('');
+    openCustomModal('🏢 Недвижимость Мегаполиса', html);
+  };
+
+  window.buyRealty = function (rId) {
+    var item = DATA.realty.find(function (r) { return r.id === rId; });
+    if (!item || state.ownedRealty.includes(rId)) return;
+    if (state.money < item.price) return alert('Недостаточно средств!');
+    state.money -= item.price;
+    state.ownedRealty.push(rId);
+    checkQuests();
+    saveGame();
+    openRealtyShop();
+  };
+
+  // --- 5. УПРАВЛЕНИЕ (ПК + СЕНСОР) ---
+  var keys = {};
+  var touchInput = { joyX: 0, joyZ: 0, gas: false, brake: false };
+
+  window.addEventListener('keydown', function (e) {
+    keys[e.code] = true;
+    if (e.code === 'KeyE') triggerInteraction();
+    if (e.code === 'KeyF') toggleVehicle();
+    if (e.code === 'KeyM') openApp('map');
+    if (e.code === 'KeyP') openApp('phone');
+  });
+  window.addEventListener('keyup', function (e) { keys[e.code] = false; });
+
+  var joyZone = document.getElementById('joystick-zone');
+  var joyStick = document.getElementById('joystick-stick');
+  var joyId = null;
+
+  joyZone.addEventListener('touchstart', function (e) {
+    e.preventDefault();
+    joyId = e.changedTouches[0].identifier;
+    moveJoy(e.changedTouches[0]);
+  }, { passive: false });
+
+  joyZone.addEventListener('touchmove', function (e) {
+    e.preventDefault();
+    for (var i = 0; i < e.changedTouches.length; i++) {
+      if (e.changedTouches[i].identifier === joyId) moveJoy(e.changedTouches[i]);
+    }
+  }, { passive: false });
+
+  function endJoy(e) {
+    for (var i = 0; i < e.changedTouches.length; i++) {
+      if (e.changedTouches[i].identifier === joyId) {
+        joyId = null;
+        touchInput.joyX = 0;
+        touchInput.joyZ = 0;
+        joyStick.style.transform = 'translate(0px, 0px)';
+      }
+    }
+  }
+  joyZone.addEventListener('touchend', endJoy);
+  joyZone.addEventListener('touchcancel', endJoy);
+
+  function moveJoy(t) {
+    var rect = joyZone.getBoundingClientRect();
+    var maxR = rect.width / 2 - 10;
+    var dx = t.clientX - (rect.left + rect.width / 2);
+    var dy = t.clientY - (rect.top + rect.height / 2);
+    var d = Math.hypot(dx, dy);
+    if (d > maxR) {
+      dx = (dx / d) * maxR;
+      dy = (dy / d) * maxR;
+    }
+    joyStick.style.transform = 'translate(' + dx + 'px, ' + dy + 'px)';
+    touchInput.joyX = dx / maxR;
+    touchInput.joyZ = dy / maxR;
+  }
+
+  var btnGas = document.getElementById('btn-gas');
+  btnGas.addEventListener('touchstart', function (e) { e.preventDefault(); touchInput.gas = true; });
+  btnGas.addEventListener('touchend', function () { touchInput.gas = false; });
+
+  var btnBrake = document.getElementById('btn-brake');
+  btnBrake.addEventListener('touchstart', function (e) { e.preventDefault(); touchInput.brake = true; });
+  btnBrake.addEventListener('touchend', function () { touchInput.brake = false; });
+
+  window.toggleVehicle = function () {
+    if (!carState.mesh) return;
+    var speedoPanel = document.getElementById('speedo-panel');
+    if (carState.inCar) {
+      carState.inCar = false;
+      carState.speed = 0;
+      player.visible = true;
+      player.position.set(carState.mesh.position.x - 2.6, 0, carState.mesh.position.z);
+      speedoPanel.style.display = 'none';
+      document.getElementById('btn-car').innerText = 'СЕСТЬ';
+    } else {
+      if (player.position.distanceTo(carState.mesh.position) < 5.5) {
+        carState.inCar = true;
+        player.visible = false;
+        speedoPanel.style.display = 'block';
+        document.getElementById('ui-car-name').innerText = carState.data.name;
+        document.getElementById('btn-car').innerText = 'ВЫЙТИ';
+      }
+    }
+  };
+
+  var currentPoi = null;
+  window.triggerInteraction = function () {
+    if (!currentPoi) return;
+    if (currentPoi.type === 'job') {
+      var job = DATA.jobs[currentPoi.jobId];
+      var specialBtn = '';
+      if (currentPoi.jobId === 'taxi') {
+        specialBtn = '<button class="action-btn gold" style="width:100%; margin-top:6px;" onclick="location.href=\'taxi.html\'">🚕 Запустить спец-режим «Ночное Такси»</button>';
+      }
+      if (currentPoi.jobId === 'pilot') {
+        specialBtn = '<button class="action-btn gold" style="width:100%; margin-top:6px;" onclick="location.href=\'airport.html\'">✈️ Войти в спец-режим «Аэропорт»</button>';
+      }
+      if (currentPoi.jobId === 'bus') {
+        specialBtn = '<button class="action-btn gold" style="width:100%; margin-top:6px;" onclick="location.href=\'bus.html\'">🚌 Войти в спец-режим «Автобусное депо»</button>';
+      }
+      var html = '<div class="item-card" style="flex-direction:column; align-items:flex-start;">' +
+        '<h4>Профессия: ' + job.title + '</h4>' +
+        '<p>' + job.desc + '</p>' +
+        '<p style="color:#4ade80; font-weight:700; margin-top:4px;">Оплата: от ' + job.basePay + ' ₽ за рейс</p>' +
+        '<button class="action-btn green" style="width:100%; margin-top:10px;" onclick="startJobOrder(\'' + job.id + '\')">Взять рейс по мегаполису</button>' +
+        specialBtn + '</div>';
+      openCustomModal(currentPoi.name, html);
+    } else if (currentPoi.type === 'shop_car') {
+      openCarShop();
+    } else if (currentPoi.type === 'shop_realty') {
+      openRealtyShop();
+    }
+  };
+
+  function updateHUD() {
+    document.getElementById('ui-money').innerText = state.money.toLocaleString() + ' ₽';
+    document.getElementById('ui-job').innerText = state.job;
+    document.getElementById('ui-lvl').innerText = state.level;
+    document.getElementById('ui-xp').innerText = state.xp + '/' + (state.level * 100);
+
+    var nextQ = DATA.quests.find(function (q) { return !state.completedQuests.includes(q.id); });
+    document.getElementById('ui-quest').innerText = nextQ
+      ? ('🎯 ' + nextQ.title)
+      : '🎯 Все стартовые квесты выполнены!';
+  }
+  updateHUD();
+
+  // --- 6. ГЛАВНЫЙ ЦИКЛ ---
+  var miniCanvas = document.getElementById('minimap-canvas');
+  var miniCtx = miniCanvas.getContext('2d');
+  var clock = new THREE.Clock();
+
+  function animate() {
+    requestAnimationFrame(animate);
+    var dt = Math.min(clock.getDelta(), 0.05);
+    var time = clock.getElapsedTime();
+
+    WORLD.updateWorld(dt, time);
+    worldObjects.poiMeshes.forEach(function (p) {
+      p.beacon.rotation.y += dt * 2;
+      p.beacon.position.y = 3.5 + Math.sin(time * 3) * 0.35;
+    });
+
+    var activePos = player.position;
+    var activeRot = player.rotation.y;
+
+    if (carState.inCar && carState.mesh) {
+      activePos = carState.mesh.position;
+      activeRot = carState.mesh.rotation.y;
+
+      var gas = keys['KeyW'] || keys['ArrowUp'] || touchInput.gas || touchInput.joyZ < -0.25;
+      var brake = keys['KeyS'] || keys['ArrowDown'] || touchInput.brake || touchInput.joyZ > 0.25;
+      var steerInput = touchInput.joyX;
+      if (keys['KeyA'] || keys['ArrowLeft']) steerInput = -1;
+      if (keys['KeyD'] || keys['ArrowRight']) steerInput = 1;
+
+      var maxSpd = carState.data.maxSpeed;
+      var accel = carState.data.accel;
+
+      if (gas) {
+        carState.speed = Math.min(maxSpd, carState.speed + accel * dt);
+      } else if (brake) {
+        carState.speed = Math.max(-maxSpd * 0.4, carState.speed - accel * 1.4 * dt);
+      } else {
+        carState.speed *= Math.pow(0.28, dt);
+        if (Math.abs(carState.speed) < 0.2) carState.speed = 0;
+      }
+
+      if (Math.abs(carState.speed) > 0.5) {
+        var dir = carState.speed > 0 ? 1 : -1;
+        carState.mesh.rotation.y -= steerInput * 2.1 * dt * dir;
+      }
+
+      var nextX = carState.mesh.position.x + Math.sin(carState.mesh.rotation.y) * carState.speed * dt;
+      var nextZ = carState.mesh.position.z + Math.cos(carState.mesh.rotation.y) * carState.speed * dt;
+      var half = DATA.worldHalfSize || 15000;
+
+      if (Math.abs(nextX) < half && Math.abs(nextZ) < half && !WORLD.checkCollision(nextX, nextZ, 1.6)) {
+        carState.mesh.position.x = nextX;
+        carState.mesh.position.z = nextZ;
+      } else {
+        carState.speed = -carState.speed * 0.35;
+      }
+
+      carState.wheels.forEach(function (w) { w.rotation.x += carState.speed * dt * 1.8; });
+      document.getElementById('speed-val').innerText = Math.round(Math.abs(carState.speed) * 3.2);
+    } else {
+      var sprint = keys['ShiftLeft'] || touchInput.gas;
+      var walkSpeed = sprint ? 14 : 7;
+      var mx = touchInput.joyX, mz = touchInput.joyZ;
+      if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+
+      var len = Math.hypot(mx, mz);
+      if (len > 0.08) {
+        mx /= Math.max(len, 1);
+        mz /= Math.max(len, 1);
+        player.rotation.y = Math.atan2(mx, mz);
+        var nx = player.position.x + mx * walkSpeed * dt;
+        var nz = player.position.z + mz * walkSpeed * dt;
+        var half = DATA.worldHalfSize || 15000;
+
+        if (Math.abs(nx) < half && Math.abs(nz) < half && !WORLD.checkCollision(nx, nz, 0.6)) {
+          player.position.x = nx;
+          player.position.z = nz;
+        }
+        var swing = Math.sin(time * walkSpeed * 1.5) * 0.65;
+        leftLeg.rotation.x = swing;
+        rightLeg.rotation.x = -swing;
+        leftArm.rotation.x = -swing * 0.8;
+        rightArm.rotation.x = swing * 0.8;
+      } else {
+        leftLeg.rotation.x = 0; rightLeg.rotation.x = 0;
+        leftArm.rotation.x = 0; rightArm.rotation.x = 0;
+      }
+    }
+
+    sunLight.position.set(activePos.x + 180, 340, activePos.z + 140);
+    sunLight.target.position.copy(activePos);
+    sunLight.target.updateMatrixWorld();
+
+    if (carState.mesh) {
+      var dCar = player.position.distanceTo(carState.mesh.position);
+      var btnCar = document.getElementById('btn-car');
+      if (carState.inCar || dCar < 5.5) {
+        btnCar.style.display = 'flex';
+        btnCar.innerText = carState.inCar ? 'ВЫЙТИ' : 'СЕСТЬ';
+      } else {
+        btnCar.style.display = 'none';
+      }
+    }
+
+    currentPoi = null;
+    for (var j = 0; j < DATA.poi.length; j++) {
+      var p = DATA.poi[j];
+      if (Math.hypot(activePos.x - p.x, activePos.z - p.z) < 6.5) {
+        currentPoi = p;
+        break;
+      }
+    }
+    var banner = document.getElementById('interact-banner');
+    if (currentPoi) {
+      banner.style.display = 'block';
+      banner.innerText = 'Нажмите E: ' + currentPoi.name;
+    } else {
+      banner.style.display = 'none';
+    }
+
+    // Обновление 3D-стрелки и плашки навигатора GPS
+    var gpsStrip = document.getElementById('gps-strip');
+    if (navArrow.visible) {
+      navArrow.position.set(activePos.x, carState.inCar ? 3.5 : 3.0, activePos.z);
+      navArrow.lookAt(activeOrder.targetX, navArrow.position.y, activeOrder.targetZ);
+
+      var gpsDist = Math.round(Math.hypot(activePos.x - activeOrder.targetX, activePos.z - activeOrder.targetZ));
+      gpsStrip.style.display = 'block';
+      document.getElementById('ui-gps-name').innerText = activeOrder.targetName || 'Цель маршрута';
+      document.getElementById('ui-gps-dist').innerText = gpsDist >= 1000
+        ? ((gpsDist / 1000).toFixed(1) + ' км')
+        : (gpsDist + ' м');
+
+      if (gpsDist < 7.5) {
+        if (activeOrder.active) completeOrderWithMinigame();
+        else clearGpsTarget();
+      }
+    } else {
+      gpsStrip.style.display = 'none';
+    }
+
+    var district = WORLD.getCurrentDistrict(activePos.x, activePos.z);
+    document.getElementById('ui-district').innerText = '📍 ' + district.name;
+    document.getElementById('ui-coords').innerText = 'X: ' + Math.round(activePos.x) + ' • Z: ' + Math.round(activePos.z);
+
+    var targetObj = orderMarker.visible ? { visible: true, x: activeOrder.targetX, z: activeOrder.targetZ } : null;
+    WORLD.drawMapCanvas(miniCtx, miniCanvas.width, miniCanvas.height, activePos.x, activePos.z, activeRot, targetObj, true);
+
+    var camDist = carState.inCar ? 14 : 10;
+    var camHeight = carState.inCar ? 6.8 : 6.0;
+    var targetCam;
+    if (carState.inCar && carState.mesh) {
+      var backX = activePos.x - Math.sin(carState.mesh.rotation.y) * camDist;
+      var backZ = activePos.z - Math.cos(carState.mesh.rotation.y) * camDist;
+      targetCam = new THREE.Vector3(backX, camHeight, backZ);
+    } else {
+      targetCam = new THREE.Vector3(activePos.x, camHeight, activePos.z + camDist);
+    }
+    camera.position.lerp(targetCam, 0.12);
+    camera.lookAt(activePos.x, 1.5, activePos.z);
+
+    renderer.render(scene, camera);
+  }
+
+  animate();
+
+  window.addEventListener('resize', function () {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+})();
