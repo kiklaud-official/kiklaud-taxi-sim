@@ -6,169 +6,258 @@
   <title>Kiklaud RP — Мегаполис</title>
   <link rel="manifest" href="manifest.json" />
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
-    body { overflow: hidden; background: #090d16; color: #f8fafc; user-select: none; touch-action: none; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { overflow: hidden; background: #090d16; color: #f8fafc; user-select: none; }
 
-    /* Левый верхний угол: Мини-карта + Район */
-    #top-left-wrap {
-      position: fixed; top: 10px; left: 10px; display: flex; align-items: flex-start; gap: 10px; z-index: 10; pointer-events: none;
+    /* ВЕРХНЯЯ ПАНЕЛЬ СТАТУСА */
+    #top-bar {
+      position: fixed; top: 14px; left: 14px; right: 14px;
+      display: flex; justify-content: space-between; align-items: flex-start;
+      pointer-events: none; z-index: 20; gap: 12px;
     }
-    #minimap-box {
-      width: 96px; height: 96px; border-radius: 50%; overflow: hidden;
-      border: 2px solid rgba(56, 189, 248, 0.75); background: #0f172a;
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55); pointer-events: auto; cursor: pointer; flex-shrink: 0;
-    }
-    #minimap-canvas { width: 100%; height: 100%; display: block; }
 
-    .glass-card {
-      background: rgba(13, 18, 30, 0.84); backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 14px;
-      padding: 8px 12px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45); pointer-events: auto;
+    .hud-panel {
+      background: rgba(10, 14, 24, 0.88);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+      pointer-events: auto;
     }
-    .brand-title { font-weight: 800; font-size: 13px; letter-spacing: 0.5px; color: #38bdf8; text-transform: uppercase; }
-    .loc-name { font-size: 11px; color: #cbd5e1; margin-top: 2px; }
-    .quest-bar { font-size: 10px; color: #fbbf24; margin-top: 3px; max-width: 190px; }
 
-    /* Правый верхний угол: Баланс и кнопки */
-    #top-right-wrap {
-      position: fixed; top: 10px; right: 10px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; z-index: 10;
+    /* Левый блок: Навигатор + Район */
+    .left-hud { display: flex; flex-direction: column; gap: 8px; max-width: 310px; }
+    .loc-box { padding: 10px 14px; }
+    .loc-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .server-tag { font-size: 11px; font-weight: 900; letter-spacing: 1px; color: #38bdf8; text-transform: uppercase; }
+    .online-dot { font-size: 10px; color: #4ade80; font-weight: 700; }
+    .district-title { font-size: 14px; font-weight: 800; color: #f8fafc; margin-top: 3px; }
+    .quest-line { font-size: 11px; color: #fbbf24; margin-top: 4px; line-height: 1.3; }
+
+    /* Плашка активного GPS-маршрута */
+    #gps-strip {
+      display: none; padding: 9px 14px;
+      background: linear-gradient(135deg, rgba(22, 163, 74, 0.25), rgba(10, 14, 24, 0.92));
+      border-color: rgba(74, 222, 128, 0.45);
     }
-    .stats-card { text-align: right; min-width: 155px; padding: 8px 12px; }
-    .money-val { font-size: 16px; font-weight: 800; color: #4ade80; }
-    .stat-line { font-size: 11px; color: #94a3b8; margin-top: 1px; }
-    .stat-line span { color: #f8fafc; font-weight: 600; }
+    .gps-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .gps-dest { font-size: 12px; font-weight: 700; color: #f8fafc; }
+    .gps-dist { font-size: 13px; font-weight: 900; color: #4ade80; white-space: nowrap; }
+    .gps-cancel { background: rgba(239, 68, 68, 0.25); border: 1px solid rgba(239, 68, 68, 0.5); color: #fca5a5; border-radius: 6px; padding: 2px 7px; font-size: 10px; cursor: pointer; }
 
-    #quick-menu { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
-    .q-btn {
-      background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(255,255,255,0.18);
-      color: #fff; border-radius: 10px; padding: 6px 9px; font-size: 11px; font-weight: 700;
-      display: flex; align-items: center; gap: 4px; cursor: pointer; text-decoration: none;
+    /* Правый блок: Кошелёк и быстрое меню */
+    .right-hud { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+    .wallet-box { padding: 10px 16px; text-align: right; min-width: 190px; }
+    .money-text { font-size: 20px; font-weight: 900; color: #4ade80; letter-spacing: 0.3px; }
+    .player-meta { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+    .player-meta b { color: #e2e8f0; }
+
+    .toolbar { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; pointer-events: auto; }
+    .tool-btn {
+      background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #f8fafc; border-radius: 12px; padding: 8px 12px; font-size: 12px; font-weight: 700;
+      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
+      transition: background 0.15s, transform 0.1s;
     }
-    .q-btn:active { transform: scale(0.95); background: #1e293b; }
-    .q-btn.hub { border-color: rgba(250, 204, 21, 0.45); color: #facc15; }
+    .tool-btn:hover { background: #1e293b; border-color: #38bdf8; }
+    .tool-btn:active { transform: scale(0.96); }
+    .tool-btn.gold { border-color: rgba(250, 204, 21, 0.45); color: #facc15; }
 
-    /* Спидометр */
-    #speedo {
-      display: none; position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
-      background: rgba(13, 18, 30, 0.86); border: 1px solid rgba(56, 189, 248, 0.4);
-      border-radius: 14px; padding: 6px 18px; text-align: center; z-index: 10;
+    /* НИЖНИЙ ЛЕВЫЙ УГОЛ: МИНИ-КАРТА С НАВИГАТОРОМ */
+    #minimap-container {
+      position: fixed; bottom: 16px; left: 16px; z-index: 20;
+      width: 176px; height: 176px; border-radius: 22px;
+      background: rgba(10, 14, 24, 0.92); border: 2px solid rgba(56, 189, 248, 0.55);
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.7); overflow: hidden;
     }
-    #speed-val { font-size: 24px; font-weight: 900; color: #38bdf8; line-height: 1; }
-    #speed-unit { font-size: 9px; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px; }
+    #minimap-canvas { width: 100%; height: 100%; display: block; cursor: pointer; }
+    .map-controls {
+      position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; gap: 4px;
+    }
+    .zoom-btn {
+      width: 24px; height: 24px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(15, 23, 42, 0.85); color: #fff; font-weight: 900; font-size: 14px;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+    }
+    .map-label {
+      position: absolute; bottom: 6px; left: 8px; right: 8px;
+      background: rgba(9, 13, 22, 0.78); border-radius: 6px; padding: 2px 6px;
+      font-size: 9px; color: #94a3b8; text-align: center; pointer-events: none;
+    }
 
-    /* Баннер взаимодействия */
+    /* СПИДОМЕТР (НИЖНИЙ ПРАВЫЙ УГОЛ НА ПК) */
+    #speedo-panel {
+      display: none; position: fixed; bottom: 16px; right: 16px; z-index: 20;
+      padding: 12px 20px; text-align: right; min-width: 150px;
+      border-color: rgba(56, 189, 248, 0.45);
+    }
+    .speed-big { font-size: 32px; font-weight: 900; color: #38bdf8; line-height: 1; }
+    .speed-sub { font-size: 10px; color: #94a3b8; letter-spacing: 1px; margin-top: 2px; }
+    .car-title { font-size: 11px; color: #e2e8f0; font-weight: 700; margin-top: 6px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 4px; }
+
+    /* ПОДСКАЗКА УПРАВЛЕНИЯ ДЛЯ ПК */
+    #pc-controls-hint {
+      position: fixed; bottom: 16px; left: 206px; z-index: 15;
+      background: rgba(10, 14, 24, 0.78); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 12px; padding: 8px 12px; font-size: 11px; color: #cbd5e1;
+      display: flex; gap: 12px;
+    }
+    #pc-controls-hint b { color: #38bdf8; }
+
+    /* БАННЕР ДЕЙСТВИЯ */
     #interact-banner {
-      display: none; position: fixed; bottom: 105px; left: 50%; transform: translateX(-50%);
-      background: linear-gradient(135deg, #2563eb, #1d4ed8); border: 1px solid rgba(255,255,255,0.3);
-      padding: 9px 16px; border-radius: 99px; font-size: 12px; font-weight: 700;
-      box-shadow: 0 6px 20px rgba(37, 99, 235, 0.5); z-index: 12; cursor: pointer; white-space: nowrap;
+      display: none; position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%);
+      background: linear-gradient(135deg, #2563eb, #1d4ed8); border: 1px solid rgba(255,255,255,0.35);
+      padding: 11px 22px; border-radius: 99px; font-size: 13px; font-weight: 800; color: #fff;
+      box-shadow: 0 8px 25px rgba(37, 99, 235, 0.55); z-index: 25; cursor: pointer;
     }
 
-    /* Сенсорное управление */
+    /* СЕНСОРНОЕ УПРАВЛЕНИЕ (ТОЛЬКО ДЛЯ ТЕЛЕФОНОВ/ПЛАНШЕТОВ) */
+    .touch-only { display: none; }
+    @media (pointer: coarse) {
+      .touch-only { display: flex; }
+      #pc-controls-hint { display: none; }
+      #minimap-container { top: 105px; bottom: auto; left: 14px; width: 116px; height: 116px; border-radius: 50%; }
+      .map-label { display: none; }
+      #speedo-panel { bottom: 105px; right: 14px; padding: 8px 14px; min-width: 110px; }
+    }
+
     #joystick-zone {
-      position: fixed; bottom: 18px; left: 18px; width: 108px; height: 108px;
+      position: fixed; bottom: 20px; left: 20px; width: 110px; height: 110px;
       background: rgba(255, 255, 255, 0.08); border: 2px solid rgba(255, 255, 255, 0.22);
-      border-radius: 50%; z-index: 10; display: flex; align-items: center; justify-content: center;
+      border-radius: 50%; z-index: 20; align-items: center; justify-content: center;
     }
-    #joystick-stick {
-      width: 44px; height: 44px; background: rgba(255, 255, 255, 0.48);
-      border-radius: 50%; pointer-events: none;
-    }
-    #controls-right {
-      position: fixed; bottom: 18px; right: 18px; display: flex; gap: 10px; align-items: flex-end; z-index: 10;
-    }
+    #joystick-stick { width: 44px; height: 44px; background: rgba(255, 255, 255, 0.5); border-radius: 50%; pointer-events: none; }
+    #controls-right { position: fixed; bottom: 20px; right: 20px; gap: 10px; align-items: flex-end; z-index: 20; }
     .ctrl-btn {
-      width: 56px; height: 56px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.22);
-      background: rgba(30, 41, 59, 0.86); color: #fff; font-weight: 800; font-size: 11px;
-      display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+      width: 58px; height: 58px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.24);
+      background: rgba(15, 23, 42, 0.9); color: #fff; font-weight: 800; font-size: 11px;
+      display: flex; align-items: center; justify-content: center;
     }
-    .ctrl-btn:active { transform: scale(0.92); }
-    #btn-gas { background: rgba(22, 163, 74, 0.88); height: 64px; }
-    #btn-brake { background: rgba(220, 38, 38, 0.88); }
-    #btn-car { background: rgba(234, 179, 8, 0.9); color: #0f172a; display: none; }
+    #btn-gas { background: rgba(22, 163, 74, 0.9); height: 66px; }
+    #btn-brake { background: rgba(220, 38, 38, 0.9); }
+    #btn-car { background: rgba(234, 179, 8, 0.92); color: #0f172a; display: none; }
 
-    /* Модальные окна и Смартфон */
+    /* МОДАЛЬНОЕ ОКНО ПЛАНШЕТА / СМАРТФОНА */
     #modal-overlay {
-      display: none; position: fixed; inset: 0; background: rgba(5, 8, 15, 0.8);
-      backdrop-filter: blur(6px); align-items: center; justify-content: center; z-index: 30; padding: 12px;
+      display: none; position: fixed; inset: 0; background: rgba(4, 7, 15, 0.82);
+      backdrop-filter: blur(8px); align-items: center; justify-content: center; z-index: 40; padding: 16px;
     }
     .modal-window {
-      background: #111827; border: 1px solid rgba(255, 255, 255, 0.16);
-      border-radius: 18px; width: 100%; max-width: 460px; max-height: 88vh;
-      display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.65);
+      background: #0f172a; border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 20px; width: 100%; max-width: 540px; max-height: 86vh;
+      display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 25px 60px rgba(0,0,0,0.8);
     }
     .modal-header {
-      padding: 12px 16px; background: #1e293b; display: flex; justify-content: space-between; align-items: center;
-      border-bottom: 1px solid rgba(255,255,255,0.08);
+      padding: 14px 18px; background: #1e293b; display: flex; justify-content: space-between; align-items: center;
     }
-    .modal-header h3 { font-size: 15px; font-weight: 800; color: #f8fafc; }
-    .close-x { background: none; border: none; color: #94a3b8; font-size: 22px; cursor: pointer; line-height: 1; }
-    .modal-body { padding: 12px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+    .modal-header h3 { font-size: 16px; font-weight: 800; color: #f8fafc; }
+    .close-x { background: none; border: none; color: #94a3b8; font-size: 26px; cursor: pointer; line-height: 1; }
+    .modal-body { padding: 14px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
     .item-card {
-      background: rgba(30, 41, 59, 0.65); border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 12px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      background: rgba(30, 41, 59, 0.75); border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 14px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px;
     }
-    .item-info h4 { font-size: 13px; font-weight: 700; color: #f1f5f9; }
-    .item-info p { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+    .item-info h4 { font-size: 14px; font-weight: 700; color: #f8fafc; }
+    .item-info p { font-size: 12px; color: #94a3b8; margin-top: 3px; }
     .action-btn {
       background: #2563eb; color: #fff; border: none; border-radius: 10px;
-      padding: 7px 11px; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap;
+      padding: 8px 14px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
     }
     .action-btn.green { background: #16a34a; }
     .action-btn.gold { background: #eab308; color: #0f172a; }
     .action-btn:disabled { background: #334155; color: #64748b; cursor: not-allowed; }
-
-    /* Большая интерактивная карта в телефоне */
     #bigmap-canvas {
-      width: 100%; height: 250px; background: #090d16; border-radius: 12px;
-      border: 1px solid rgba(56, 189, 248, 0.4); cursor: crosshair; touch-action: none;
+      width: 100%; height: 280px; background: #070b14; border-radius: 14px;
+      border: 1px solid rgba(56, 189, 248, 0.45); cursor: crosshair;
     }
   </style>
 </head>
 <body>
-  <div id="top-left-wrap">
-    <div id="minimap-box" onclick="openApp('map')" title="Открыть карту мегаполиса">
-      <canvas id="minimap-canvas" width="160" height="160"></canvas>
+  <!-- ВЕРХНИЙ HUD -->
+  <div id="top-bar">
+    <div class="left-hud">
+      <div class="hud-panel loc-box">
+        <div class="loc-header">
+          <span class="server-tag">KIKLAUD RP • МОСКВА</span>
+          <span class="online-dot">● ONLINE</span>
+        </div>
+        <div class="district-title" id="ui-district">⏳ Загрузка города...</div>
+        <div class="quest-line" id="ui-quest">🎯 Подготовка мегаполиса</div>
+      </div>
+
+      <div class="hud-panel" id="gps-strip">
+        <div class="gps-row">
+          <div>
+            <div style="font-size:10px; color:#94a3b8;">🧭 НАВИГАТОР GPS</div>
+            <div class="gps-dest" id="ui-gps-name">Точка назначения</div>
+          </div>
+          <div style="text-align:right;">
+            <div class="gps-dist" id="ui-gps-dist">0 м</div>
+            <button class="gps-cancel" onclick="clearGpsTarget()">Сброс</button>
+          </div>
+        </div>
+      </div>
     </div>
-    <div class="glass-card">
-      <div class="brand-title">KIKLAUD RP</div>
-      <div class="loc-name" id="ui-district">⏳ Загрузка 3D-движка...</div>
-      <div class="quest-bar" id="ui-quest">🎯 Подготовка мегаполиса</div>
+
+    <div class="right-hud">
+      <div class="hud-panel wallet-box">
+        <div class="money-text" id="ui-money">15 000 ₽</div>
+        <div class="player-meta">Статус: <b id="ui-job">Гражданин</b> • Ур. <b id="ui-lvl">1</b> (<span id="ui-xp">0/100</span>)</div>
+      </div>
+
+      <div class="toolbar">
+        <a href="index.html" class="tool-btn gold">🏠 Хаб</a>
+        <button class="tool-btn" onclick="openApp('map')">🗺️ Карта (M)</button>
+        <button class="tool-btn" onclick="openApp('phone')">📱 Планшет (P)</button>
+        <button class="tool-btn" onclick="openSettings()">⚙️ Графика</button>
+        <button class="tool-btn" onclick="openApp('bp')">🏆 БП</button>
+      </div>
     </div>
   </div>
 
-  <div id="top-right-wrap">
-    <div class="glass-card stats-card">
-      <div class="money-val" id="ui-money">15 000 ₽</div>
-      <div class="stat-line">Работа: <span id="ui-job">Гражданин</span></div>
-      <div class="stat-line">Уровень: <span id="ui-lvl">1</span> (<span id="ui-xp">0/100</span>)</div>
+  <!-- ЖИВАЯ МИНИ-КАРТА С НАВИГАТОРОМ -->
+  <div id="minimap-container">
+    <canvas id="minimap-canvas" width="220" height="220" onclick="openApp('map')" title="Нажмите, чтобы открыть карту"></canvas>
+    <div class="map-controls">
+      <button class="zoom-btn" onclick="changeMinimapZoom(1.35)" title="Приблизить">+</button>
+      <button class="zoom-btn" onclick="changeMinimapZoom(0.75)" title="Отдалить">−</button>
     </div>
-    <div id="quick-menu">
-      <a href="index.html" class="q-btn hub">🏠 Хаб</a>
-      <button class="q-btn" onclick="openApp('phone')">📱 Телефон</button>
-      <button class="q-btn" onclick="openApp('map')">🗺️ Карта</button>
-      <button class="q-btn" onclick="openApp('bp')">🏆 БП</button>
-    </div>
+    <div class="map-label" id="ui-coords">X: 0 • Z: 0</div>
   </div>
 
-  <div id="speedo">
-    <div id="speed-val">0</div>
-    <div id="speed-unit">КМ/Ч</div>
+  <!-- ПОДСКАЗКА УПРАВЛЕНИЯ ДЛЯ ПК -->
+  <div id="pc-controls-hint">
+    <span><b>WASD</b> — Движение</span>
+    <span><b>Shift</b> — Бег</span>
+    <span><b>F</b> — Сесть/Выйти из авто</span>
+    <span><b>E</b> — Взаимодействие</span>
+    <span><b>M</b> — Карта</span>
   </div>
 
-  <div id="interact-banner" onclick="triggerInteraction()">Нажмите для действия</div>
+  <!-- СПИДОМЕТР -->
+  <div class="hud-panel" id="speedo-panel">
+    <div class="speed-big" id="speed-val">0</div>
+    <div class="speed-sub">КМ/Ч</div>
+    <div class="car-title" id="ui-car-name">Vesta Столичная</div>
+  </div>
 
-  <div id="joystick-zone"><div id="joystick-stick"></div></div>
-  <div id="controls-right">
+  <!-- БАННЕР ДЕЙСТВИЯ -->
+  <div id="interact-banner" onclick="triggerInteraction()">Нажмите E для действия</div>
+
+  <!-- СЕНСОРНОЕ УПРАВЛЕНИЕ (ТОЛЬКО НА ТЕЛЕФОНАХ) -->
+  <div id="joystick-zone" class="touch-only"><div id="joystick-stick"></div></div>
+  <div id="controls-right" class="touch-only">
     <button class="ctrl-btn" id="btn-car" onclick="toggleVehicle()">АВТО</button>
     <button class="ctrl-btn" id="btn-brake">ТОРМ</button>
     <button class="ctrl-btn" id="btn-gas">БЕГ / ГАЗ</button>
   </div>
 
+  <!-- МОДАЛЬНОЕ ОКНО ПЛАНШЕТА -->
   <div id="modal-overlay">
     <div class="modal-window">
       <div class="modal-header">
-        <h3 id="modal-title">Меню</h3>
+        <h3 id="modal-title">Планшет Kiklaud OS</h3>
         <button class="close-x" onclick="closeModal()">&times;</button>
       </div>
       <div class="modal-body" id="modal-body"></div>
@@ -179,8 +268,7 @@
     (function () {
       var statusEl = document.getElementById('ui-district');
       function loadLocalModules() {
-        statusEl.innerText = '⏳ Строим 5 городов...';
-        var files = ['data.js?v=5', 'world.js?v=5', 'game.js?v=5'];
+        var files = ['data.js?v=8', 'world.js?v=8', 'game.js?v=8'];
         var idx = 0;
         function next() {
           if (idx >= files.length) return;
@@ -213,4 +301,3 @@
   </script>
 </body>
 </html>
-
