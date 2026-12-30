@@ -10,8 +10,10 @@
     job: 'Гражданин',
     jobId: null,
     gfxQuality: 'ultra',
+    timeOfDay: 'day', // day, sunset, night
     ownedCars: ['lada_vesta'],
     activeCarId: 'lada_vesta',
+    carTune: {}, // { carId: { color: 0x..., stage1: true } }
     ownedRealty: [],
     completedQuests: [],
     claimedBp: [],
@@ -24,14 +26,16 @@
   if (!Array.isArray(state.completedQuests)) state.completedQuests = [];
   if (!Array.isArray(state.claimedBp)) state.claimedBp = [];
   if (!state.stats) state.stats = { jobsDone: 0 };
+  if (!state.carTune) state.carTune = {};
   if (!state.gfxQuality) state.gfxQuality = 'ultra';
+  if (!state.timeOfDay) state.timeOfDay = 'day';
 
   function saveGame() {
     localStorage.setItem('kiklaud_rp_save', JSON.stringify(state));
     updateHUD();
   }
 
-  // --- 1. СЦЕНА, СВЕТ И НАСТРОЙКИ КАЧЕСТВА ГРАФИКИ ---
+  // --- 1. СЦЕНА, СВЕТ, ВРЕМЯ СУТОК И НАСТРОЙКИ ГРАФИКИ ---
   var scene = new THREE.Scene();
   scene.background = new THREE.Color(0x87b5e0);
   scene.fog = new THREE.FogExp2(0x87b5e0, 0.00038);
@@ -61,6 +65,34 @@
   var envScene = new THREE.Scene();
   envScene.background = new THREE.Color(0x93c5fd);
   var envTex = pmrem.fromScene(envScene).texture;
+
+  function applyTimeOfDay(mode) {
+    state.timeOfDay = mode;
+    if (mode === 'sunset') {
+      scene.background.setHex(0xd97742);
+      scene.fog.color.setHex(0xd97742);
+      hemiLight.color.setHex(0xfdba74);
+      hemiLight.intensity = 0.85;
+      sunLight.color.setHex(0xf97316);
+      sunLight.intensity = 1.25;
+    } else if (mode === 'night') {
+      scene.background.setHex(0x091120);
+      scene.fog.color.setHex(0x091120);
+      hemiLight.color.setHex(0x38bdf8);
+      hemiLight.intensity = 0.65;
+      sunLight.color.setHex(0x93c5fd);
+      sunLight.intensity = 0.75;
+    } else {
+      scene.background.setHex(0x87b5e0);
+      scene.fog.color.setHex(0x87b5e0);
+      hemiLight.color.setHex(0xf0f9ff);
+      hemiLight.intensity = 0.92;
+      sunLight.color.setHex(0xfffbeb);
+      sunLight.intensity = 1.35;
+    }
+    saveGame();
+  }
+  applyTimeOfDay(state.timeOfDay);
 
   function applyGraphicsQuality(q) {
     state.gfxQuality = q;
@@ -138,19 +170,21 @@
   navArrow.visible = false;
   scene.add(navArrow);
 
-  // --- 3. МНОГОСОСТАВНОЙ АВТОМОБИЛЬ ---
+  // --- 3. АВТОМОБИЛЬ С ПОДДЕРЖКОЙ ТЮНИНГА ---
   var carState = { mesh: null, data: null, inCar: false, speed: 0, wheels: [] };
 
   function buildCarMesh(carData) {
     var group = new THREE.Group();
     var isBus = carData.type === 'bus';
     var isSuv = carData.type === 'suv';
+    var tune = state.carTune[carData.id] || {};
+    var bodyColor = tune.color !== undefined ? tune.color : carData.color;
 
     var w = isBus ? 2.7 : 2.1;
     var h = isBus ? 1.55 : (isSuv ? 0.98 : 0.76);
     var l = isBus ? 8.6 : 4.7;
 
-    var paintMat = new THREE.MeshPhysicalMaterial({ color: carData.color, roughness: 0.16, metalness: 0.75, clearcoat: 1.0 });
+    var paintMat = new THREE.MeshPhysicalMaterial({ color: bodyColor, roughness: 0.16, metalness: 0.75, clearcoat: 1.0 });
     var glassMat = new THREE.MeshPhysicalMaterial({ color: 0x090d16, roughness: 0.06, metalness: 0.92, clearcoat: 1.0 });
     var bumperMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.7 });
     var rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.2, metalness: 0.9 });
@@ -176,6 +210,12 @@
     var roof = new THREE.Mesh(new THREE.BoxGeometry(w * 0.86, 0.1, cabinL * 0.95), paintMat);
     roof.position.set(0, h + 0.42 + cabinH - 0.02, isBus ? 0 : -0.18);
     group.add(roof);
+
+    if (tune.stage1 && !isBus) {
+      var wing = new THREE.Mesh(new THREE.BoxGeometry(w * 0.92, 0.1, 0.32), bumperMat);
+      wing.position.set(0, h + 0.62, -l / 2 + 0.2);
+      group.add(wing);
+    }
 
     if (carData.type === 'taxi') {
       var taxiSign = new THREE.Mesh(
@@ -225,7 +265,7 @@
   }
   spawnActiveCar(10, 35, 0);
 
-  // --- 4. ЗАКАЗЫ И МИНИ-ИГРА ---
+  // --- 4. ЗАКАЗЫ И ИНТЕРЬЕР ---
   var activeOrder = { active: false, jobId: null, targetX: 0, targetZ: 0, targetName: '', pay: 0, xp: 0 };
   var orderMarker = new THREE.Mesh(
     new THREE.CylinderGeometry(5.5, 5.5, 0.3, 24),
@@ -233,6 +273,24 @@
   );
   orderMarker.visible = false;
   scene.add(orderMarker);
+
+  var interiorState = { inside: false, returnX: 0, returnZ: 0 };
+
+  window.enterInterior = function (realtyId) {
+    var r = DATA.realty.find(function (x) { return x.id === realtyId; });
+    if (!r) return;
+    if (carState.inCar) toggleVehicle();
+    interiorState.inside = true;
+    interiorState.returnX = r.x;
+    interiorState.returnZ = r.z + 18;
+    player.position.set(0, 2000, 4);
+    closeModal();
+  };
+
+  function exitInterior() {
+    interiorState.inside = false;
+    player.position.set(interiorState.returnX, 0, interiorState.returnZ);
+  }
 
   function startJobOrder(jobId) {
     var job = DATA.jobs[jobId];
@@ -355,9 +413,59 @@
         '<button class="action-btn ' + (isCur ? 'green' : '') + '" onclick="setGfx(\'' + l.id + '\')">' +
         (isCur ? 'Активно' : 'Выбрать') + '</button></div>';
     }).join('');
-    openCustomModal('⚙️ Настройки графики', html);
+
+    html += '<div class="item-card"><div class="item-info"><h4>Время суток в мегаполисе</h4><p>Переключение освещения мира</p></div>' +
+      '<div style="display:flex; gap:4px;">' +
+      '<button class="action-btn" onclick="setTod(\'day\')">☀️</button>' +
+      '<button class="action-btn" onclick="setTod(\'sunset\')">🌅</button>' +
+      '<button class="action-btn" onclick="setTod(\'night\')">🌃</button></div></div>';
+
+    openCustomModal('⚙️ Настройки графики и времени', html);
   };
   window.setGfx = function (q) { applyGraphicsQuality(q); openSettings(); };
+  window.setTod = function (m) { applyTimeOfDay(m); openSettings(); };
+
+  window.openTuning = function () {
+    var car = DATA.cars.find(function (c) { return c.id === state.activeCarId; }) || DATA.cars[0];
+    var tune = state.carTune[car.id] || {};
+    var paints = [
+      { name: 'Чёрный матовый', hex: 0x0f172a },
+      { name: 'Неоновый синий', hex: 0x0284c7 },
+      { name: 'Алый спорт', hex: 0xdc2626 },
+      { name: 'Золото Сити', hex: 0xeab308 }
+    ];
+
+    var paintBtns = paints.map(function (p) {
+      return '<button class="action-btn" style="margin-top:4px; margin-right:4px;" onclick="paintCar(' + p.hex + ')">' + p.name + '</button>';
+    }).join('');
+
+    var html = '<div class="item-card" style="flex-direction:column; align-items:flex-start;">' +
+      '<h4>Покраска: ' + car.name + ' (3 000 ₽)</h4><div>' + paintBtns + '</div></div>' +
+      '<div class="item-card"><div class="item-info"><h4>⚡ Чип-тюнинг Stage 1 (+25% к скорости)</h4><p>Установка турбины и спойлера</p></div>' +
+      '<button class="action-btn gold" ' + (tune.stage1 ? 'disabled' : '') + ' onclick="buyStage1()">' +
+      (tune.stage1 ? 'Установлено' : '15 000 ₽') + '</button></div>';
+    openCustomModal('🔧 Тюнинг-ателье «Киклауд Стайл»', html);
+  };
+
+  window.paintCar = function (hex) {
+    if (state.money < 3000) return alert('Недостаточно средств!');
+    state.money -= 3000;
+    if (!state.carTune[state.activeCarId]) state.carTune[state.activeCarId] = {};
+    state.carTune[state.activeCarId].color = hex;
+    saveGame();
+    spawnActiveCar(carState.mesh.position.x, carState.mesh.position.z, carState.mesh.rotation.y);
+    openTuning();
+  };
+
+  window.buyStage1 = function () {
+    if (state.money < 15000) return alert('Недостаточно средств!');
+    state.money -= 15000;
+    if (!state.carTune[state.activeCarId]) state.carTune[state.activeCarId] = {};
+    state.carTune[state.activeCarId].stage1 = true;
+    saveGame();
+    spawnActiveCar(carState.mesh.position.x, carState.mesh.position.z, carState.mesh.rotation.y);
+    openTuning();
+  };
 
   window.openApp = function (app) {
     if (app === 'map') {
@@ -398,14 +506,16 @@
       var phoneHtml =
         '<div class="item-card"><div class="item-info"><h4>🚗 Вызов авто: ' + car.name + '</h4><p>Доставить личную машину к вам</p></div>' +
         '<button class="action-btn green" onclick="callMyCar()">Вызвать</button></div>' +
+        '<div class="item-card"><div class="item-info"><h4>🔧 Тюнинг-ателье</h4><p>Покраска авто и чип-тюнинг Stage 1</p></div>' +
+        '<button class="action-btn" onclick="openTuning()">Открыть</button></div>' +
+        '<div class="item-card"><div class="item-info"><h4>🏢 Моя недвижимость (' + state.ownedRealty.length + ')</h4><p>Вход внутрь апартаментов и пассивный доход</p></div>' +
+        '<button class="action-btn gold" onclick="openRealtyShop()">Открыть</button></div>' +
         '<div class="item-card"><div class="item-info"><h4>🚕 Режим «Ночное Такси»</h4><p>Отдельный симулятор такси с трафиком</p></div>' +
-        '<button class="action-btn gold" onclick="location.href=\'taxi.html\'">Запуск</button></div>' +
+        '<button class="action-btn" onclick="location.href=\'taxi.html\'">Запуск</button></div>' +
         '<div class="item-card"><div class="item-info"><h4>✈️ Режим «Аэропорт»</h4><p>Работа на перроне и VIP-трансферы</p></div>' +
-        '<button class="action-btn gold" onclick="location.href=\'airport.html\'">Запуск</button></div>' +
+        '<button class="action-btn" onclick="location.href=\'airport.html\'">Запуск</button></div>' +
         '<div class="item-card"><div class="item-info"><h4>🚌 Режим «Автобусное депо №1»</h4><p>Городские маршруты и остановки</p></div>' +
-        '<button class="action-btn gold" onclick="location.href=\'bus.html\'">Запуск</button></div>' +
-        '<div class="item-card"><div class="item-info"><h4>🏢 Моя недвижимость (' + state.ownedRealty.length + ')</h4><p>Пассивный доход каждые 30с</p></div>' +
-        '<button class="action-btn" onclick="openRealtyShop()">Открыть</button></div>';
+        '<button class="action-btn" onclick="location.href=\'bus.html\'">Запуск</button></div>';
       openCustomModal('📱 Планшет Kiklaud OS', phoneHtml);
 
     } else if (app === 'bp') {
@@ -423,6 +533,7 @@
   };
 
   window.callMyCar = function () {
+    if (interiorState.inside) return alert('Сначала выйдите из квартиры на улицу!');
     if (carState.inCar) toggleVehicle();
     spawnActiveCar(player.position.x + 5, player.position.z + 4, player.rotation.y);
     closeModal();
@@ -478,10 +589,12 @@
   window.openRealtyShop = function () {
     var html = DATA.realty.map(function (r) {
       var owned = state.ownedRealty.includes(r.id);
+      var btnHtml = owned
+        ? '<button class="action-btn green" onclick="enterInterior(\'' + r.id + '\')">Войти внутрь</button>'
+        : '<button class="action-btn gold" onclick="buyRealty(\'' + r.id + '\')">Купить</button>';
       return '<div class="item-card">' +
         '<div class="item-info"><h4>' + r.name + ' (' + r.category + ')</h4><p>+' + r.income + ' ₽/30с • ' + r.price.toLocaleString() + ' ₽</p></div>' +
-        '<button class="action-btn ' + (owned ? '' : 'gold') + '" ' + (owned ? 'disabled' : '') + ' onclick="buyRealty(\'' + r.id + '\')">' +
-        (owned ? 'Куплено' : 'Купить') + '</button></div>';
+        btnHtml + '</div>';
     }).join('');
     openCustomModal('🏢 Недвижимость Мегаполиса', html);
   };
@@ -564,7 +677,7 @@
   btnBrake.addEventListener('touchend', function () { touchInput.brake = false; });
 
   window.toggleVehicle = function () {
-    if (!carState.mesh) return;
+    if (!carState.mesh || interiorState.inside) return;
     var speedoPanel = document.getElementById('speedo-panel');
     if (carState.inCar) {
       carState.inCar = false;
@@ -645,7 +758,7 @@
     var activePos = player.position;
     var activeRot = player.rotation.y;
 
-    if (carState.inCar && carState.mesh) {
+    if (carState.inCar && carState.mesh && !interiorState.inside) {
       activePos = carState.mesh.position;
       activeRot = carState.mesh.rotation.y;
 
@@ -655,8 +768,9 @@
       if (keys['KeyA'] || keys['ArrowLeft']) steerInput = -1;
       if (keys['KeyD'] || keys['ArrowRight']) steerInput = 1;
 
-      var maxSpd = carState.data.maxSpeed;
-      var accel = carState.data.accel;
+      var tune = state.carTune[carState.data.id] || {};
+      var maxSpd = carState.data.maxSpeed * (tune.stage1 ? 1.25 : 1.0);
+      var accel = carState.data.accel * (tune.stage1 ? 1.25 : 1.0);
 
       if (gas) {
         carState.speed = Math.min(maxSpd, carState.speed + accel * dt);
@@ -684,7 +798,24 @@
       }
 
       carState.wheels.forEach(function (w) { w.rotation.x += carState.speed * dt * 1.8; });
-      document.getElementById('speed-val').innerText = Math.round(Math.abs(carState.speed) * 3.2);
+      var speedKmh = Math.round(Math.abs(carState.speed) * 3.2);
+      document.getElementById('speed-val').innerText = speedKmh;
+
+      // Проверка камер скорости на автобанах (лимит 130 км/ч)
+      if (worldObjects.speedCameras) {
+        for (var sc = 0; sc < worldObjects.speedCameras.length; sc++) {
+          var cam = worldObjects.speedCameras[sc];
+          if (cam.cooldown > 0) cam.cooldown -= dt;
+          if (cam.cooldown <= 0 && Math.hypot(activePos.x - cam.x, activePos.z - cam.z) < 22 && speedKmh > cam.limitKmh) {
+            cam.cooldown = 15;
+            if (state.money >= 1500) {
+              state.money -= 1500;
+              saveGame();
+            }
+            document.getElementById('ui-quest').innerText = '📸 Штраф 1 500 ₽ за превышение (' + speedKmh + ' км/ч при лимите 130)!';
+          }
+        }
+      }
     } else {
       var sprint = keys['ShiftLeft'] || touchInput.gas;
       var walkSpeed = sprint ? 14 : 7;
@@ -701,11 +832,23 @@
         player.rotation.y = Math.atan2(mx, mz);
         var nx = player.position.x + mx * walkSpeed * dt;
         var nz = player.position.z + mz * walkSpeed * dt;
-        var half = DATA.worldHalfSize || 15000;
 
-        if (Math.abs(nx) < half && Math.abs(nz) < half && !WORLD.checkCollision(nx, nz, 0.6)) {
-          player.position.x = nx;
-          player.position.z = nz;
+        if (interiorState.inside) {
+          // Ограничение стен комнаты 24x20
+          if (Math.abs(nx) < 10.5 && Math.abs(nz) < 8.5) {
+            player.position.x = nx;
+            player.position.z = nz;
+          }
+          // Красное кольцо выхода из квартиры
+          if (Math.hypot(player.position.x, player.position.z - 7.5) < 2.0) {
+            exitInterior();
+          }
+        } else {
+          var half = DATA.worldHalfSize || 15000;
+          if (Math.abs(nx) < half && Math.abs(nz) < half && !WORLD.checkCollision(nx, nz, 0.6)) {
+            player.position.x = nx;
+            player.position.z = nz;
+          }
         }
         var swing = Math.sin(time * walkSpeed * 1.5) * 0.65;
         leftLeg.rotation.x = swing;
@@ -718,11 +861,11 @@
       }
     }
 
-    sunLight.position.set(activePos.x + 180, 340, activePos.z + 140);
+    sunLight.position.set(activePos.x + 180, activePos.y + 340, activePos.z + 140);
     sunLight.target.position.copy(activePos);
     sunLight.target.updateMatrixWorld();
 
-    if (carState.mesh) {
+    if (carState.mesh && !interiorState.inside) {
       var dCar = player.position.distanceTo(carState.mesh.position);
       var btnCar = document.getElementById('btn-car');
       if (carState.inCar || dCar < 5.5) {
@@ -734,11 +877,13 @@
     }
 
     currentPoi = null;
-    for (var j = 0; j < DATA.poi.length; j++) {
-      var p = DATA.poi[j];
-      if (Math.hypot(activePos.x - p.x, activePos.z - p.z) < 6.5) {
-        currentPoi = p;
-        break;
+    if (!interiorState.inside) {
+      for (var j = 0; j < DATA.poi.length; j++) {
+        var p = DATA.poi[j];
+        if (Math.hypot(activePos.x - p.x, activePos.z - p.z) < 6.5) {
+          currentPoi = p;
+          break;
+        }
       }
     }
     var banner = document.getElementById('interact-banner');
@@ -749,9 +894,8 @@
       banner.style.display = 'none';
     }
 
-    // Обновление 3D-стрелки и плашки навигатора GPS
     var gpsStrip = document.getElementById('gps-strip');
-    if (navArrow.visible) {
+    if (navArrow.visible && !interiorState.inside) {
       navArrow.position.set(activePos.x, carState.inCar ? 3.5 : 3.0, activePos.z);
       navArrow.lookAt(activeOrder.targetX, navArrow.position.y, activeOrder.targetZ);
 
@@ -770,17 +914,20 @@
       gpsStrip.style.display = 'none';
     }
 
-    var district = WORLD.getCurrentDistrict(activePos.x, activePos.z);
-    document.getElementById('ui-district').innerText = '📍 ' + district.name;
-    document.getElementById('ui-coords').innerText = 'X: ' + Math.round(activePos.x) + ' • Z: ' + Math.round(activePos.z);
+    if (interiorState.inside) {
+      document.getElementById('ui-district').innerText = '🏠 Личные апартаменты (Подойдите к красному кольцу для выхода)';
+    } else {
+      var district = WORLD.getCurrentDistrict(activePos.x, activePos.z);
+      document.getElementById('ui-district').innerText = '📍 ' + district.name;
+      document.getElementById('ui-coords').innerText = 'X: ' + Math.round(activePos.x) + ' • Z: ' + Math.round(activePos.z);
+      var targetObj = orderMarker.visible ? { visible: true, x: activeOrder.targetX, z: activeOrder.targetZ } : null;
+      WORLD.drawMapCanvas(miniCtx, miniCanvas.width, miniCanvas.height, activePos.x, activePos.z, activeRot, targetObj, true);
+    }
 
-    var targetObj = orderMarker.visible ? { visible: true, x: activeOrder.targetX, z: activeOrder.targetZ } : null;
-    WORLD.drawMapCanvas(miniCtx, miniCanvas.width, miniCanvas.height, activePos.x, activePos.z, activeRot, targetObj, true);
-
-    var camDist = carState.inCar ? 14 : 10;
-    var camHeight = carState.inCar ? 6.8 : 6.0;
+    var camDist = interiorState.inside ? 7.5 : (carState.inCar ? 14 : 10);
+    var camHeight = interiorState.inside ? (activePos.y + 4.2) : (carState.inCar ? 6.8 : 6.0);
     var targetCam;
-    if (carState.inCar && carState.mesh) {
+    if (carState.inCar && carState.mesh && !interiorState.inside) {
       var backX = activePos.x - Math.sin(carState.mesh.rotation.y) * camDist;
       var backZ = activePos.z - Math.cos(carState.mesh.rotation.y) * camDist;
       targetCam = new THREE.Vector3(backX, camHeight, backZ);
@@ -788,7 +935,7 @@
       targetCam = new THREE.Vector3(activePos.x, camHeight, activePos.z + camDist);
     }
     camera.position.lerp(targetCam, 0.12);
-    camera.lookAt(activePos.x, 1.5, activePos.z);
+    camera.lookAt(activePos.x, activePos.y + 1.5, activePos.z);
 
     renderer.render(scene, camera);
   }
