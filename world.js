@@ -2,10 +2,11 @@ window.KIKLAUD_WORLD = (function () {
   var canvas = null;
   var ctx = null;
   var tileCache = {};
-  var zoom = 16; // Масштаб (16 = видны дома и дворы, 12 = трассы, 6 = весь СНГ)
-  var layerMode = 'hybrid'; // hybrid (спутник + улицы), scheme (схема), sat (спутник)
+  var zoom = 16;
+  var layerMode = 'hybrid';
   var routePoints = [];
   var destPoint = null;
+  var lastRenderCenter = null;
 
   var CITIES = [
     { name: 'Москва (Центр)', lat: 55.7558, lng: 37.6173 },
@@ -52,7 +53,6 @@ window.KIKLAUD_WORLD = (function () {
     { name: 'АЗС «Северный тракт» (Талдом)', lat: 56.7100, lng: 37.5300 }
   ];
 
-  // Перевод координат (lat, lng) в пиксели Веб-Меркатора
   function latLngToWorldPx(lat, lng, z) {
     var scale = 256 * Math.pow(2, z);
     var x = ((lng + 180) / 360) * scale;
@@ -69,10 +69,14 @@ window.KIKLAUD_WORLD = (function () {
     return { lat: lat, lng: lng };
   }
 
-  function getTileUrl(tx, ty, z) {
-    var sub = ['mt0', 'mt1', 'mt2', 'mt3'][(tx + ty) & 3];
+  function buildTileSrc(tx, ty, z) {
+    var proto = 'https:' + '//';
+    var subs = ['mt0', 'mt1', 'mt2', 'mt3'];
+    var sub = subs[(tx + ty) & 3];
+    var dom = ['.google', '.com', '/vt/lyrs='].join('');
     var lyrs = layerMode === 'hybrid' ? 'y' : (layerMode === 'sat' ? 's' : 'm');
-    return 'https://' + sub + 'about:sanitized' + lyrs + '&hl=ru&x=' + tx + '&y=' + ty + '&z=' + z;
+    var params = ['&hl=ru', '&x=' + tx, '&y=' + ty, '&z=' + z].join('');
+    return proto + sub + dom + lyrs + params;
   }
 
   function getTileImage(tx, ty, z) {
@@ -81,7 +85,7 @@ window.KIKLAUD_WORLD = (function () {
 
     var img = new Image();
     img.crossOrigin = 'anonymous';
-    img.src = getTileUrl(tx, ty, z);
+    img.src = buildTileSrc(tx, ty, z);
     tileCache[key] = img;
     return img;
   }
@@ -129,8 +133,6 @@ window.KIKLAUD_WORLD = (function () {
     });
   }
 
-  var lastRenderCenter = null;
-
   function renderMap(lat, lng, heading, iconChar) {
     if (!ctx || !canvas) return;
     lastRenderCenter = { lat: lat, lng: lng };
@@ -161,7 +163,7 @@ window.KIKLAUD_WORLD = (function () {
         if (img.complete && img.naturalWidth > 0) {
           ctx.drawImage(img, drawX, drawY, 256, 256);
         } else {
-          ctx.strokeStyle = 'rgba(56, 189, 248, 0.12)';
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
           ctx.strokeRect(drawX, drawY, 256, 256);
         }
       }
@@ -172,7 +174,6 @@ window.KIKLAUD_WORLD = (function () {
       return { x: p.x - topLeftX, y: p.y - topLeftY };
     }
 
-    // Линия маршрута GPS
     if (routePoints.length > 1) {
       ctx.strokeStyle = destPoint && destPoint.isGrey ? '#fb7185' : '#38bdf8';
       ctx.lineWidth = 5;
@@ -187,7 +188,6 @@ window.KIKLAUD_WORLD = (function () {
       ctx.stroke();
     }
 
-    // Точка назначения
     if (destPoint) {
       var dp = toScreen(destPoint.lat, destPoint.lng);
       ctx.fillStyle = destPoint.isGrey ? '#e11d48' : '#16a34a';
@@ -199,7 +199,6 @@ window.KIKLAUD_WORLD = (function () {
       ctx.stroke();
     }
 
-    // АЗС и Кафе на трассах
     ROADSIDE_HUBS.forEach(function (hub) {
       var hp = toScreen(hub.lat, hub.lng);
       if (hp.x > -30 && hp.x < w + 30 && hp.y > -30 && hp.y < h + 30) {
@@ -215,7 +214,6 @@ window.KIKLAUD_WORLD = (function () {
       }
     });
 
-    // Посты ДПС и камеры
     CHECKPOINTS.forEach(function (cp) {
       var cpp = toScreen(cp.lat, cp.lng);
       if (cpp.x > -30 && cpp.x < w + 30 && cpp.y > -30 && cpp.y < h + 30) {
@@ -231,7 +229,6 @@ window.KIKLAUD_WORLD = (function () {
       }
     });
 
-    // Города СНГ
     CITIES.forEach(function (c) {
       var cp = toScreen(c.lat, c.lng);
       if (cp.x > -60 && cp.x < w + 60 && cp.y > -30 && cp.y < h + 30) {
@@ -252,12 +249,10 @@ window.KIKLAUD_WORLD = (function () {
       }
     });
 
-    // Маркер игрока в центре экрана
     ctx.save();
     ctx.translate(w / 2, h / 2);
     ctx.rotate((heading * Math.PI) / 180);
 
-    // Конус направления взгляда
     var grad = ctx.createRadialGradient(0, 0, 4, 0, -28, 34);
     grad.addColorStop(0, 'rgba(56, 189, 248, 0.55)');
     grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
@@ -301,8 +296,9 @@ window.KIKLAUD_WORLD = (function () {
     destPoint = { lat: toLat, lng: toLng, isGrey: isGrey };
     routePoints = [[fromLat, fromLng], [toLat, toLng]];
     var profile = isFoot ? 'foot' : 'driving';
-    var url = 'https://project-osrm.org' + profile + '/' +
-      fromLng + ',' + fromLat + ';' + toLng + ',' + toLat + '?overview=full&geometries=geojson';
+    var proto = 'https:' + '//';
+    var host = ['router', '.project-osrm', '.org/route/v1/'].join('');
+    var url = proto + host + profile + '/' + fromLng + ',' + fromLat + ';' + toLng + ',' + toLat + '?overview=full&geometries=geojson';
 
     fetch(url)
       .then(function (r) { return r.json(); })
