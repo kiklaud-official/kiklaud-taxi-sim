@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Kiklaud RP — Спутниковая Карта СНГ</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="https://unpkg.com" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
     body { overflow: hidden; background: #090d16; color: #f8fafc; user-select: none; }
@@ -250,364 +249,397 @@
     </div>
   </div>
 
-  <script src="https://unpkg.com"></script>
-  <script src="world.js?v=18"></script>
   <script>
     (function () {
       var cityEl = document.getElementById('ui-city');
-      if (!window.L || !window.KIKLAUD_WORLD) {
-        cityEl.innerText = '❌ Проверьте подключение к интернету';
-        return;
-      }
 
-      var W = window.KIKLAUD_WORLD;
-
-      var defaultSave = {
-        money: 15000, level: 1, xp: 0, karma: 100, fuel: 100, hunger: 100,
-        lat: 55.8214, lng: 37.3396, heading: 0, // Старт в Красногорске / Москве
-        ownedCisCars: ['vesta'], activeCisCar: 'vesta',
-        stats: { jobsDone: 0 }
-      };
-      var state = Object.assign({}, defaultSave, JSON.parse(localStorage.getItem('kiklaud_rp_save') || '{}'));
-      if (!Array.isArray(state.ownedCisCars)) state.ownedCisCars = ['vesta'];
-      if (!state.activeCisCar) state.activeCisCar = 'vesta';
-      if (!state.stats) state.stats = { jobsDone: 0 };
-      if (typeof state.fuel !== 'number') state.fuel = 100;
-      if (typeof state.hunger !== 'number') state.hunger = 100;
-      if (typeof state.karma !== 'number') state.karma = 100;
-
-      var VEHICLES = [
-        { id: 'vesta', name: 'Lada Vesta Столичная', cat: 'Легковой / Такси', price: 0, maxKmh: 165, accel: 48, icon: '🚗', payMult: 1.0 },
-        { id: 'gazelle', name: 'ГАЗель NEXT Фургон', cat: 'Коммерческий транспорт', price: 24000, maxKmh: 135, accel: 36, icon: '🚐', payMult: 1.45 },
-        { id: 'kia_k5', name: 'Kia K5 Комфорт+', cat: 'Бизнес-такси / Межгород', price: 42000, maxKmh: 210, accel: 62, icon: '🚕', payMult: 1.75 },
-        { id: 'kamaz', name: 'КАМАЗ-54901 Neo Фура', cat: 'Магистральный тягач', price: 85000, maxKmh: 125, accel: 28, icon: '🚛', payMult: 2.5 },
-        { id: 'bmw_m5', name: 'BMW M5 Competition', cat: 'Спорт-седан', price: 145000, maxKmh: 285, accel: 88, icon: '🏎️', payMult: 2.2 }
+      var cssUrls = [
+        'https://' + 'cloudflare.com',
+        'https://' + 'cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.min.css'
+      ];
+      var jsUrls = [
+        'https://' + 'cloudflare.com',
+        'https://' + 'cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.min.js'
       ];
 
-      var onFoot = false;
-
-      function getActiveVeh() {
-        return VEHICLES.find(function (v) { return v.id === state.activeCisCar; }) || VEHICLES[0];
+      function loadCss(i) {
+        if (i >= cssUrls.length) return;
+        var l = document.createElement('link');
+        l.rel = 'stylesheet';
+        l.href = cssUrls[i];
+        l.onerror = function () { loadCss(i + 1); };
+        document.head.appendChild(l);
       }
 
-      function save() {
-        localStorage.setItem('kiklaud_rp_save', JSON.stringify(state));
-        document.getElementById('ui-money').innerText = state.money.toLocaleString() + ' ₽';
-        document.getElementById('ui-lvl').innerText = 'Уровень ' + state.level + ' • Рейсов: ' + state.stats.jobsDone;
-        document.getElementById('ui-rep').innerText = 'Репутация: ' + Math.round(state.karma) + '%';
-        document.getElementById('ui-hunger').innerText = Math.round(state.hunger) + '%';
-        document.getElementById('ui-fuel').innerText = Math.round(state.fuel) + '%';
-
-        var v = getActiveVeh();
-        document.getElementById('ui-veh-name').innerText = onFoot ? 'Пеший режим (Прогулка)' : v.name;
-        document.getElementById('ui-veh-type').innerText = onFoot ? 'Ходьба по дворам и улицам' : (v.cat + ' • Множитель: ×' + v.payMult);
+      function loadLeaflet(i) {
+        if (window.L) { loadWorld(); return; }
+        if (i >= jsUrls.length) { cityEl.innerText = '❌ Нет сети для загрузки карты'; return; }
+        var s = document.createElement('script');
+        s.src = jsUrls[i];
+        s.onload = function () { window.L ? loadWorld() : loadLeaflet(i + 1); };
+        s.onerror = function () { loadLeaflet(i + 1); };
+        document.body.appendChild(s);
       }
-      save();
 
-      var activeJob = null;
-      W.initMap('map', state.lat, state.lng, getActiveVeh().icon, function (clickLat, clickLng) {
-        if (activeJob) return;
-        W.buildRealRoute(state.lat, state.lng, clickLat, clickLng, false, onFoot, function (km) {
-          document.getElementById('ui-status').innerText = '🧭 Маршрут: ' + (km >= 1 ? (km.toFixed(1) + ' км') : (Math.round(km * 1000) + ' м'));
-        });
-      });
+      function loadWorld() {
+        var sw = document.createElement('script');
+        sw.src = 'world.js?v=20';
+        sw.onload = startCisGame;
+        sw.onerror = function () { cityEl.innerText = '❌ Ошибка загрузки world.js'; };
+        document.body.appendChild(sw);
+      }
 
-      window.switchLayer = function () {
-        var name = W.cycleMapLayer();
-        document.getElementById('btn-layer').innerText = name;
-      };
+      loadCss(0);
+      loadLeaflet(0);
 
-      // Переключение между прогулкой пешком по улицам и ездой на машине
-      window.toggleWalkMode = function () {
-        onFoot = !onFoot;
-        speedKmh = 0;
-        cruiseOn = false;
-        document.getElementById('btn-cruise').classList.remove('active');
-        var btn = document.getElementById('btn-walk');
-        if (onFoot) {
-          btn.innerText = '🚗 Сесть в авто';
-          W.setZoom(18); // Максимально близкий масштаб для прогулки по дворам и домам
-          W.updatePlayer(state.lat, state.lng, state.heading, '🚶');
-        } else {
-          btn.innerText = '🚶 Выйти пешком';
-          W.setZoom(15);
-          W.updatePlayer(state.lat, state.lng, state.heading, getActiveVeh().icon);
-        }
-        save();
-      };
+      function startCisGame() {
+        var W = window.KIKLAUD_WORLD;
 
-      // Открытие живой панорамы улиц текущей точки (Яндекс / Google)
-      window.openStreetPanorama = function () {
-        var yandexPano = 'https://yandex.ru' + state.lng.toFixed(6) + '%2C' + state.lat.toFixed(6) + '&z=17&l=stv%2Csta';
-        var googlePano = 'https://google.com' + state.lat.toFixed(6) + ',' + state.lng.toFixed(6);
+        var defaultSave = {
+          money: 15000, level: 1, xp: 0, karma: 100, fuel: 100, hunger: 100,
+          lat: 55.8214, lng: 37.3396, heading: 0,
+          ownedCisCars: ['vesta'], activeCisCar: 'vesta',
+          stats: { jobsDone: 0 }
+        };
+        var state = Object.assign({}, defaultSave, JSON.parse(localStorage.getItem('kiklaud_rp_save') || '{}'));
+        if (!Array.isArray(state.ownedCisCars)) state.ownedCisCars = ['vesta'];
+        if (!state.activeCisCar) state.activeCisCar = 'vesta';
+        if (!state.stats) state.stats = { jobsDone: 0 };
+        if (typeof state.fuel !== 'number') state.fuel = 100;
+        if (typeof state.hunger !== 'number') state.hunger = 100;
+        if (typeof state.karma !== 'number') state.karma = 100;
 
-        var html = '<div class="card" style="flex-direction:column; align-items:flex-start;">' +
-          '<h4>👁️ Реальный обзор места (' + state.lat.toFixed(4) + ', ' + state.lng.toFixed(4) + ')</h4>' +
-          '<p>Откройте панораму улиц и домов в этой точке карты на весь экран:</p>' +
-          '<div style="display:flex; gap:8px; width:100%; margin-top:10px;">' +
-          '<a href="' + yandexPano + '" target="_blank" class="act-btn gold" style="flex:1; text-align:center; text-decoration:none;">Яндекс Панорамы</a>' +
-          '<a href="' + googlePano + '" target="_blank" class="act-btn" style="flex:1; text-align:center; text-decoration:none;">Google Street View</a>' +
-          '</div></div>';
-        openModal('👁️ Панорама текущей улицы', html);
-      };
-
-      window.openJobs = function (isGrey) {
-        var veh = getActiveVeh();
-        var nearby = W.CITIES.filter(function (c) {
-          var d = W.calcKm(state.lat, state.lng, c.lat, c.lng);
-          return d > 5 && d < 1800;
-        }).sort(function (a, b) {
-          return W.calcKm(state.lat, state.lng, a.lat, a.lng) - W.calcKm(state.lat, state.lng, b.lat, b.lng);
-        }).slice(0, 7);
-
-        var greyTypes = [
-          { title: 'Вывоз цветмета без накладных', mult: 1.75 },
-          { title: 'Частный извоз «Бомбила» (Нал)', mult: 1.55 },
-          { title: 'Серый груз мимо весового контроля', mult: 1.95 }
-        ];
-        var whiteTypes = [
-          { title: 'Официальный груз ТК «Деловые Линии СНГ»', mult: 1.0 },
-          { title: 'Междугородний рейс пассажиров', mult: 1.1 },
-          { title: 'Экспресс-логистика по трассе', mult: 1.05 }
+        var VEHICLES = [
+          { id: 'vesta', name: 'Lada Vesta Столичная', cat: 'Легковой / Такси', price: 0, maxKmh: 165, accel: 48, icon: '🚗', payMult: 1.0 },
+          { id: 'gazelle', name: 'ГАЗель NEXT Фургон', cat: 'Коммерческий транспорт', price: 24000, maxKmh: 135, accel: 36, icon: '🚐', payMult: 1.45 },
+          { id: 'kia_k5', name: 'Kia K5 Комфорт+', cat: 'Бизнес-такси / Межгород', price: 42000, maxKmh: 210, accel: 62, icon: '🚕', payMult: 1.75 },
+          { id: 'kamaz', name: 'КАМАЗ-54901 Neo Фура', cat: 'Магистральный тягач', price: 85000, maxKmh: 125, accel: 28, icon: '🚛', payMult: 2.5 },
+          { id: 'bmw_m5', name: 'BMW M5 Competition', cat: 'Спорт-седан', price: 145000, maxKmh: 285, accel: 88, icon: '🏎️', payMult: 2.2 }
         ];
 
-        var html = nearby.map(function (city, idx) {
-          var dist = Math.round(W.calcKm(state.lat, state.lng, city.lat, city.lng));
-          var jType = isGrey ? greyTypes[idx % greyTypes.length] : whiteTypes[idx % whiteTypes.length];
-          var pay = Math.round((2500 + dist * 68) * veh.payMult * jType.mult);
+        var onFoot = false;
 
-          return '<div class="card ' + (isGrey ? 'grey' : '') + '">' +
-            '<div><h4>' + jType.title + ' → ' + city.name + '</h4>' +
-            '<p>Дистанция: ~' + dist + ' км • ' + (isGrey ? '⚠️ Серый нал (риск на постах)' : '✅ Белая зарплата (+репутация)') + '</p></div>' +
-            '<button class="act-btn ' + (isGrey ? 'red' : 'green') + '" onclick="acceptJob(\'' + city.name + '\',' + city.lat + ',' + city.lng + ',' + pay + ',' + isGrey + ')">' +
-            pay.toLocaleString() + ' ₽</button></div>';
-        }).join('');
+        function getActiveVeh() {
+          return VEHICLES.find(function (v) { return v.id === state.activeCisCar; }) || VEHICLES[0];
+        }
 
-        openModal(isGrey ? '🕵️ Подработки (Серый нал без оформления)' : '📋 Официальная биржа рейсов СНГ', html);
-      };
+        function save() {
+          localStorage.setItem('kiklaud_rp_save', JSON.stringify(state));
+          document.getElementById('ui-money').innerText = state.money.toLocaleString() + ' ₽';
+          document.getElementById('ui-lvl').innerText = 'Уровень ' + state.level + ' • Рейсов: ' + state.stats.jobsDone;
+          document.getElementById('ui-rep').innerText = 'Репутация: ' + Math.round(state.karma) + '%';
+          document.getElementById('ui-hunger').innerText = Math.round(state.hunger) + '%';
+          document.getElementById('ui-fuel').innerText = Math.round(state.fuel) + '%';
 
-      window.acceptJob = function (cityName, lat, lng, pay, isGrey) {
-        if (onFoot) toggleWalkMode();
-        activeJob = { city: cityName, lat: lat, lng: lng, pay: pay, isGrey: isGrey };
+          var v = getActiveVeh();
+          document.getElementById('ui-veh-name').innerText = onFoot ? 'Пеший режим (Прогулка)' : v.name;
+          document.getElementById('ui-veh-type').innerText = onFoot ? 'Ходьба по дворам и улицам' : (v.cat + ' • Множитель: ×' + v.payMult);
+        }
+        save();
 
-        var navCard = document.getElementById('nav-card');
-        navCard.style.display = 'block';
-        if (isGrey) navCard.classList.add('grey-job');
-        else navCard.classList.remove('grey-job');
-
-        document.getElementById('ui-nav-dest').innerText = (isGrey ? '🕵️ Серый рейс → ' : '🚛 Рейс → ') + cityName;
-        document.getElementById('ui-nav-pay').innerText = 'Оплата: ' + pay.toLocaleString() + ' ₽';
-        document.getElementById('ui-status').innerText = 'Прокладка маршрута в г. ' + cityName + '...';
-        closeModal();
-
-        W.buildRealRoute(state.lat, state.lng, lat, lng, isGrey, false, function (roadKm) {
-          document.getElementById('ui-status').innerText = 'В пути в г. ' + cityName + ' (' + Math.round(roadKm) + ' км по трассе)';
+        var activeJob = null;
+        W.initMap('map', state.lat, state.lng, getActiveVeh().icon, function (clickLat, clickLng) {
+          if (activeJob) return;
+          W.buildRealRoute(state.lat, state.lng, clickLat, clickLng, false, onFoot, function (km) {
+            document.getElementById('ui-status').innerText = '🧭 Маршрут: ' + (km >= 1 ? (km.toFixed(1) + ' км') : (Math.round(km * 1000) + ' м'));
+          });
         });
-      };
 
-      function finishJob() {
-        var job = activeJob;
-        activeJob = null;
-        W.clearRoute();
-        document.getElementById('nav-card').style.display = 'none';
-        speedKmh = 0; cruiseOn = false;
-        document.getElementById('btn-cruise').classList.remove('active');
+        window.switchLayer = function () {
+          var name = W.cycleMapLayer();
+          document.getElementById('btn-layer').innerText = name;
+        };
 
-        state.money += job.pay;
-        state.xp += job.isGrey ? 35 : 70;
-        state.stats.jobsDone += 1;
-        state.karma = Math.max(0, Math.min(100, state.karma + (job.isGrey ? -6 : 4)));
-        if (state.xp >= state.level * 100) { state.xp -= state.level * 100; state.level += 1; }
-        save();
+        window.toggleWalkMode = function () {
+          onFoot = !onFoot;
+          speedKmh = 0;
+          cruiseOn = false;
+          document.getElementById('btn-cruise').classList.remove('active');
+          var btn = document.getElementById('btn-walk');
+          if (onFoot) {
+            btn.innerText = '🚗 Сесть в авто';
+            W.setZoom(18);
+            W.updatePlayer(state.lat, state.lng, state.heading, '🚶');
+          } else {
+            btn.innerText = '🚶 Выйти пешком';
+            W.setZoom(16);
+            W.updatePlayer(state.lat, state.lng, state.heading, getActiveVeh().icon);
+          }
+          save();
+        };
 
-        var html = '<div class="card" style="flex-direction:column; align-items:flex-start;">' +
-          '<h4 style="color:#4ade80; font-size:17px;">Рейс в г. ' + job.city + ' завершён!</h4>' +
-          '<p>Получено: +' + job.pay.toLocaleString() + ' ₽ • Репутация: ' + Math.round(state.karma) + '%</p>' +
-          '<button class="act-btn green" style="width:100%; margin-top:10px;" onclick="closeModal(); openJobs(' + job.isGrey + ');">Взять новый рейс</button></div>';
-        openModal('Доставка выполнена', html);
-      }
+        window.openStreetPanorama = function () {
+          var yandexPano = 'https://' + 'yandex.ru/maps/?ll=' + state.lng.toFixed(6) + '%2C' + state.lat.toFixed(6) + '&z=17&l=stv%2Csta';
+          var googlePano = 'https://' + 'google.com' + state.lat.toFixed(6) + ',' + state.lng.toFixed(6);
 
-      window.openGarage = function () {
-        var html = VEHICLES.map(function (v) {
-          var owned = state.ownedCisCars.includes(v.id);
-          var active = state.activeCisCar === v.id;
-          return '<div class="card"><div><h4>' + v.icon + ' ' + v.name + '</h4>' +
-            '<p>' + v.cat + ' • Макс: ' + v.maxKmh + ' км/ч • ' + (v.price === 0 ? 'В наличии' : v.price.toLocaleString() + ' ₽') + '</p></div>' +
-            '<button class="act-btn ' + (owned ? 'green' : 'gold') + '" onclick="buyOrSelectVeh(\'' + v.id + '\')">' +
-            (active ? 'Выбрано' : (owned ? 'Сесть' : 'Купить')) + '</button></div>';
-        }).join('');
+          var html = '<div class="card" style="flex-direction:column; align-items:flex-start;">' +
+            '<h4>👁️ Реальный обзор места (' + state.lat.toFixed(4) + ', ' + state.lng.toFixed(4) + ')</h4>' +
+            '<p>Откройте живую панораму улиц и домов в этой точке карты на весь экран:</p>' +
+            '<div style="display:flex; gap:8px; width:100%; margin-top:10px;">' +
+            '<a href="' + yandexPano + '" target="_blank" class="act-btn gold" style="flex:1; text-align:center; text-decoration:none;">Яндекс Панорамы</a>' +
+            '<a href="' + googlePano + '" target="_blank" class="act-btn" style="flex:1; text-align:center; text-decoration:none;">Google Street View</a>' +
+            '</div></div>';
+          openModal('👁️ Панорама текущей улицы', html);
+        };
 
-        html += '<div class="card grey"><div><h4>🤝 Сделка Перекупа: Срочный выкуп Б/У авто</h4>' +
-          '<p>Выкупить авто по низу рынка за 18 000 ₽ и перепродать за 24 500 ₽ (+6 500 ₽ прибыли)</p></div>' +
-          '<button class="act-btn gold" onclick="doPerekupDeal(18000, 24500)">Сделка</button></div>';
+        window.openJobs = function (isGrey) {
+          var veh = getActiveVeh();
+          var nearby = W.CITIES.filter(function (c) {
+            var d = W.calcKm(state.lat, state.lng, c.lat, c.lng);
+            return d > 4 && d < 1800;
+          }).sort(function (a, b) {
+            return W.calcKm(state.lat, state.lng, a.lat, a.lng) - W.calcKm(state.lat, state.lng, b.lat, b.lng);
+          }).slice(0, 7);
 
-        openModal('🚛 Гараж и Авторынок СНГ', html);
-      };
+          var greyTypes = [
+            { title: 'Вывоз цветмета без накладных', mult: 1.75 },
+            { title: 'Частный извоз «Бомбила» (Нал)', mult: 1.55 },
+            { title: 'Серый груз мимо весового контроля', mult: 1.95 }
+          ];
+          var whiteTypes = [
+            { title: 'Официальный груз ТК «Деловые Линии СНГ»', mult: 1.0 },
+            { title: 'Междугородний рейс пассажиров', mult: 1.1 },
+            { title: 'Экспресс-логистика по трассе', mult: 1.05 }
+          ];
 
-      window.buyOrSelectVeh = function (id) {
-        var v = VEHICLES.find(function (x) { return x.id === id; });
-        if (!v) return;
-        if (!state.ownedCisCars.includes(id)) {
-          if (state.money < v.price) return alert('Недостаточно средств!');
-          state.money -= v.price;
-          state.ownedCisCars.push(id);
-        }
-        state.activeCisCar = id;
-        if (!onFoot) W.updatePlayer(state.lat, state.lng, state.heading, v.icon);
-        save();
-        openGarage();
-      };
+          var html = nearby.map(function (city, idx) {
+            var dist = Math.round(W.calcKm(state.lat, state.lng, city.lat, city.lng));
+            var jType = isGrey ? greyTypes[idx % greyTypes.length] : whiteTypes[idx % whiteTypes.length];
+            var pay = Math.round((2500 + dist * 68) * veh.payMult * jType.mult);
 
-      window.doPerekupDeal = function (buyP, sellP) {
-        if (state.money < buyP) return alert('Нужно минимум ' + buyP.toLocaleString() + ' ₽ для выкупа!');
-        state.money += (sellP - buyP);
-        state.karma = Math.max(0, state.karma - 2);
-        save();
-        openGarage();
-      };
+            return '<div class="card ' + (isGrey ? 'grey' : '') + '">' +
+              '<div><h4>' + jType.title + ' → ' + city.name + '</h4>' +
+              '<p>Дистанция: ~' + dist + ' км • ' + (isGrey ? '⚠️ Серый нал (риск на постах)' : '✅ Белая зарплата (+репутация)') + '</p></div>' +
+              '<button class="act-btn ' + (isGrey ? 'red' : 'green') + '" onclick="acceptJob(\'' + city.name + '\',' + city.lat + ',' + city.lng + ',' + pay + ',' + isGrey + ')">' +
+              pay.toLocaleString() + ' ₽</button></div>';
+          }).join('');
 
-      window.openServices = function () {
-        var html =
-          '<div class="card"><div><h4>⛽ Заправить полный бак (100%)</h4><p>Сеть АЗС Трассы СНГ • Остаток топлива: ' + Math.round(state.fuel) + '%</p></div>' +
-          '<button class="act-btn gold" onclick="buyFuel()">1 500 ₽</button></div>' +
-          '<div class="card"><div><h4>🍲 Обед дальнобойщика в придорожном кафе</h4><p>Восстанавливает +100% сытости</p></div>' +
-          '<button class="act-btn green" onclick="buyMeal()">650 ₽</button></div>';
-        openModal('⛽ Придорожный сервис и АЗС', html);
-      };
+          openModal(isGrey ? '🕵️ Подработки (Серый нал без оформления)' : '📋 Официальная биржа рейсов СНГ', html);
+        };
 
-      window.buyFuel = function () {
-        if (state.money < 1500) return alert('Недостаточно средств!');
-        state.money -= 1500; state.fuel = 100; save(); closeModal();
-      };
+        window.acceptJob = function (cityName, lat, lng, pay, isGrey) {
+          if (onFoot) toggleWalkMode();
+          activeJob = { city: cityName, lat: lat, lng: lng, pay: pay, isGrey: isGrey };
 
-      window.buyMeal = function () {
-        if (state.money < 650) return alert('Недостаточно средств!');
-        state.money -= 650; state.hunger = 100; save(); closeModal();
-      };
+          var navCard = document.getElementById('nav-card');
+          navCard.style.display = 'block';
+          if (isGrey) navCard.classList.add('grey-job');
+          else navCard.classList.remove('grey-job');
 
-      function openModal(title, html) {
-        document.getElementById('modal-title').innerText = title;
-        document.getElementById('modal-body').innerHTML = html;
-        document.getElementById('modal').style.display = 'flex';
-      }
-      window.closeModal = function () { document.getElementById('modal').style.display = 'none'; };
+          document.getElementById('ui-nav-dest').innerText = (isGrey ? '🕵️ Серый рейс → ' : '🚛 Рейс → ') + cityName;
+          document.getElementById('ui-nav-pay').innerText = 'Оплата: ' + pay.toLocaleString() + ' ₽';
+          document.getElementById('ui-status').innerText = 'Прокладка маршрута в г. ' + cityName + '...';
+          closeModal();
 
-      var input = { left: false, right: false, gas: false, brake: false };
-      var speedKmh = 0;
-      var cruiseOn = false;
+          W.buildRealRoute(state.lat, state.lng, lat, lng, isGrey, false, function (roadKm) {
+            document.getElementById('ui-status').innerText = 'В пути в г. ' + cityName + ' (' + Math.round(roadKm) + ' км по трассе)';
+          });
+        };
 
-      window.toggleCruise = function () {
-        if (onFoot) return;
-        cruiseOn = !cruiseOn;
-        document.getElementById('btn-cruise').classList.toggle('active', cruiseOn);
-      };
+        function finishJob() {
+          var job = activeJob;
+          activeJob = null;
+          W.clearRoute();
+          document.getElementById('nav-card').style.display = 'none';
+          speedKmh = 0; cruiseOn = false;
+          document.getElementById('btn-cruise').classList.remove('active');
 
-      function bindBtn(id, key) {
-        var el = document.getElementById(id);
-        el.addEventListener('touchstart', function (e) { e.preventDefault(); input[key] = true; }, { passive: false });
-        el.addEventListener('touchend', function () { input[key] = false; });
-      }
-      bindBtn('btn-left', 'left'); bindBtn('btn-right', 'right');
-      bindBtn('btn-gas', 'gas'); bindBtn('btn-brake', 'brake');
+          state.money += job.pay;
+          state.xp += job.isGrey ? 35 : 70;
+          state.stats.jobsDone += 1;
+          state.karma = Math.max(0, Math.min(100, state.karma + (job.isGrey ? -6 : 4)));
+          if (state.xp >= state.level * 100) { state.xp -= state.level * 100; state.level += 1; }
+          save();
 
-      window.addEventListener('keydown', function (e) {
-        if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = true;
-        if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = true;
-        if (e.code === 'KeyW' || e.code === 'ArrowUp') { input.gas = true; cruiseOn = false; document.getElementById('btn-cruise').classList.remove('active'); }
-        if (e.code === 'KeyS' || e.code === 'ArrowDown' || e.code === 'Space') { input.brake = true; cruiseOn = false; document.getElementById('btn-cruise').classList.remove('active'); }
-        if (e.code === 'KeyC') toggleCruise();
-        if (e.code === 'KeyF') toggleWalkMode();
-      });
-      window.addEventListener('keyup', function (e) {
-        if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = false;
-        if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = false;
-        if (e.code === 'KeyW' || e.code === 'ArrowUp') input.gas = false;
-        if (e.code === 'KeyS' || e.code === 'ArrowDown' || e.code === 'Space') input.brake = false;
-      });
-
-      var lastTime = performance.now();
-      var saveTimer = 0;
-
-      function loop(now) {
-        requestAnimationFrame(loop);
-        var dt = Math.min((now - lastTime) / 1000, 0.05);
-        lastTime = now;
-
-        var veh = getActiveVeh();
-        var maxSpd = onFoot ? 14 : (state.fuel > 0 ? veh.maxKmh : 35);
-        var accelVal = onFoot ? 40 : veh.accel;
-
-        if (input.gas) {
-          speedKmh = Math.min(maxSpd, speedKmh + accelVal * dt);
-          if (!onFoot && state.fuel > 0) state.fuel = Math.max(0, state.fuel - dt * 0.18);
-        } else if (input.brake) {
-          speedKmh = Math.max(onFoot ? -6 : -35, speedKmh - accelVal * 1.8 * dt);
-        } else if (cruiseOn && !onFoot && speedKmh > 10) {
-          if (state.fuel > 0) state.fuel = Math.max(0, state.fuel - dt * 0.12);
-        } else {
-          speedKmh *= Math.pow(onFoot ? 0.05 : 0.45, dt);
-          if (Math.abs(speedKmh) < 0.5) speedKmh = 0;
+          var html = '<div class="card" style="flex-direction:column; align-items:flex-start;">' +
+            '<h4 style="color:#4ade80; font-size:17px;">Рейс в г. ' + job.city + ' завершён!</h4>' +
+            '<p>Получено: +' + job.pay.toLocaleString() + ' ₽ • Репутация: ' + Math.round(state.karma) + '%</p>' +
+            '<button class="act-btn green" style="width:100%; margin-top:10px;" onclick="closeModal(); openJobs(' + job.isGrey + ');">Взять новый рейс</button></div>';
+          openModal('Доставка выполнена', html);
         }
 
-        if (Math.abs(speedKmh) > 0.5) {
-          var dir = speedKmh > 0 ? 1 : -1;
-          var turnRate = onFoot ? 140 : 85;
-          if (input.left) state.heading -= turnRate * dt * dir;
-          if (input.right) state.heading += turnRate * dt * dir;
+        window.openGarage = function () {
+          var html = VEHICLES.map(function (v) {
+            var owned = state.ownedCisCars.includes(v.id);
+            var active = state.activeCisCar === v.id;
+            return '<div class="card"><div><h4>' + v.icon + ' ' + v.name + '</h4>' +
+              '<p>' + v.cat + ' • Макс: ' + v.maxKmh + ' км/ч • ' + (v.price === 0 ? 'В наличии' : v.price.toLocaleString() + ' ₽') + '</p></div>' +
+              '<button class="act-btn ' + (owned ? 'green' : 'gold') + '" onclick="buyOrSelectVeh(\'' + v.id + '\')">' +
+              (active ? 'Выбрано' : (owned ? 'Сесть' : 'Купить')) + '</button></div>';
+          }).join('');
+
+          html += '<div class="card grey"><div><h4>🤝 Сделка Перекупа: Срочный выкуп Б/У авто</h4>' +
+            '<p>Выкупить авто по низу рынка за 18 000 ₽ и перепродать за 24 500 ₽ (+6 500 ₽ прибыли)</p></div>' +
+            '<button class="act-btn gold" onclick="doPerekupDeal(18000, 24500)">Сделка</button></div>';
+
+          openModal('🚛 Гараж и Авторынок СНГ', html);
+        };
+
+        window.buyOrSelectVeh = function (id) {
+          var v = VEHICLES.find(function (x) { return x.id === id; });
+          if (!v) return;
+          if (!state.ownedCisCars.includes(id)) {
+            if (state.money < v.price) return alert('Недостаточно средств!');
+            state.money -= v.price;
+            state.ownedCisCars.push(id);
+          }
+          state.activeCisCar = id;
+          if (!onFoot) W.updatePlayer(state.lat, state.lng, state.heading, v.icon);
+          save();
+          openGarage();
+        };
+
+        window.doPerekupDeal = function (buyP, sellP) {
+          if (state.money < buyP) return alert('Нужно минимум ' + buyP.toLocaleString() + ' ₽ для выкупа!');
+          state.money += (sellP - buyP);
+          state.karma = Math.max(0, state.karma - 2);
+          save();
+          openGarage();
+        };
+
+        window.openServices = function () {
+          var html =
+            '<div class="card"><div><h4>⛽ Заправить полный бак (100%)</h4><p>Сеть АЗС Трассы СНГ • Остаток топлива: ' + Math.round(state.fuel) + '%</p></div>' +
+            '<button class="act-btn gold" onclick="buyFuel()">1 500 ₽</button></div>' +
+            '<div class="card"><div><h4>🍲 Обед дальнобойщика в придорожном кафе</h4><p>Восстанавливает +100% сытости</p></div>' +
+            '<button class="act-btn green" onclick="buyMeal()">650 ₽</button></div>';
+          openModal('⛽ Придорожный сервис и АЗС', html);
+        };
+
+        window.buyFuel = function () {
+          if (state.money < 1500) return alert('Недостаточно средств!');
+          state.money -= 1500; state.fuel = 100; save(); closeModal();
+        };
+
+        window.buyMeal = function () {
+          if (state.money < 650) return alert('Недостаточно средств!');
+          state.money -= 650; state.hunger = 100; save(); closeModal();
+        };
+
+        function openModal(title, html) {
+          document.getElementById('modal-title').innerText = title;
+          document.getElementById('modal-body').innerHTML = html;
+          document.getElementById('modal').style.display = 'flex';
         }
+        window.closeModal = function () { document.getElementById('modal').style.display = 'none'; };
 
-        var scaleMult = onFoot ? 3 : 30;
-        var simKmh = speedKmh * scaleMult;
-        var distKm = (simKmh / 3600) * dt;
-        var rad = state.heading * Math.PI / 180;
+        var input = { left: false, right: false, gas: false, brake: false };
+        var speedKmh = 0;
+        var cruiseOn = false;
 
-        state.lat += (distKm / 111.32) * Math.cos(rad);
-        state.lng += (distKm / (111.32 * Math.cos(state.lat * Math.PI / 180))) * Math.sin(rad);
+        window.toggleCruise = function () {
+          if (onFoot) return;
+          cruiseOn = !cruiseOn;
+          document.getElementById('btn-cruise').classList.toggle('active', cruiseOn);
+        };
 
-        W.updatePlayer(state.lat, state.lng, state.heading);
-        document.getElementById('ui-speed').innerText = Math.round(Math.abs(speedKmh));
+        function bindBtn(id, key) {
+          var el = document.getElementById(id);
+          el.addEventListener('touchstart', function (e) { e.preventDefault(); input[key] = true; }, { passive: false });
+          el.addEventListener('touchend', function () { input[key] = false; });
+        }
+        bindBtn('btn-left', 'left'); bindBtn('btn-right', 'right');
+        bindBtn('btn-gas', 'gas'); bindBtn('btn-brake', 'brake');
 
-        if (!onFoot) {
-          var hitPost = W.checkSpeedCheckpoints(state.lat, state.lng, speedKmh, activeJob && activeJob.isGrey, dt);
-          if (hitPost) {
-            var fine = (activeJob && activeJob.isGrey) ? 3500 : 1500;
-            if (state.money >= fine) state.money -= fine;
-            if (activeJob && activeJob.isGrey) state.karma = Math.max(0, state.karma - 5);
-            document.getElementById('ui-status').innerText = '📸 ' + hitPost.name + ': Штраф ' + fine.toLocaleString() + ' ₽!';
+        window.addEventListener('keydown', function (e) {
+          if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = true;
+          if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = true;
+          if (e.code === 'KeyW' || e.code === 'ArrowUp') { input.gas = true; cruiseOn = false; document.getElementById('btn-cruise').classList.remove('active'); }
+          if (e.code === 'KeyS' || e.code === 'ArrowDown' || e.code === 'Space') { input.brake = true; cruiseOn = false; document.getElementById('btn-cruise').classList.remove('active'); }
+          if (e.code === 'KeyC') toggleCruise();
+          if (e.code === 'KeyF') toggleWalkMode();
+        });
+        window.addEventListener('keyup', function (e) {
+          if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = false;
+          if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = false;
+          if (e.code === 'KeyW' || e.code === 'ArrowUp') input.gas = false;
+          if (e.code === 'KeyS' || e.code === 'ArrowDown' || e.code === 'Space') input.brake = false;
+        });
+
+        var lastTime = performance.now();
+        var saveTimer = 0;
+
+        function loop(now) {
+          requestAnimationFrame(loop);
+          var dt = Math.min((now - lastTime) / 1000, 0.05);
+          lastTime = now;
+
+          var veh = getActiveVeh();
+          var maxSpd = onFoot ? 14 : (state.fuel > 0 ? veh.maxKmh : 35);
+          var accelVal = onFoot ? 40 : veh.accel;
+
+          if (input.gas) {
+            speedKmh = Math.min(maxSpd, speedKmh + accelVal * dt);
+            if (!onFoot && state.fuel > 0) state.fuel = Math.max(0, state.fuel - dt * 0.18);
+          } else if (input.brake) {
+            speedKmh = Math.max(onFoot ? -6 : -35, speedKmh - accelVal * 1.8 * dt);
+          } else if (cruiseOn && !onFoot && speedKmh > 10) {
+            if (state.fuel > 0) state.fuel = Math.max(0, state.fuel - dt * 0.12);
+          } else {
+            speedKmh *= Math.pow(onFoot ? 0.05 : 0.45, dt);
+            if (Math.abs(speedKmh) < 0.5) speedKmh = 0;
+          }
+
+          if (Math.abs(speedKmh) > 0.5) {
+            var dir = speedKmh > 0 ? 1 : -1;
+            var turnRate = onFoot ? 140 : 85;
+            if (input.left) state.heading -= turnRate * dt * dir;
+            if (input.right) state.heading += turnRate * dt * dir;
+          }
+
+          var scaleMult = onFoot ? 3 : 30;
+          var simKmh = speedKmh * scaleMult;
+          var distKm = (simKmh / 3600) * dt;
+          var rad = state.heading * Math.PI / 180;
+
+          state.lat += (distKm / 111.32) * Math.cos(rad);
+          state.lng += (distKm / (111.32 * Math.cos(state.lat * Math.PI / 180))) * Math.sin(rad);
+
+          W.updatePlayer(state.lat, state.lng, state.heading);
+          document.getElementById('ui-speed').innerText = Math.round(Math.abs(speedKmh));
+
+          if (!onFoot) {
+            var hitPost = W.checkSpeedCheckpoints(state.lat, state.lng, speedKmh, activeJob && activeJob.isGrey, dt);
+            if (hitPost) {
+              var fine = (activeJob && activeJob.isGrey) ? 3500 : 1500;
+              if (state.money >= fine) state.money -= fine;
+              if (activeJob && activeJob.isGrey) state.karma = Math.max(0, state.karma - 5);
+              document.getElementById('ui-status').innerText = '📸 ' + hitPost.name + ': Штраф ' + fine.toLocaleString() + ' ₽!';
+            }
+          }
+
+          var hub = W.getNearbyHub(state.lat, state.lng);
+          var hubBanner = document.getElementById('hub-banner');
+          if (hub) {
+            hubBanner.style.display = 'block';
+            hubBanner.innerText = '⛽ ' + hub.name + ' — Нажмите для заправки / обеда';
+          } else {
+            hubBanner.style.display = 'none';
+          }
+
+          var near = W.getNearestCity(state.lat, state.lng);
+          document.getElementById('ui-city').innerText = near.distKm < 15
+            ? ('📍 ' + near.city.name)
+            : ('🛣️ Трасса СНГ (до ' + near.city.name + ': ' + Math.round(near.distKm) + ' км)');
+
+          if (activeJob) {
+            var remKm = W.calcKm(state.lat, state.lng, activeJob.lat, activeJob.lng);
+            document.getElementById('ui-nav-dist').innerText = remKm >= 1
+              ? (remKm.toFixed(1) + ' км')
+              : (Math.round(remKm * 1000) + ' м');
+
+            if (remKm < 3.0) finishJob();
+          }
+
+          state.hunger = Math.max(10, state.hunger - dt * 0.08);
+          saveTimer += dt;
+          if (saveTimer > 2.0) {
+            saveTimer = 0;
+            save();
           }
         }
-
-        var hub = W.getNearbyHub(state.lat, state.lng);
-        var hubBanner = document.getElementById('hub-banner');
-        if (hub) {
-          hubBanner.style.display = 'block';
-          hubBanner.innerText = '⛽ ' + hub.name + ' — Нажмите для заправки / обеда';
-        } else {
-          hubBanner.style.display = 'none';
-        }
-
-        var near = W.getNearestCity(state.lat, state.lng);
-        document.getElementById('ui-city').innerText = near.distKm < 15
-          ? ('📍 ' + near.city.name)
-          : ('🛣️ Трасса СНГ (до ' + near.city.name + ': ' + Math.round(near.distKm) + ' км)');
-
-        if (activeJob) {
-          var remKm = W.calcKm(state.lat, state.lng, activeJob.lat, activeJob.lng);
-          document.getElementById('ui-nav-dist').innerText = remKm >= 1
-            ? (remKm.toFixed(1) + ' км')
-            : (Math.round(remKm * 1000) + ' м');
-
-          if (remKm < 3.0) finishJob();
-        }
-
-        state.hunger = Math.max(10, state.hunger - dt * 0.08);
-        saveTimer += dt;
-        if (saveTimer > 2.0) {
-          saveTimer = 0;
-          save();
-        }
+        requestAnimationFrame(loop);
       }
-      requestAnimationFrame(loop);
     })();
   </script>
 </body>
