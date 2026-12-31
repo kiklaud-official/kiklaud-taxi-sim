@@ -3,11 +3,30 @@ window.KIKLAUD_WORLD = (function () {
   var playerMarker = null;
   var routeLine = null;
   var destMarker = null;
-  var routeCoords = [];
+  var currentTileLayer = null;
+  var currentLayerMode = 'hybrid'; // hybrid (спутник + улицы), sat (чистый спутник), scheme (схема дорог)
 
-  // Реальные города СНГ и ключевые узлы трасс
+  // Актуальные тайловые слои спутника и дорожной схемы
+  var TILE_LAYERS = {
+    hybrid: {
+      name: '🛰️ Спутник + Улицы',
+      url: 'https://google.com{x}&y={y}&z={z}'
+    },
+    sat: {
+      name: '🌍 Чистый Спутник',
+      url: 'https://google.com{x}&y={y}&z={z}'
+    },
+    scheme: {
+      name: '🗺️ Дорожная Схема',
+      url: 'https://google.com{x}&y={y}&z={z}'
+    }
+  };
+
+  // Реальные города СНГ и Подмосковья
   var CITIES = [
-    { name: 'Москва', lat: 55.7558, lng: 37.6173 },
+    { name: 'Москва (Центр)', lat: 55.7558, lng: 37.6173 },
+    { name: 'Красногорск', lat: 55.8214, lng: 37.3396 },
+    { name: 'Химки', lat: 55.8887, lng: 37.4304 },
     { name: 'Дмитров', lat: 56.3439, lng: 37.5203 },
     { name: 'Талдом', lat: 56.7322, lng: 37.5289 },
     { name: 'Клин', lat: 56.3317, lng: 36.7287 },
@@ -31,19 +50,20 @@ window.KIKLAUD_WORLD = (function () {
     { name: 'Алматы', lat: 43.2389, lng: 76.8897 }
   ];
 
-  // Посты весового контроля и камеры на федеральных трассах
+  // Посты контроля скорости и весового контроля
   var CHECKPOINTS = [
-    { name: 'Пост ДПС / Весовой контроль М-11 (Химки)', lat: 55.9102, lng: 37.4015, limit: 110, cooldown: 0 },
-    { name: 'Камера контроля М-11 (Тверской обход)', lat: 56.8120, lng: 35.8950, limit: 130, cooldown: 0 },
-    { name: 'Пост весового контроля М-4 «Дон» (Ступино)', lat: 54.9012, lng: 38.0750, limit: 110, cooldown: 0 },
-    { name: 'Пост ДПС М-1 «Беларусь» (Кубинка)', lat: 55.5785, lng: 36.6950, limit: 110, cooldown: 0 },
-    { name: 'Камера потока М-7 «Волга» (Балашиха)', lat: 55.7963, lng: 37.9680, limit: 100, cooldown: 0 },
-    { name: 'Пост ДПС А-104 (Дмитровское шоссе)', lat: 56.2850, lng: 37.5150, limit: 90, cooldown: 0 }
+    { name: 'Пост ДПС М-11 (Химки)', lat: 55.9102, lng: 37.4015, limit: 110, cooldown: 0 },
+    { name: 'Камера контроля М-11 (Тверь)', lat: 56.8120, lng: 35.8950, limit: 130, cooldown: 0 },
+    { name: 'Пост весового контроля М-4 «Дон»', lat: 54.9012, lng: 38.0750, limit: 110, cooldown: 0 },
+    { name: 'Пост ДПС М-1 «Беларусь»', lat: 55.5785, lng: 36.6950, limit: 110, cooldown: 0 },
+    { name: 'Камера потока М-7 «Волга»', lat: 55.7963, lng: 37.9680, limit: 100, cooldown: 0 },
+    { name: 'Пост ДПС Новорижское шоссе (Красногорск)', lat: 55.7950, lng: 37.2850, limit: 110, cooldown: 0 }
   ];
 
-  // Придорожные комплексы (АЗС + Кафе) вдоль трасс
+  // Придорожные комплексы (АЗС + Кафе)
   var ROADSIDE_HUBS = [
-    { name: 'АЗС и Кафе «Трасса М-11»', lat: 56.3550, lng: 36.6800 },
+    { name: 'АЗС и Кафе «Новорижская» (Красногорск)', lat: 55.8050, lng: 37.3100 },
+    { name: 'АЗС и Кафе «Трасса М-11» (Клин)', lat: 56.3550, lng: 36.6800 },
     { name: 'АЗС и Столовая «М-4 Дон»', lat: 54.2500, lng: 37.6500 },
     { name: 'АЗС и Кафе «М-1 Минское»', lat: 54.8200, lng: 32.1500 },
     { name: 'АЗС и Кафе «М-7 Волга»', lat: 56.1500, lng: 40.4800 },
@@ -60,43 +80,56 @@ window.KIKLAUD_WORLD = (function () {
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
-  function initMap(containerId, startLat, startLng, vehIcon, onMapClick) {
+  function setMapLayer(mode) {
+    if (!map || !TILE_LAYERS[mode]) return;
+    currentLayerMode = mode;
+    if (currentTileLayer) map.removeLayer(currentTileLayer);
+    currentTileLayer = L.tileLayer(TILE_LAYERS[mode].url, {
+      maxZoom: 20,
+      subdomains: ['mt0', 'mt1', 'mt2', 'mt3']
+    }).addTo(map);
+    return TILE_LAYERS[mode].name;
+  }
+
+  function cycleMapLayer() {
+    var order = ['hybrid', 'scheme', 'sat'];
+    var next = order[(order.indexOf(currentLayerMode) + 1) % order.length];
+    return setMapLayer(next);
+  }
+
+  function initMap(containerId, startLat, startLng, iconChar, onMapClick) {
     map = L.map(containerId, {
       center: [startLat, startLng],
-      zoom: 12,
+      zoom: 16, // Близкий масштаб, чтобы сразу видеть реальные дома, дворы и улицы
       zoomControl: false,
       attributionControl: false
     });
 
-    var tileUrl = 'https://' + '{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
-    L.tileLayer(tileUrl, { maxZoom: 18 }).addTo(map);
+    setMapLayer('hybrid');
 
-    // Маркеры городов СНГ
     CITIES.forEach(function (c) {
       L.circleMarker([c.lat, c.lng], {
-        radius: 6, color: '#38bdf8', fillColor: '#0284c7', fillOpacity: 0.85, weight: 2
+        radius: 6, color: '#38bdf8', fillColor: '#0284c7', fillOpacity: 0.9, weight: 2
       }).addTo(map).bindTooltip('🏙️ ' + c.name, { direction: 'top' });
     });
 
-    // Маркеры АЗС и Кафе
     ROADSIDE_HUBS.forEach(function (h) {
       L.circleMarker([h.lat, h.lng], {
-        radius: 5, color: '#facc15', fillColor: '#eab308', fillOpacity: 0.9, weight: 2
+        radius: 6, color: '#facc15', fillColor: '#eab308', fillOpacity: 0.95, weight: 2
       }).addTo(map).bindTooltip('⛽ ' + h.name, { direction: 'top' });
     });
 
-    // Маркеры постов ДПС и камер
     CHECKPOINTS.forEach(function (cp) {
       L.circleMarker([cp.lat, cp.lng], {
-        radius: 5, color: '#f43f5e', fillColor: '#e11d48', fillOpacity: 0.85, weight: 2
+        radius: 5, color: '#f43f5e', fillColor: '#e11d48', fillOpacity: 0.9, weight: 2
       }).addTo(map).bindTooltip('📸 ' + cp.name + ' (Лимит ' + cp.limit + ' км/ч)', { direction: 'top' });
     });
 
     var pIcon = L.divIcon({
       className: 'car-marker-icon',
-      html: '<div id="car-rot" style="transform:rotate(0deg);">' + vehIcon + '</div>',
-      iconSize: [30, 30],
-      iconAnchor: [15, 15]
+      html: '<div id="car-rot" style="transform:rotate(0deg);">' + iconChar + '</div>',
+      iconSize: [32, 32],
+      iconAnchor: [16, 16]
     });
     playerMarker = L.marker([startLat, startLng], { icon: pIcon }).addTo(map);
 
@@ -106,42 +139,42 @@ window.KIKLAUD_WORLD = (function () {
     return map;
   }
 
+  function setZoom(z) {
+    if (map) map.setZoom(z);
+  }
+
   function clearRoute() {
     if (routeLine && map) { map.removeLayer(routeLine); routeLine = null; }
     if (destMarker && map) { map.removeLayer(destMarker); destMarker = null; }
-    routeCoords = [];
   }
 
-  // Прокладка маршрута по реальным изгибам федеральных трасс через OSRM
-  function buildRealRoute(fromLat, fromLng, toLat, toLng, isGrey, callback) {
+  function buildRealRoute(fromLat, fromLng, toLat, toLng, isGrey, isFoot, callback) {
     clearRoute();
-    var color = isGrey ? '#fb7185' : '#38bdf8';
+    var color = isGrey ? '#fb7185' : (isFoot ? '#4ade80' : '#38bdf8');
+    var profile = isFoot ? 'foot' : 'driving';
 
     destMarker = L.circleMarker([toLat, toLng], {
-      radius: 11, color: color, fillColor: isGrey ? '#e11d48' : '#0284c7', fillOpacity: 0.75, weight: 3
+      radius: 10, color: color, fillColor: color, fillOpacity: 0.65, weight: 3
     }).addTo(map);
 
-    var osrmUrl = 'https://' + 'router.project-osrm.org/route/v1/driving/' +
+    var osrmUrl = 'https://project-osrm.org' + profile + '/' +
       fromLng + ',' + fromLat + ';' + toLng + ',' + toLat + '?overview=full&geometries=geojson';
 
     fetch(osrmUrl)
       .then(function (r) { return r.json(); })
       .then(function (data) {
         if (data && data.routes && data.routes[0]) {
-          var geom = data.routes[0].geometry.coordinates;
-          routeCoords = geom.map(function (pt) { return [pt[1], pt[0]]; });
-          routeLine = L.polyline(routeCoords, { color: color, weight: 5, opacity: 0.88 }).addTo(map);
-          var roadKm = Math.round(data.routes[0].distance / 1000);
-          if (callback) callback(roadKm);
+          var coords = data.routes[0].geometry.coordinates.map(function (pt) { return [pt[1], pt[0]]; });
+          routeLine = L.polyline(coords, { color: color, weight: 5, opacity: 0.9 }).addTo(map);
+          var km = data.routes[0].distance / 1000;
+          if (callback) callback(km);
         } else {
           throw new Error('No route');
         }
       })
       .catch(function () {
-        // Резервная линия, если сервер маршрутов временно недоступен
-        routeCoords = [[fromLat, fromLng], [toLat, toLng]];
-        routeLine = L.polyline(routeCoords, { color: color, weight: 4, dashArray: '8, 8' }).addTo(map);
-        if (callback) callback(Math.round(calcKm(fromLat, fromLng, toLat, toLng)));
+        routeLine = L.polyline([[fromLat, fromLng], [toLat, toLng]], { color: color, weight: 4, dashArray: '8, 8' }).addTo(map);
+        if (callback) callback(calcKm(fromLat, fromLng, toLat, toLng));
       });
   }
 
@@ -167,7 +200,7 @@ window.KIKLAUD_WORLD = (function () {
 
   function getNearbyHub(lat, lng) {
     for (var i = 0; i < ROADSIDE_HUBS.length; i++) {
-      if (calcKm(lat, lng, ROADSIDE_HUBS[i].lat, ROADSIDE_HUBS[i].lng) < 4.5) {
+      if (calcKm(lat, lng, ROADSIDE_HUBS[i].lat, ROADSIDE_HUBS[i].lng) < 3.5) {
         return ROADSIDE_HUBS[i];
       }
     }
@@ -178,7 +211,7 @@ window.KIKLAUD_WORLD = (function () {
     for (var i = 0; i < CHECKPOINTS.length; i++) {
       var cp = CHECKPOINTS[i];
       if (cp.cooldown > 0) cp.cooldown -= dt;
-      if (cp.cooldown <= 0 && calcKm(lat, lng, cp.lat, cp.lng) < 3.0) {
+      if (cp.cooldown <= 0 && calcKm(lat, lng, cp.lat, cp.lng) < 2.5) {
         if (speedKmh > cp.limit || isGreyJob) {
           cp.cooldown = 30;
           return cp;
@@ -192,6 +225,8 @@ window.KIKLAUD_WORLD = (function () {
     CITIES: CITIES,
     calcKm: calcKm,
     initMap: initMap,
+    cycleMapLayer: cycleMapLayer,
+    setZoom: setZoom,
     clearRoute: clearRoute,
     buildRealRoute: buildRealRoute,
     updatePlayer: updatePlayer,
@@ -200,3 +235,4 @@ window.KIKLAUD_WORLD = (function () {
     checkSpeedCheckpoints: checkSpeedCheckpoints
   };
 })();
+
