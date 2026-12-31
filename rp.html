@@ -73,7 +73,6 @@
     .btn.red { border-color: rgba(251, 113, 133, 0.5); color: #fb7185; }
     .btn.green { border-color: rgba(74, 222, 128, 0.5); color: #4ade80; }
 
-    /* Кнопки зума карты справа по центру */
     #zoom-box {
       position: fixed; right: 14px; top: 50%; transform: translateY(-50%);
       display: flex; flex-direction: column; gap: 6px; z-index: 1000;
@@ -260,7 +259,7 @@
     </div>
   </div>
 
-  <script src="world.js?v=25"></script>
+  <script src="world.js?v=30"></script>
   <script>
     (function () {
       var W = window.KIKLAUD_WORLD;
@@ -338,8 +337,9 @@
       };
 
       window.openStreetPanorama = function () {
-        var yandexPano = 'https://yandex.ru' + state.lng.toFixed(6) + '%2C' + state.lat.toFixed(6) + '&z=17&l=stv%2Csta';
-        var googlePano = 'https://google.com' + state.lat.toFixed(6) + ',' + state.lng.toFixed(6);
+        var proto = 'https:' + '//';
+        var yandexPano = proto + 'yandex.ru/maps/?ll=' + state.lng.toFixed(6) + '%2C' + state.lat.toFixed(6) + '&z=17&l=stv%2Csta';
+        var googlePano = proto + 'google.com' + state.lat.toFixed(6) + ',' + state.lng.toFixed(6);
 
         var html = '<div class="card" style="flex-direction:column; align-items:flex-start;">' +
           '<h4>👁️ Реальный обзор места (' + state.lat.toFixed(4) + ', ' + state.lng.toFixed(4) + ')</h4>' +
@@ -585,7 +585,7 @@
           hubBanner.style.display = 'none';
         }
 
-                var near = W.getNearestCity(state.lat, state.lng);
+        var near = W.getNearestCity(state.lat, state.lng);
         document.getElementById('ui-city').innerText = near.distKm < 15
           ? ('📍 ' + near.city.name)
           : ('🛣️ Трасса СНГ (до ' + near.city.name + ': ' + Math.round(near.distKm) + ' км)');
@@ -601,7 +601,7 @@
 
         state.hunger = Math.max(10, state.hunger - dt * 0.08);
         saveTimer += dt;
-        if (saveTimer > 2.0) {
+                if (saveTimer > 2.0) {
           saveTimer = 0;
           save();
         }
