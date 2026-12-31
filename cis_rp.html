@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kiklaud СНГ — Реальная Карта RP и Перевозок</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="https://unpkg.com" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { overflow: hidden; background: #090d16; color: #f8fafc; user-select: none; }
+
+    #map { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; background: #0b1120; }
+    /* Ночной фильтр для тайлов карты */
+    body.night-map .leaflet-tile-pane { filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(95%); }
+
+    /* ВЕРХНИЙ HUD */
+    #top-bar {
+      position: fixed; top: 12px; left: 12px; right: 12px;
+      display: flex; justify-content: space-between; align-items: flex-start;
+      pointer-events: none; z-index: 1000; gap: 10px;
+    }
+    .glass {
+      background: rgba(10, 15, 28, 0.9);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+      pointer-events: auto;
+    }
+
+    .left-col { display: flex; flex-direction: column; gap: 8px; max-width: 330px; }
+    .loc-card { padding: 10px 14px; }
+    .tag-row { display: flex; justify-content: space-between; align-items: center; }
+    .brand-tag { font-size: 11px; font-weight: 900; color: #38bdf8; letter-spacing: 0.8px; text-transform: uppercase; }
+    .rep-badge { font-size: 10px; font-weight: 700; color: #4ade80; }
+    .city-name { font-size: 15px; font-weight: 800; color: #f8fafc; margin-top: 3px; }
+    .job-sub { font-size: 11px; color: #cbd5e1; margin-top: 2px; }
+
+    .bars-row { display: flex; gap: 6px; margin-top: 8px; }
+    .pill {
+      flex: 1; background: rgba(15, 23, 42, 0.95); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 8px; padding: 4px 7px; font-size: 10px; font-weight: 700;
+      display: flex; justify-content: space-between;
+    }
+    .pill span { color: #94a3b8; }
+    .pill b { color: #4ade80; }
+    .pill.fuel b { color: #facc15; }
+
+    /* Навигатор активного рейса */
+    #nav-card {
+      display: none; padding: 10px 14px;
+      background: linear-gradient(135deg, rgba(2, 132, 199, 0.32), rgba(10, 15, 28, 0.95));
+      border-color: rgba(56, 189, 248, 0.55);
+    }
+    #nav-card.grey-job {
+      background: linear-gradient(135deg, rgba(225, 29, 72, 0.28), rgba(10, 15, 28, 0.95));
+      border-color: rgba(251, 113, 133, 0.55);
+    }
+    .nav-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .nav-title { font-size: 12px; font-weight: 800; color: #f8fafc; }
+    .nav-pay { font-size: 11px; color: #4ade80; font-weight: 700; margin-top: 2px; }
+    .nav-dist { font-size: 15px; font-weight: 900; color: #38bdf8; white-space: nowrap; }
+
+    /* Правая колонка */
+    .right-col { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+    .wallet-card { padding: 10px 16px; text-align: right; min-width: 195px; }
+    .money { font-size: 20px; font-weight: 900; color: #4ade80; }
+    .lvl-txt { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+
+    .toolbar { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; pointer-events: auto; }
+    .btn {
+      background: rgba(15, 23, 42, 0.94); border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #f8fafc; border-radius: 12px; padding: 8px 12px; font-size: 12px; font-weight: 700;
+      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .btn:hover { border-color: #38bdf8; background: #1e293b; }
+    .btn.gold { border-color: rgba(250, 204, 21, 0.5); color: #facc15; }
+    .btn.red { border-color: rgba(251, 113, 133, 0.5); color: #fb7185; }
+
+    /* НИЖНЯЯ ПРИБОРНАЯ ПАНЕЛЬ АВТО */
+    #dashboard {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+      z-index: 1000; padding: 10px 20px; display: flex; align-items: center; gap: 18px;
+      border-color: rgba(56, 189, 248, 0.45); white-space: nowrap;
+    }
+    .spd-block { text-align: center; }
+    .spd-num { font-size: 30px; font-weight: 900; color: #38bdf8; line-height: 1; }
+    .spd-unit { font-size: 9px; color: #94a3b8; letter-spacing: 1px; margin-top: 2px; }
+    .veh-info { border-left: 1px solid rgba(255,255,255,0.12); padding-left: 14px; }
+    .veh-name { font-size: 13px; font-weight: 800; color: #f8fafc; }
+    .veh-sub { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+    .cruise-btn {
+      background: #1e293b; border: 1px solid rgba(56, 189, 248, 0.4); color: #38bdf8;
+      border-radius: 10px; padding: 7px 11px; font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+    .cruise-btn.active { background: #0284c7; color: #fff; }
+
+    /* УПРАВЛЕНИЕ (РУЛЬ И ПЕДАЛИ ДЛЯ ТЕЛЕФОНА + ПОДСКАЗКА ДЛЯ ПК) */
+    #pc-hint {
+      position: fixed; bottom: 16px; left: 16px; z-index: 1000;
+      padding: 8px 12px; font-size: 11px; color: #cbd5e1; display: flex; gap: 10px;
+    }
+    #pc-hint b { color: #38bdf8; }
+
+    .touch-only { display: none; }
+    @media (pointer: coarse) {
+      .touch-only { display: flex; }
+      #pc-hint { display: none; }
+      #dashboard { bottom: 96px; padding: 8px 14px; gap: 12px; }
+    }
+
+    #steer-pad { position: fixed; bottom: 16px; left: 16px; gap: 10px; z-index: 1000; }
+    .ctrl {
+      width: 64px; height: 64px; border-radius: 18px; border: 2px solid rgba(255,255,255,0.22);
+      background: rgba(15, 23, 42, 0.92); color: #fff; font-size: 20px; font-weight: 900;
+      align-items: center; justify-content: center;
+    }
+    #pedal-pad { position: fixed; bottom: 16px; right: 16px; gap: 10px; align-items: flex-end; z-index: 1000; }
+    #btn-brake { background: rgba(220, 38, 38, 0.92); font-size: 12px; }
+    #btn-gas { background: rgba(22, 163, 74, 0.94); height: 74px; width: 68px; font-size: 13px; }
+
+    /* ПЛАНШЕТ KIKLAUD OS */
+    #modal {
+      display: none; position: fixed; inset: 0; background: rgba(4, 7, 15, 0.84);
+      backdrop-filter: blur(10px); align-items: center; justify-content: center; z-index: 2000; padding: 16px;
+    }
+    .modal-win {
+      background: #0b1120; border: 1px solid rgba(56, 189, 248, 0.4);
+      border-radius: 22px; width: 100%; max-width: 560px; max-height: 86vh;
+      display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 25px 70px rgba(0,0,0,0.85);
+    }
+    .modal-head { padding: 14px 18px; background: #131c31; display: flex; justify-content: space-between; align-items: center; }
+    .modal-head h3 { font-size: 16px; font-weight: 800; color: #f8fafc; }
+    .x-btn { background: none; border: none; color: #94a3b8; font-size: 26px; cursor: pointer; line-height: 1; }
+    .modal-body { padding: 16px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+
+    .card {
+      background: rgba(30, 41, 59, 0.78); border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 14px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    .card.grey { border-color: rgba(251, 113, 133, 0.35); background: rgba(45, 22, 34, 0.65); }
+    .card h4 { font-size: 14px; font-weight: 700; color: #f8fafc; }
+    .card p { font-size: 12px; color: #94a3b8; margin-top: 3px; }
+    .act-btn {
+      background: #2563eb; color: #fff; border: none; border-radius: 10px;
+      padding: 8px 14px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
+    }
+    .act-btn.green { background: #16a34a; }
+    .act-btn.gold { background: #eab308; color: #0f172a; }
+    .act-btn.red { background: #e11d48; }
+    .act-btn:disabled { background: #334155; color: #64748b; cursor: not-allowed; }
+
+    /* Маркер машины на карте */
+    .car-marker-icon {
+      width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
+      font-size: 20px; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.8));
+    }
+  </style>
+</head>
+<body class="night-map">
+  <div id="map"></div>
+
+  <!-- ВЕРХНИЙ HUD -->
+  <div id="top-bar">
+    <div class="left-col">
+      <div class="glass loc-card">
+        <div class="tag-row">
+          <span class="brand-tag">🚛 KIKLAUD СНГ • РЕАЛЬНАЯ КАРТА</span>
+          <span class="rep-badge" id="ui-rep">Репутация: 100%</span>
+        </div>
+        <div class="city-name" id="ui-city">📍 Москва (Садовое кольцо)</div>
+        <div class="job-sub" id="ui-status">Свободный водитель • Выберите рейс</div>
+        <div class="bars-row">
+          <div class="pill"><span>🍔 Сытость:</span> <b id="ui-hunger">100%</b></div>
+          <div class="pill fuel"><span>⛽ Бак:</span> <b id="ui-fuel">100%</b></div>
+        </div>
+      </div>
+
+      <div class="glass" id="nav-card">
+        <div class="nav-row">
+          <div>
+            <div class="nav-title" id="ui-nav-dest">Рейс: Москва → Тверь</div>
+            <div class="nav-pay" id="ui-nav-pay">Оплата: 12 500 ₽</div>
+          </div>
+          <div class="nav-dist" id="ui-nav-dist">165 км</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="right-col">
+      <div class="glass wallet-card">
+        <div class="money" id="ui-money">15 000 ₽</div>
+        <div class="lvl-txt" id="ui-lvl">Уровень 1 • Рейсов: 0</div>
+      </div>
+
+      <div class="toolbar">
+        <a href="index.html" class="btn gold">🏠 Хаб</a>
+        <button class="btn" onclick="openJobs(false)">📋 Биржа (Белая)</button>
+        <button class="btn red" onclick="openJobs(true)">🕵️ Серый нал</button>
+        <button class="btn" onclick="openGarage()">🚛 Гараж / Перекуп</button>
+        <button class="btn" onclick="openServices()">⛽ АЗС / Еда</button>
+        <button class="btn" onclick="toggleMapTheme()">🌗 Карта</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ПРИБОРНАЯ ПАНЕЛЬ -->
+  <div class="glass" id="dashboard">
+    <div class="spd-block">
+      <div class="spd-num" id="ui-speed">0</div>
+      <div class="spd-unit">КМ/Ч</div>
+    </div>
+    <div class="veh-info">
+      <div class="veh-name" id="ui-veh-name">Lada Vesta Столичная</div>
+      <div class="veh-sub" id="ui-veh-type">Легковой • Лимит трассы: 110 км/ч</div>
+    </div>
+    <button class="cruise-btn" id="btn-cruise" onclick="toggleCruise()">КРУИЗ</button>
+  </div>
+
+  <div class="glass" id="pc-hint">
+    <span><b>W / S</b> — Газ / Тормоз</span>
+    <span><b>A / D</b> — Поворот</span>
+    <span><b>C</b> — Круиз-контроль</span>
+    <span><b>Клик по карте</b> — Своя точка GPS</span>
+  </div>
+
+  <!-- СЕНСОРНОЕ УПРАВЛЕНИЕ -->
+  <div id="steer-pad" class="touch-only">
+    <button class="ctrl" id="btn-left">◀</button>
+    <button class="ctrl" id="btn-right">▶</button>
+  </div>
+
+  <div id="pedal-pad" class="touch-only">
+    <button class="ctrl" id="btn-brake">ТОРМ</button>
+    <button class="ctrl" id="btn-gas">ГАЗ</button>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО -->
+  <div id="modal">
+    <div class="modal-win">
+      <div class="modal-head">
+        <h3 id="modal-title">Биржа перевозок СНГ</h3>
+        <button class="x-btn" onclick="closeModal()">&times;</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com"></script>
+  <script>
+    (function () {
+      // --- 1. СОХРАНЕНИЕ И ЕДИНЫЙ КОШЕЛЁК ---
+      var defaultSave = {
+        money: 15000,
+        level: 1,
+        xp: 0,
+        karma: 100, // Официальная репутация (0..100)
+        fuel: 100,
+        hunger: 100,
+        lat: 55.7558, // Старт в центре Москвы
+        lng: 37.6173,
+        heading: 0,
+        ownedCisCars: ['vesta'],
+        activeCisCar: 'vesta',
+        stats: { jobsDone: 0 }
+      };
+
+      var state = Object.assign({}, defaultSave, JSON.parse(localStorage.getItem('kiklaud_rp_save') || '{}'));
+      if (!Array.isArray(state.ownedCisCars)) state.ownedCisCars = ['vesta'];
+      if (!state.activeCisCar) state.activeCisCar = 'vesta';
+      if (!state.stats) state.stats = { jobsDone: 0 };
+      if (typeof state.fuel !== 'number') state.fuel = 100;
+      if (typeof state.hunger !== 'number') state.hunger = 100;
+      if (typeof state.karma !== 'number') state.karma = 100;
+
+      // --- 2. РЕАЛЬНЫЕ ГОРОДА СНГ ---
+      var CITIES = [
+        { name: 'Москва', lat: 55.7558, lng: 37.6173 },
+        { name: 'Тверь', lat: 56.8587, lng: 35.9176 },
+        { name: 'Великий Новгород', lat: 58.5228, lng: 31.2698 },
+        { name: 'Санкт-Петербург', lat: 59.9343, lng: 30.3351 },
+        { name: 'Тула', lat: 54.1931, lng: 37.6173 },
+        { name: 'Воронеж', lat: 51.6608, lng: 39.2003 },
+        { name: 'Ростов-на-Дону', lat: 47.2357, lng: 39.7015 },
+        { name: 'Краснодар', lat: 45.0355, lng: 38.9753 },
+        { name: 'Владимир', lat: 56.1290, lng: 40.4066 },
+        { name: 'Нижний Новгород', lat: 56.3269, lng: 44.0059 },
+        { name: 'Казань', lat: 55.7961, lng: 49.1064 },
+        { name: 'Самара', lat: 53.1959, lng: 50.1002 },
+        { name: 'Екатеринбург', lat: 56.8389, lng: 60.6057 },
+        { name: 'Смоленск', lat: 54.7826, lng: 32.0453 },
+        { name: 'Минск', lat: 53.9006, lng: 27.5590 },
+        { name: 'Брест', lat: 52.0976, lng: 23.7341 },
+        { name: 'Астана', lat: 51.1694, lng: 71.4491 },
+        { name: 'Алматы', lat: 43.2389, lng: 76.8897 }
+      ];
+
+      // --- 3. АВТОПАРК (ОТ ЛЕГКОВЫХ ДО МАГИСТРАЛЬНЫХ ТЯГАЧЕЙ) ---
+      var VEHICLES = [
+        { id: 'vesta', name: 'Lada Vesta Столичная', cat: 'Легковой / Такси', price: 0, maxKmh: 165, accel: 48, icon: '🚗', payMult: 1.0 },
+        { id: 'gazelle', name: 'ГАЗель NEXT Фургон', cat: 'Коммерческий транспорт', price: 24000, maxKmh: 135, accel: 36, icon: '🚐', payMult: 1.45 },
+        { id: 'kia_k5', name: 'Kia K5 Комфорт+', cat: 'Бизнес-такси / Межгород', price: 42000, maxKmh: 210, accel: 62, icon: '🚕', payMult: 1.75 },
+        { id: 'kamaz', name: 'КАМАЗ-54901 Neo Фура', cat: 'Магистральный тягач', price: 85000, maxKmh: 125, accel: 28, icon: '🚛', payMult: 2.5 },
+        { id: 'bmw_m5', name: 'BMW M5 Competition', cat: 'Спорт-седан', price: 145000, maxKmh: 285, accel: 88, icon: '🏎️', payMult: 2.2 }
+      ];
+
+      function getActiveVeh() {
+        return VEHICLES.find(function (v) { return v.id === state.activeCisCar; }) || VEHICLES[0];
+      }
+
+      function save() {
+        localStorage.setItem('kiklaud_rp_save', JSON.stringify(state));
+        document.getElementById('ui-money').innerText = state.money.toLocaleString() + ' ₽';
+        document.getElementById('ui-lvl').innerText = 'Уровень ' + state.level + ' • Рейсов: ' + state.stats.jobsDone;
+        document.getElementById('ui-rep').innerText = 'Репутация: ' + Math.round(state.karma) + '%';
+        document.getElementById('ui-hunger').innerText = Math.round(state.hunger) + '%';
+        document.getElementById('ui-fuel').innerText = Math.round(state.fuel) + '%';
+
+        var v = getActiveVeh();
+        document.getElementById('ui-veh-name').innerText = v.name;
+        document.getElementById('ui-veh-type').innerText = v.cat + ' • Множитель: ×' + v.payMult;
+      }
+      save();
+
+      // --- 4. ИНИЦИАЛИЗАЦИЯ НАСТОЯЩЕЙ КАРТЫ СНГ ---
+      var map = L.map('map', {
+        center: [state.lat, state.lng],
+        zoom: 12,
+        zoomControl: false,
+        attributionControl: false
+      });
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 18
+      }).addTo(map);
+
+      // Маркер игрока
+      var playerIcon = L.divIcon({
+        className: 'car-marker-icon',
+        html: '<div id="car-rot" style="transform:rotate(0deg);">' + getActiveVeh().icon + '</div>',
+        iconSize: [28, 28],
+        iconAnchor: [14, 14]
+      });
+      var playerMarker = L.marker([state.lat, state.lng], { icon: playerIcon }).addTo(map);
+
+      // Маркеры всех городов СНГ на карте
+      CITIES.forEach(function (c) {
+        L.circleMarker([c.lat, c.lng], {
+          radius: 6, color: '#38bdf8', fillColor: '#0284c7', fillOpacity: 0.85, weight: 2
+        }).addTo(map).bindTooltip(c.name, { direction: 'top' });
+      });
+
+      window.toggleMapTheme = function () {
+        document.body.classList.toggle('night-map');
+      };
+
+      // --- 5. СИСТЕМА РЕЙСОВ (БЕЛАЯ БИРЖА И «СЕРЫЙ НАЛ») ---
+      var activeJob = null;
+      var routeLine = null;
+      var destMarker = null;
+
+      function calcKm(lat1, lng1, lat2, lng2) {
+        var R = 6371;
+        var dLat = (lat2 - lat1) * Math.PI / 180;
+        var dLng = (lng2 - lng1) * Math.PI / 180;
+        var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLng / 2) * Math.sin(dLng / 2);
+        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      }
+
+      window.openJobs = function (isGrey) {
+        var veh = getActiveVeh();
+        var nearby = CITIES.filter(function (c) {
+          var d = calcKm(state.lat, state.lng, c.lat, c.lng);
+          return d > 15 && d < 1800;
+        }).sort(function (a, b) {
+          return calcKm(state.lat, state.lng, a.lat, a.lng) - calcKm(state.lat, state.lng, b.lat, b.lng);
+        }).slice(0, 6);
+
+        var greyTypes = [
+          { title: 'Перевозка металла без накладных', mult: 1.75 },
+          { title: 'Частный извоз «Бомбила» (Нал)', mult: 1.55 },
+          { title: 'Срочный груз мимо весового контроля', mult: 1.95 }
+        ];
+        var whiteTypes = [
+          { title: 'Официальный груз ТК «Деловые Линии СНГ»', mult: 1.0 },
+          { title: 'Междугородний трансфер пассажиров', mult: 1.1 },
+          { title: 'Почтово-логистический экспресс', mult: 1.05 }
+        ];
+
+        var html = nearby.map(function (city, idx) {
+          var dist = Math.round(calcKm(state.lat, state.lng, city.lat, city.lng));
+          var jType = isGrey ? greyTypes[idx % greyTypes.length] : whiteTypes[idx % whiteTypes.length];
+          var pay = Math.round((2500 + dist * 65) * veh.payMult * jType.mult);
+
+          return '<div class="card ' + (isGrey ? 'grey' : '') + '">' +
+            '<div><h4>' + jType.title + ' → ' + city.name + '</h4>' +
+            '<p>Дистанция: ' + dist + ' км • ' + (isGrey ? '⚠️ Серый нал (риск штрафа)' : '✅ Официально (+репутация)') + '</p></div>' +
+            '<button class="act-btn ' + (isGrey ? 'red' : 'green') + '" onclick="acceptJob(\'' + city.name + '\',' + city.lat + ',' + city.lng + ',' + pay + ',' + isGrey + ')">' +
+            pay.toLocaleString() + ' ₽</button></div>';
+        }).join('');
+
+        openModal(isGrey ? '🕵️ Биржа подработок (Серый нал без оформления)' : '📋 Официальная биржа рейсов СНГ', html);
+      };
+
+      window.acceptJob = function (cityName, lat, lng, pay, isGrey) {
+        activeJob = { city: cityName, lat: lat, lng: lng, pay: pay, isGrey: isGrey };
+        if (routeLine) map.removeLayer(routeLine);
+        if (destMarker) map.removeLayer(destMarker);
+
+        destMarker = L.circleMarker([lat, lng], {
+          radius: 11, color: isGrey ? '#fb7185' : '#4ade80', fillColor: isGrey ? '#e11d48' : '#16a34a', fillOpacity: 0.7
+        }).addTo(map);
+
+        routeLine = L.polyline([[state.lat, state.lng], [lat, lng]], {
+          color: isGrey ? '#fb7185' : '#38bdf8', weight: 4, dashArray: '8, 8'
+        }).addTo(map);
+
+        var navCard = document.getElementById('nav-card');
+        navCard.style.display = 'block';
+        if (isGrey) navCard.classList.add('grey-job');
+        else navCard.classList.remove('grey-job');
+
+        document.getElementById('ui-nav-dest').innerText = (isGrey ? '🕵️ Серый рейс → ' : '🚛 Рейс → ') + cityName;
+        document.getElementById('ui-nav-pay').innerText = 'Оплата: ' + pay.toLocaleString() + ' ₽';
+        document.getElementById('ui-status').innerText = 'В пути в г. ' + cityName;
+        closeModal();
+      };
+
+      // Свободная точка GPS по клику на карту
+      map.on('click', function (e) {
+        if (activeJob) return;
+        if (routeLine) map.removeLayer(routeLine);
+        if (destMarker) map.removeLayer(destMarker);
+        destMarker = L.circleMarker(e.latlng, { radius: 8, color: '#facc15' }).addTo(map);
+        routeLine = L.polyline([[state.lat, state.lng], [e.latlng.lat, e.latlng.lng]], {
+          color: '#facc15', weight: 3, dashArray: '6, 6'
+        }).addTo(map);
+        document.getElementById('ui-status').innerText = '🧭 Точка GPS установлена на карте';
+      });
+
+      function finishJob() {
+        var job = activeJob;
+        activeJob = null;
+        if (routeLine) map.removeLayer(routeLine);
+        if (destMarker) map.removeLayer(destMarker);
+        document.getElementById('nav-card').style.display = 'none';
+        speedKmh = 0; cruiseOn = false;
+        document.getElementById('btn-cruise').classList.remove('active');
+
+        state.money += job.pay;
+        state.xp += job.isGrey ? 35 : 70;
+        state.stats.jobsDone += 1;
+        state.karma = Math.max(0, Math.min(100, state.karma + (job.isGrey ? -6 : 4)));
+        if (state.xp >= state.level * 100) { state.xp -= state.level * 100; state.level += 1; }
+        save();
+
+        var html = '<div class="card" style="flex-direction:column; align-items:flex-start;">' +
+          '<h4 style="color:#4ade80; font-size:17px;">Рейс в г. ' + job.city + ' завершён!</h4>' +
+          '<p>Получено: +' + job.pay.toLocaleString() + ' ₽ • Репутация: ' + Math.round(state.karma) + '%</p>' +
+          '<button class="act-btn green" style="width:100%; margin-top:10px;" onclick="closeModal(); openJobs(' + job.isGrey + ');">Взять новый рейс</button></div>';
+        openModal('Доставка выполнена', html);
+      }
+
+      // --- 6. ГАРАЖ, ПЕРЕКУП Б/У АВТО И АЗС/ЕДА ---
+      window.openGarage = function () {
+        var html = VEHICLES.map(function (v) {
+          var owned = state.ownedCisCars.includes(v.id);
+          var active = state.activeCisCar === v.id;
+          return '<div class="card"><div><h4>' + v.icon + ' ' + v.name + '</h4>' +
+            '<p>' + v.cat + ' • Макс: ' + v.maxKmh + ' км/ч • ' + (v.price === 0 ? 'В наличии' : v.price.toLocaleString() + ' ₽') + '</p></div>' +
+            '<button class="act-btn ' + (owned ? 'green' : 'gold') + '" onclick="buyOrSelectVeh(\'' + v.id + '\')">' +
+            (active ? 'Выбрано' : (owned ? 'Сесть' : 'Купить')) + '</button></div>';
+        }).join('');
+
+        // Сделка перекупа на авторынке
+        var buyPrice = 18000;
+        var sellPrice = 24500;
+        html += '<div class="card grey"><div><h4>🤝 Сделка Перекупа: Срочный выкуп Б/У авто</h4>' +
+          '<p>Выкупить авто по низу рынка за ' + buyPrice.toLocaleString() + ' ₽ и сразу перепродать за ' + sellPrice.toLocaleString() + ' ₽ (+6 500 ₽ прибыли)</p></div>' +
+          '<button class="act-btn gold" onclick="doPerekupDeal(' + buyPrice + ',' + sellPrice + ')">Сделка</button></div>';
+
+        openModal('🚛 Гараж и Авторынок СНГ', html);
+      };
+
+      window.buyOrSelectVeh = function (id) {
+        var v = VEHICLES.find(function (x) { return x.id === id; });
+        if (!v) return;
+        if (!state.ownedCisCars.includes(id)) {
+          if (state.money < v.price) return alert('Недостаточно средств!');
+          state.money -= v.price;
+          state.ownedCisCars.push(id);
+        }
+        state.activeCisCar = id;
+        var el = document.getElementById('car-rot');
+        if (el) el.innerText = v.icon;
+        save();
+        openGarage();
+      };
+
+      window.doPerekupDeal = function (buyP, sellP) {
+        if (state.money < buyP) return alert('Нужно минимум ' + buyP.toLocaleString() + ' ₽ для выкупа!');
+        state.money += (sellP - buyP);
+        state.karma = Math.max(0, state.karma - 2);
+        save();
+        openGarage();
+      };
+
+      window.openServices = function () {
+        var html =
+          '<div class="card"><div><h4>⛽ Заправить полный бак (100%)</h4><p>Сеть АЗС Трассы СНГ • Текущий остаток: ' + Math.round(state.fuel) + '%</p></div>' +
+          '<button class="act-btn gold" onclick="buyFuel()">1 500 ₽</button></div>' +
+          '<div class="card"><div><h4>🍲 Обед дальнобойщика в придорожном кафе</h4><p>Восстанавливает +100% сытости и бодрости</p></div>' +
+          '<button class="act-btn green" onclick="buyMeal()">650 ₽</button></div>';
+        openModal('⛽ Придорожный сервис и АЗС', html);
+      };
+
+      window.buyFuel = function () {
+        if (state.money < 1500) return alert('Недостаточно средств!');
+        state.money -= 1500; state.fuel = 100; save(); closeModal();
+      };
+
+      window.buyMeal = function () {
+        if (state.money < 650) return alert('Недостаточно средств!');
+        state.money -= 650; state.hunger = 100; save(); closeModal();
+      };
+
+      function openModal(title, html) {
+        document.getElementById('modal-title').innerText = title;
+        document.getElementById('modal-body').innerHTML = html;
+        document.getElementById('modal').style.display = 'flex';
+      }
+      window.closeModal = function () { document.getElementById('modal').style.display = 'none'; };
+
+      // --- 7. ФИЗИКА ДВИЖЕНИЯ ПО РЕАЛЬНЫМ КООРДИНАТАМ СНГ ---
+      var input = { left: false, right: false, gas: false, brake: false };
+      var speedKmh = 0;
+      var cruiseOn = false;
+
+      window.toggleCruise = function () {
+        cruiseOn = !cruiseOn;
+        document.getElementById('btn-cruise').classList.toggle('active', cruiseOn);
+      };
+
+      function bindBtn(id, key) {
+        var el = document.getElementById(id);
+        el.addEventListener('touchstart', function (e) { e.preventDefault(); input[key] = true; }, { passive: false });
+        el.addEventListener('touchend', function () { input[key] = false; });
+      }
+      bindBtn('btn-left', 'left'); bindBtn('btn-right', 'right');
+      bindBtn('btn-gas', 'gas'); bindBtn('btn-brake', 'brake');
+
+      window.addEventListener('keydown', function (e) {
+        if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = true;
+        if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = true;
+        if (e.code === 'KeyW' || e.code === 'ArrowUp') { input.gas = true; cruiseOn = false; document.getElementById('btn-cruise').classList.remove('active'); }
+        if (e.code === 'KeyS' || e.code === 'ArrowDown' || e.code === 'Space') { input.brake = true; cruiseOn = false; document.getElementById('btn-cruise').classList.remove('active'); }
+        if (e.code === 'KeyC') toggleCruise();
+      });
+      window.addEventListener('keyup', function (e) {
+        if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = false;
+        if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = false;
+        if (e.code === 'KeyW' || e.code === 'ArrowUp') input.gas = false;
+        if (e.code === 'KeyS' || e.code === 'ArrowDown' || e.code === 'Space') input.brake = false;
+      });
+
+      var lastTime = performance.now();
+      var saveTimer = 0;
+      var fineCooldown = 0;
+
+      function loop(now) {
+        requestAnimationFrame(loop);
+        var dt = Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+
+        var veh = getActiveVeh();
+        var maxSpd = state.fuel > 0 ? veh.maxKmh : 35;
+
+        if (input.gas) {
+          speedKmh = Math.min(maxSpd, speedKmh + veh.accel * dt);
+          if (state.fuel > 0) state.fuel = Math.max(0, state.fuel - dt * 0.18);
+        } else if (input.brake) {
+          speedKmh = Math.max(-35, speedKmh - veh.accel * 1.8 * dt);
+        } else if (cruiseOn && speedKmh > 10) {
+          if (state.fuel > 0) state.fuel = Math.max(0, state.fuel - dt * 0.12);
+        } else {
+          speedKmh *= Math.pow(0.45, dt);
+          if (Math.abs(speedKmh) < 0.5) speedKmh = 0;
+        }
+
+        if (Math.abs(speedKmh) > 1) {
+          var dir = speedKmh > 0 ? 1 : -1;
+          if (input.left) state.heading -= 85 * dt * dir;
+          if (input.right) state.heading += 85 * dt * dir;
+        }
+
+        // Масштабирование скорости для комфортной игры на карте СНГ (×32 к реальному времени)
+        var simKmh = speedKmh * 32;
+        var distKm = (simKmh / 3600) * dt;
+        var rad = state.heading * Math.PI / 180;
+
+        state.lat += (distKm / 111.32) * Math.cos(rad);
+        state.lng += (distKm / (111.32 * Math.cos(state.lat * Math.PI / 180))) * Math.sin(rad);
+
+        playerMarker.setLatLng([state.lat, state.lng]);
+        var rotEl = document.getElementById('car-rot');
+        if (rotEl) rotEl.style.transform = 'rotate(' + state.heading + 'deg)';
+        map.panTo([state.lat, state.lng], { animate: false });
+
+        document.getElementById('ui-speed').innerText = Math.round(Math.abs(speedKmh));
+
+        // Проверка штрафа за скорость на «сером» рейсе
+        if (fineCooldown > 0) fineCooldown -= dt;
+        if (activeJob && activeJob.isGrey && speedKmh > 125 && fineCooldown <= 0) {
+          fineCooldown = 25;
+          if (state.money >= 2500) state.money -= 2500;
+          state.karma = Math.max(0, state.karma - 5);
+          document.getElementById('ui-status').innerText = '📸 Камера на трассе! Штраф 2 500 ₽ (Серый рейс)';
+        }
+
+        // Обновление ближайшего города и дистанции рейса
+        var nearest = CITIES[0], minD = Infinity;
+        for (var i = 0; i < CITIES.length; i++) {
+          var d = calcKm(state.lat, state.lng, CITIES[i].lat, CITIES[i].lng);
+          if (d < minD) { minD = d; nearest = CITIES[i]; }
+        }
+        document.getElementById('ui-city').innerText = minD < 25
+          ? ('📍 г. ' + nearest.name)
+          : ('🛣️ Трасса СНГ (до г. ' + nearest.name + ': ' + Math.round(minD) + ' км)');
+
+        if (activeJob) {
+          var remKm = calcKm(state.lat, state.lng, activeJob.lat, activeJob.lng);
+          document.getElementById('ui-nav-dist').innerText = remKm >= 1
+            ? (remKm.toFixed(1) + ' км')
+            : (Math.round(remKm * 1000) + ' м');
+
+          if (routeLine) routeLine.setLatLngs([[state.lat, state.lng], [activeJob.lat, activeJob.lng]]);
+
+          if (remKm < 3.5) finishJob();
+        }
+
+        state.hunger = Math.max(10, state.hunger - dt * 0.08);
+        saveTimer += dt;
+        if (saveTimer > 2.0) {
+          saveTimer = 0;
+          save();
+        }
+      }
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
