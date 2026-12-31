@@ -1,14 +1,14 @@
 {
-  "name": "Kiklaud RP — Столичный симулятор",
+  "name": "Kiklaud RP — Симулятор жизни и перевозок СНГ",
   "short_name": "Kiklaud RP",
   "start_url": "./index.html",
-  "display": "fullscreen",
-  "orientation": "landscape",
+  "display": "standalone",
+  "orientation": "any",
   "background_color": "#090d16",
   "theme_color": "#090d16",
   "icons": [
     {
-      "src": "Icon.png",
+      "src": "icon.png",
       "sizes": "512x512",
       "type": "image/png"
     }
