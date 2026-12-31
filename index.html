@@ -1,22 +1,20 @@
-
 <!DOCTYPE html>
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Kiklaud RP — Столичная игровая экосистема</title>
+  <title>Kiklaud RP — Игровая экосистема СНГ</title>
   <link rel="manifest" href="manifest.json" />
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif; }
     body {
-      background: radial-gradient(circle at top right, #172554 0%, #090d16 48%, #05080f 100%);
+      background: radial-gradient(circle at top right, #172554 0%, #090d16 45%, #05080f 100%);
       color: #f8fafc; min-height: 100vh; padding-bottom: 40px;
     }
 
-    /* Шапка профиля */
     header {
       position: sticky; top: 0; z-index: 20;
-      background: rgba(9, 13, 22, 0.85); backdrop-filter: blur(14px);
+      background: rgba(9, 13, 22, 0.88); backdrop-filter: blur(14px);
       border-bottom: 1px solid rgba(255, 255, 255, 0.1);
       padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
     }
@@ -35,36 +33,34 @@
       border-radius: 12px; padding: 6px 12px; text-align: right;
     }
     .wallet-money { font-size: 15px; font-weight: 800; color: #4ade80; }
-    .wallet-sub { font-size: 10px; color: #cbd5e1; }
+    .wallet-sub { font-size: 10px; color: #94a3b8; }
 
-    .container { max-width: 960px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 18px; }
+    .container { max-width: 980px; margin: 0 auto; padding: 18px 16px; }
 
-    /* Полоса прогресса и репутации */
-    .profile-bar {
-      background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 16px; padding: 14px 16px; display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px;
+    .profile-card {
+      background: linear-gradient(135deg, rgba(30, 41, 59, 0.78), rgba(15, 23, 42, 0.92));
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 20px; padding: 16px; margin-bottom: 22px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px;
     }
+    .profile-stats { display: flex; gap: 18px; flex-wrap: wrap; }
     .stat-item span { display: block; font-size: 11px; color: #94a3b8; }
     .stat-item strong { font-size: 15px; color: #f8fafc; font-weight: 800; }
     .stat-item strong.accent { color: #facc15; }
 
-    /* Секции */
-    .sec-title { font-size: 15px; font-weight: 800; color: #e2e8f0; display: flex; justify-content: space-between; align-items: center; }
+    .sec-title { font-size: 15px; font-weight: 800; color: #e2e8f0; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
     .sec-title small { font-size: 11px; color: #64748b; font-weight: 500; }
 
-    /* Сетка игр / симуляторов */
     .games-grid {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px;
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px;
     }
     .game-card {
-      background: rgba(17, 24, 39, 0.85); border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 18px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
-      position: relative; overflow: hidden; transition: transform 0.15s ease, border-color 0.15s ease;
+      background: rgba(17, 24, 39, 0.88); border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 18px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between;
+      transition: transform 0.15s ease, border-color 0.15s ease;
     }
-    .game-card:active { transform: scale(0.98); }
-    .game-card.featured { border-color: rgba(56, 189, 248, 0.5); background: linear-gradient(145deg, rgba(14, 116, 144, 0.25), rgba(17, 24, 39, 0.92)); }
-    .game-card.soon { opacity: 0.72; }
+    .game-card:hover { transform: translateY(-2px); border-color: rgba(56, 189, 248, 0.45); }
+    .game-card.featured { border-color: rgba(56, 189, 248, 0.6); background: linear-gradient(145deg, rgba(14, 116, 144, 0.28), rgba(15, 23, 42, 0.94)); }
 
     .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
     .game-icon {
@@ -74,34 +70,21 @@
     .badge {
       font-size: 10px; font-weight: 800; padding: 4px 8px; border-radius: 99px; text-transform: uppercase;
     }
-    .badge.live { background: rgba(34, 197, 94, 0.2); color: #4ade80; border: 1px solid rgba(74, 222, 128, 0.35); }
-    .badge.wip { background: rgba(250, 204, 21, 0.18); color: #facc15; border: 1px solid rgba(250, 204, 21, 0.3); }
+    .badge.new { background: rgba(56, 189, 248, 0.25); color: #38bdf8; }
+    .badge.live { background: rgba(34, 197, 94, 0.2); color: #4ade80; }
 
     .game-info h3 { font-size: 16px; font-weight: 800; color: #f8fafc; margin-bottom: 4px; }
     .game-info p { font-size: 12px; color: #94a3b8; line-height: 1.4; }
 
     .play-btn {
-      width: 100%; padding: 11px; border: none; border-radius: 12px;
-      background: #2563eb; color: #fff; font-size: 13px; font-weight: 800;
-      cursor: pointer; text-align: center; text-decoration: none; display: block;
+      margin-top: 14px; display: block; text-align: center; text-decoration: none;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff;
+      font-weight: 800; font-size: 13px; padding: 11px; border-radius: 12px;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
     }
-    .play-btn.gold { background: linear-gradient(135deg, #facc15, #eab308); color: #0f172a; }
-    .play-btn.cyan { background: linear-gradient(135deg, #0284c7, #2563eb); }
-    .play-btn.disabled { background: #1e293b; color: #64748b; pointer-events: none; }
-
-    /* Пульс города (Слухи и бонус дня) */
-    .pulse-box {
-      background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(192, 132, 252, 0.3);
-      border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;
-    }
-    .pulse-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .pulse-text { font-size: 12px; color: #e2e8f0; }
-    .pulse-text b { color: #c084fc; }
-    .mini-btn {
-      background: #7e22ce; color: #fff; border: none; border-radius: 10px;
-      padding: 8px 12px; font-size: 11px; font-weight: 700; cursor: pointer;
-    }
-    .mini-btn:disabled { background: #334155; color: #94a3b8; }
+    .play-btn.gold { background: linear-gradient(135deg, #eab308, #ca8a04); color: #0f172a; }
+    .play-btn.purple { background: linear-gradient(135deg, #9333ea, #7e22ce); color: #fff; }
+    .play-btn.cyan { background: linear-gradient(135deg, #0284c7, #0369a1); color: #fff; }
   </style>
 </head>
 <body>
@@ -110,167 +93,151 @@
       <div class="logo-badge">K</div>
       <div class="logo-text">
         <h1>KIKLAUD RP</h1>
-        <p>Столичная игровая вселенная</p>
+        <p>Игровая экосистема СНГ</p>
       </div>
     </div>
     <div class="wallet-pill">
       <div class="wallet-money" id="hub-money">15 000 ₽</div>
-      <div class="wallet-sub">Единый счёт экосистемы</div>
+      <div class="wallet-sub" id="hub-lvl">Уровень 1 • Единый счёт</div>
     </div>
   </header>
 
   <main class="container">
-    <!-- Единый профиль игрока -->
-    <section class="profile-bar">
-      <div class="stat-item">
-        <span>Уровень гражданина</span>
-        <strong id="hub-lvl">1 ур. (0/100 XP)</strong>
+    <section class="profile-card">
+      <div class="profile-stats">
+        <div class="stat-item">
+          <span>Транспорт</span>
+          <strong id="hub-cars">1 ед.</strong>
+        </div>
+        <div class="stat-item">
+          <span>Выполнено рейсов</span>
+          <strong id="hub-jobs">0</strong>
+        </div>
+        <div class="stat-item">
+          <span>Репутация</span>
+          <strong class="accent" id="hub-rep">100%</strong>
+        </div>
       </div>
-      <div class="stat-item">
-        <span>Индекс репутации</span>
-        <strong class="accent" id="hub-karma">0 • Новичок</strong>
-      </div>
-      <div class="stat-item">
-        <span>Автопарк в гараже</span>
-        <strong id="hub-cars">1 авто</strong>
-      </div>
-      <div class="stat-item">
-        <span>Недвижимость и офисы</span>
-        <strong id="hub-realty">0 объектов</strong>
-      </div>
+      <button onclick="forceClearCache()" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#cbd5e1; border-radius:10px; padding:8px 12px; font-size:11px; font-weight:700; cursor:pointer;">
+        🔄 Обновить кэш игры
+      </button>
     </section>
 
-    <!-- Живой Пульс Мегаполиса -->
-    <section class="pulse-box">
-      <div class="pulse-row">
-        <div class="pulse-text" id="pulse-news">📡 <b>Пульс Города:</b> В Киклауд-Сити повышенный спрос на ночное такси и VIP-трансферы.</div>
-        <button class="mini-btn" id="btn-daily" onclick="claimDailyBonus()">🎁 Забрать бонус дня (+2 500 ₽)</button>
-      </div>
-    </section>
-
-    <!-- Витрина режимов и симуляторов -->
     <div class="sec-title">
-      <span>🎮 Режимы и симуляторы</span>
-      <small>Общий баланс и прогресс во всех играх</small>
+      <span>Режимы игровой вселенной</span>
+      <small>Единый кошелёк и прогресс</small>
     </div>
 
     <section class="games-grid">
-      <!-- 1. Открытый мир Kiklaud RP -->
+      <!-- 1. ГЛАВНЫЙ РЕЖИМ НА РЕАЛЬНОЙ КАРТЕ СНГ -->
       <article class="game-card featured">
         <div>
           <div class="card-top">
-            <div class="game-icon">🏙️</div>
-            <span class="badge live">Открытый мир</span>
+            <div class="game-icon">🗺️</div>
+            <span class="badge new">Новинка • Карта СНГ</span>
           </div>
           <div class="game-info" style="margin-top: 10px;">
-            <h3>Kiklaud RP: Мегаполис</h3>
-            <p>Большая карта на 5 городов в духе Москвы (Сити, Сев. Тушино, Ново-Стальск, Загородный Посад, Аэропорт). Квартиры, офисы, автосалон и навигатор в телефоне.</p>
+            <h3>Kiklaud СНГ: Дальнобой и Жизнь RP</h3>
+            <p>Реальная карта России, Беларуси и Казахстана! Официальные рейсы, «серый» нал без накладных, перекупство авто, АЗС и круиз-контроль.</p>
           </div>
         </div>
-        <a href="rp.html" class="play-btn cyan">Войти в Мегаполис →</a>
+        <a href="cis_rp.html" class="play-btn">Запустить карту СНГ →</a>
       </article>
 
-      <!-- 2. Симулятор Такси -->
+      <!-- 2. Ночной симулятор такси -->
       <article class="game-card">
         <div>
           <div class="card-top">
             <div class="game-icon">🚕</div>
-            <span class="badge live">Доступно</span>
+            <span class="badge live">Обновлено</span>
           </div>
           <div class="game-info" style="margin-top: 10px;">
             <h3>Kiklaud Taxi: Ночной Проспект</h3>
-            <p>Реалистичный симулятор таксиста с живым трафиком, радаром, секретными пассажирами, кармой вождения и таксопарком от Vesta до G-63.</p>
+            <p>3D-симулятор столичного такси с мокрым асфальтом RTX, навигатором с зумом, живым трафиком и тайными пассажирами.</p>
           </div>
         </div>
         <a href="taxi.html" class="play-btn gold">Выйти на смену →</a>
       </article>
 
-            <!-- 3. Симулятор Аэропорта -->
+      <!-- 3. Симулятор Аэропорта -->
       <article class="game-card">
         <div>
           <div class="card-top">
             <div class="game-icon">✈️</div>
-            <span class="badge live">Доступно</span>
+            <span class="badge live">Обновлено</span>
           </div>
           <div class="game-info" style="margin-top: 10px;">
             <h3>Аэропорт «Внуково-Киклауд»</h3>
-            <p>Управление перроном, VIP-трансферы от трапа самолёта, диспетчерская вышка, настройки графики RTX и взлёты лайнеров.</p>
+            <p>Работа на перроне международного аэропорта: сопровождение лайнеров Follow-Me, перронные шаттлы и VIP-трансферы.</p>
           </div>
         </div>
-        <a href="airport.html" class="play-btn">На перрон →</a>
+        <a href="airport.html" class="play-btn purple">Войти в Аэропорт →</a>
       </article>
 
-
-      <!-- 4. Симулятор Курьера и Автобусного депо -->
-      <article class="game-card soon">
+      <!-- 4. Автобусное депо №1 -->
+      <article class="game-card">
         <div>
           <div class="card-top">
             <div class="game-icon">🚌</div>
-            <span class="badge wip">В разработке</span>
+            <span class="badge live">Обновлено</span>
           </div>
           <div class="game-info" style="margin-top: 10px;">
-            <h3>МосГорТранс и Экспресс-Курьер</h3>
-            <p>Междугородние автобусные рейсы из депо Ново-Стальска по расписанию и скоростная доставка по дворам.</p>
+            <h3>МосГорТранс: Автобусное депо №1</h3>
+            <p>Маршруты по выделенной полосе «А», остановки с посадкой пассажиров, двухэтажные лайнеры и электробусы.</p>
           </div>
         </div>
-        <span class="play-btn disabled">Скоро открытие</span>
+        <a href="bus.html" class="play-btn cyan">Выйти на маршрут →</a>
+      </article>
+
+      <!-- 5. 3D Мегаполис (Классический режим) -->
+      <article class="game-card">
+        <div>
+          <div class="card-top">
+            <div class="game-icon">🏙️</div>
+            <span class="badge live">3D Мир</span>
+          </div>
+          <div class="game-info" style="margin-top: 10px;">
+            <h3>Kiklaud 3D-Мегаполис</h3>
+            <p>Прогулки пешком, 3D-интерьеры купленных квартир, тюнинг авто, смена дня/ночи и камеры скорости.</p>
+          </div>
+        </div>
+        <a href="rp.html" class="play-btn">Войти в 3D-город →</a>
       </article>
     </section>
   </main>
 
   <script>
     (function () {
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.getRegistrations().then(function (regs) {
-          regs.forEach(function (r) { r.update(); });
-        });
-      }
+      var save = JSON.parse(localStorage.getItem('kiklaud_rp_save') || '{}');
+      var money = typeof save.money === 'number' ? save.money : 15000;
+      var lvl = save.level || 1;
+      var cars = Array.isArray(save.ownedCisCars) ? save.ownedCisCars.length : 1;
+      var jobs = (save.stats && save.stats.jobsDone) ? save.stats.jobsDone : 0;
+      var rep = typeof save.karma === 'number' ? Math.round(save.karma) : 100;
 
-      var defaultSave = {
-        money: 15000,
-        level: 1,
-        xp: 0,
-        karma: 0,
-        ownedCars: ['lada_vesta'],
-        activeCarId: 'lada_vesta',
-        ownedRealty: [],
-        completedQuests: [],
-        claimedBp: [],
-        lastDaily: '',
-        stats: { jobsDone: 0 }
-      };
+      document.getElementById('hub-money').innerText = money.toLocaleString() + ' ₽';
+      document.getElementById('hub-lvl').innerText = 'Уровень ' + lvl + ' • Единый счёт';
+      document.getElementById('hub-cars').innerText = cars + ' ед.';
+      document.getElementById('hub-jobs').innerText = jobs;
+      document.getElementById('hub-rep').innerText = rep + '%';
 
-      var state = Object.assign({}, defaultSave, JSON.parse(localStorage.getItem('kiklaud_rp_save') || '{}'));
-      if (!Array.isArray(state.ownedCars)) state.ownedCars = ['lada_vesta'];
-      if (!Array.isArray(state.ownedRealty)) state.ownedRealty = [];
-
-      function renderHub() {
-        document.getElementById('hub-money').innerText = state.money.toLocaleString() + ' ₽';
-        document.getElementById('hub-lvl').innerText = state.level + ' ур. (' + state.xp + '/' + (state.level * 100) + ' XP)';
-        var kVal = state.karma || 0;
-        var kName = kVal >= 20 ? 'Легенда Столицы' : (kVal <= -15 ? 'Ночной Гонщик' : 'Гражданин');
-        document.getElementById('hub-karma').innerText = kVal + ' • ' + kName;
-        document.getElementById('hub-cars').innerText = state.ownedCars.length + ' авто';
-        document.getElementById('hub-realty').innerText = state.ownedRealty.length + ' объектов';
-
-        var today = new Date().toISOString().slice(0, 10);
-        var btnDaily = document.getElementById('btn-daily');
-        if (state.lastDaily === today) {
-          btnDaily.disabled = true;
-          btnDaily.innerText = '✅ Бонус сегодня получен';
+      window.forceClearCache = function () {
+        if ('caches' in window) {
+          caches.keys().then(function (names) {
+            for (var i = 0; i < names.length; i++) caches.delete(names[i]);
+          });
         }
-      }
-
-      window.claimDailyBonus = function () {
-        var today = new Date().toISOString().slice(0, 10);
-        if (state.lastDaily === today) return;
-        state.money += 2500;
-        state.lastDaily = today;
-        localStorage.setItem('kiklaud_rp_save', JSON.stringify(state));
-        renderHub();
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.getRegistrations().then(function (regs) {
+            for (var j = 0; j < regs.length; j++) regs[j].unregister();
+          });
+        }
+        setTimeout(function () { location.reload(true); }, 300);
       };
 
-      renderHub();
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js?v=12').catch(function () {});
+      }
     })();
   </script>
 </body>
