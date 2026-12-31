@@ -3,209 +3,190 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Автобусное депо №1 — Kiklaud RP</title>
+  <title>МосГорТранс и Межгород СНГ — Kiklaud RP</title>
   <link rel="manifest" href="manifest.json" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
     body { overflow: hidden; background: #070c16; color: #f8fafc; user-select: none; }
 
-    /* ВЕРХНИЙ HUD */
+    #map { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; background: #0b1120; }
+    body.night-map .leaflet-tile-pane { filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(95%); }
+
     #top-bar {
-      position: fixed; top: 14px; left: 14px; right: 14px;
+      position: fixed; top: 12px; left: 12px; right: 12px;
       display: flex; justify-content: space-between; align-items: flex-start;
-      pointer-events: none; z-index: 20; gap: 12px;
+      pointer-events: none; z-index: 1000; gap: 10px;
     }
-    .hud-panel {
-      background: rgba(10, 14, 24, 0.88);
+    .glass {
+      background: rgba(10, 15, 28, 0.92);
       backdrop-filter: blur(16px);
       border: 1px solid rgba(255, 255, 255, 0.14);
       border-radius: 16px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
       pointer-events: auto;
     }
 
-    .left-hud { display: flex; flex-direction: column; gap: 8px; max-width: 320px; }
-    .loc-box { padding: 10px 14px; }
-    .server-tag { font-size: 11px; font-weight: 900; letter-spacing: 0.8px; color: #38bdf8; text-transform: uppercase; }
-    .status-title { font-size: 13px; font-weight: 700; color: #f8fafc; margin-top: 3px; line-height: 1.3; }
-    .sub-line { font-size: 11px; color: #4ade80; margin-top: 3px; font-weight: 600; }
+    .left-col { display: flex; flex-direction: column; gap: 8px; max-width: 340px; }
+    .loc-card { padding: 10px 14px; }
+    .brand-tag { font-size: 11px; font-weight: 900; color: #38bdf8; letter-spacing: 0.8px; text-transform: uppercase; }
+    .status-txt { font-size: 14px; font-weight: 800; color: #f8fafc; margin-top: 3px; }
+    .pax-txt { font-size: 11px; color: #4ade80; font-weight: 700; margin-top: 3px; }
 
-    /* Плашка навигатора маршрута */
-    #gps-strip {
-      padding: 9px 14px;
-      background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(10, 14, 24, 0.92));
-      border-color: rgba(56, 189, 248, 0.45);
+    #nav-card {
+      padding: 10px 14px;
+      background: linear-gradient(135deg, rgba(2, 132, 199, 0.32), rgba(10, 15, 28, 0.95));
+      border-color: rgba(56, 189, 248, 0.55);
     }
-    .gps-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-    .gps-dest { font-size: 12px; font-weight: 700; color: #f8fafc; }
-    .gps-dist { font-size: 14px; font-weight: 900; color: #38bdf8; white-space: nowrap; }
+    .nav-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .nav-title { font-size: 12px; font-weight: 800; color: #f8fafc; }
+    .nav-sub { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+    .nav-dist { font-size: 15px; font-weight: 900; color: #38bdf8; white-space: nowrap; }
 
-    /* Правый блок: Кошелёк и кнопки */
-    .right-hud { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-    .wallet-box { padding: 10px 16px; text-align: right; min-width: 185px; }
-    .money-text { font-size: 20px; font-weight: 900; color: #4ade80; }
-    .player-meta { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+    .right-col { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+    .wallet-card { padding: 10px 16px; text-align: right; min-width: 190px; }
+    .money { font-size: 20px; font-weight: 900; color: #4ade80; }
+    .lvl-txt { font-size: 11px; color: #94a3b8; margin-top: 2px; }
 
     .toolbar { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; pointer-events: auto; }
-    .tool-btn {
-      background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(255, 255, 255, 0.16);
+    .btn {
+      background: rgba(15, 23, 42, 0.94); border: 1px solid rgba(255, 255, 255, 0.16);
       color: #f8fafc; border-radius: 12px; padding: 8px 12px; font-size: 12px; font-weight: 700;
       cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
     }
-    .tool-btn:hover { background: #1e293b; border-color: #38bdf8; }
-    .tool-btn.hub { border-color: rgba(250, 204, 21, 0.5); color: #facc15; }
+    .btn:hover { border-color: #38bdf8; background: #1e293b; }
+    .btn.gold { border-color: rgba(250, 204, 21, 0.5); color: #facc15; }
 
-    /* МИНИ-КАРТА МАРШРУТА С НАВИГАТОРОМ И ЗУМОМ */
-    #minimap-container {
-      position: fixed; bottom: 16px; left: 16px; z-index: 20;
-      width: 176px; height: 176px; border-radius: 22px;
-      background: rgba(10, 14, 24, 0.92); border: 2px solid rgba(56, 189, 248, 0.6);
-      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.75); overflow: hidden;
-    }
-    #radar { width: 100%; height: 100%; display: block; }
-    .map-controls { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; gap: 4px; }
-    .zoom-btn {
-      width: 24px; height: 24px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.22);
-      background: rgba(15, 23, 42, 0.88); color: #fff; font-weight: 900; font-size: 14px; cursor: pointer;
-    }
-    .map-label {
-      position: absolute; bottom: 6px; left: 8px; right: 8px;
-      background: rgba(9, 13, 22, 0.82); border-radius: 6px; padding: 2px 6px;
-      font-size: 10px; color: #38bdf8; font-weight: 700; text-align: center; pointer-events: none;
-    }
-
-    /* СПИДОМЕТР */
-    #speedo-panel {
-      position: fixed; bottom: 16px; right: 16px; z-index: 20;
-      padding: 12px 20px; text-align: right; min-width: 165px;
-      border-color: rgba(56, 189, 248, 0.45);
-    }
-    .speed-big { font-size: 32px; font-weight: 900; color: #38bdf8; line-height: 1; }
-    .speed-sub { font-size: 10px; color: #94a3b8; letter-spacing: 1px; margin-top: 2px; }
-    .car-title { font-size: 11px; color: #38bdf8; font-weight: 700; margin-top: 6px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 4px; }
-
-    /* БАННЕР ОСТАНОВКИ */
     #doors-banner {
-      display: none; position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%);
+      display: none; position: fixed; bottom: 88px; left: 50%; transform: translateX(-50%);
       background: linear-gradient(135deg, #0284c7, #2563eb); border: 2px solid #7dd3fc;
       padding: 11px 22px; border-radius: 99px; font-size: 13px; font-weight: 800; color: #fff;
-      box-shadow: 0 8px 25px rgba(2, 132, 199, 0.65); z-index: 25; cursor: pointer; white-space: nowrap;
+      box-shadow: 0 8px 25px rgba(2, 132, 199, 0.65); z-index: 1000; cursor: pointer; white-space: nowrap;
     }
 
+    #dashboard {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+      z-index: 1000; padding: 10px 20px; display: flex; align-items: center; gap: 18px;
+      border-color: rgba(56, 189, 248, 0.45); white-space: nowrap;
+    }
+    .spd-block { text-align: center; }
+    .spd-num { font-size: 30px; font-weight: 900; color: #38bdf8; line-height: 1; }
+    .spd-unit { font-size: 9px; color: #94a3b8; letter-spacing: 1px; margin-top: 2px; }
+    .veh-info { border-left: 1px solid rgba(255,255,255,0.12); padding-left: 14px; }
+    .veh-name { font-size: 13px; font-weight: 800; color: #f8fafc; }
+    .veh-sub { font-size: 11px; color: #38bdf8; margin-top: 2px; }
+
     #pc-hint {
-      position: fixed; bottom: 16px; left: 206px; z-index: 15;
-      background: rgba(10, 14, 24, 0.78); border: 1px solid rgba(255,255,255,0.1);
-      border-radius: 12px; padding: 8px 12px; font-size: 11px; color: #cbd5e1; display: flex; gap: 12px;
+      position: fixed; bottom: 16px; left: 16px; z-index: 1000;
+      padding: 8px 12px; font-size: 11px; color: #cbd5e1; display: flex; gap: 10px;
     }
     #pc-hint b { color: #38bdf8; }
 
-    /* СЕНСОРНОЕ УПРАВЛЕНИЕ ТОЛЬКО НА ТЕЛЕФОНАХ */
     .touch-only { display: none; }
     @media (pointer: coarse) {
       .touch-only { display: flex; }
       #pc-hint { display: none; }
-      #minimap-container { top: 105px; bottom: auto; left: 14px; width: 112px; height: 112px; border-radius: 50%; }
-      .map-label { display: none; }
-      #speedo-panel { bottom: 105px; right: 14px; padding: 8px 14px; min-width: 115px; }
-      #doors-banner { bottom: 165px; }
+      #dashboard { bottom: 96px; padding: 8px 14px; gap: 12px; }
+      #doors-banner { bottom: 162px; }
     }
 
-    #steer-pad { position: fixed; bottom: 18px; left: 18px; gap: 12px; z-index: 20; }
+    #steer-pad { position: fixed; bottom: 16px; left: 16px; gap: 10px; z-index: 1000; }
     .ctrl {
-      width: 66px; height: 66px; border-radius: 18px; border: 2px solid rgba(255,255,255,0.24);
-      background: rgba(15, 23, 42, 0.9); color: #fff; font-size: 22px; font-weight: 900;
+      width: 64px; height: 64px; border-radius: 18px; border: 2px solid rgba(255,255,255,0.22);
+      background: rgba(15, 23, 42, 0.92); color: #fff; font-size: 20px; font-weight: 900;
       align-items: center; justify-content: center;
     }
-    #pedal-pad { position: fixed; bottom: 18px; right: 18px; gap: 10px; align-items: flex-end; z-index: 20; }
-    #btn-brake { background: rgba(220, 38, 38, 0.9); font-size: 12px; }
-    #btn-gas { background: rgba(22, 163, 74, 0.92); height: 78px; width: 70px; font-size: 13px; }
+    #pedal-pad { position: fixed; bottom: 16px; right: 16px; gap: 10px; align-items: flex-end; z-index: 1000; }
+    #btn-brake { background: rgba(220, 38, 38, 0.92); font-size: 12px; }
+    #btn-gas { background: rgba(22, 163, 74, 0.94); height: 74px; width: 68px; font-size: 13px; }
 
-    /* МОДАЛЬНОЕ ОКНО */
     #modal {
-      display: none; position: fixed; inset: 0; background: rgba(3, 6, 14, 0.84);
-      backdrop-filter: blur(8px); align-items: center; justify-content: center; z-index: 40; padding: 16px;
+      display: none; position: fixed; inset: 0; background: rgba(4, 7, 15, 0.84);
+      backdrop-filter: blur(10px); align-items: center; justify-content: center; z-index: 2000; padding: 16px;
     }
-    .modal-card {
-      background: #0f172a; border: 1px solid rgba(56, 189, 248, 0.45);
-      border-radius: 20px; width: 100%; max-width: 480px; max-height: 85vh;
-      display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,0.85);
+    .modal-win {
+      background: #0b1120; border: 1px solid rgba(56, 189, 248, 0.4);
+      border-radius: 22px; width: 100%; max-width: 520px; max-height: 85vh;
+      display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 25px 70px rgba(0,0,0,0.85);
     }
-    .modal-head { padding: 14px 18px; background: #1e293b; display: flex; justify-content: space-between; align-items: center; }
+    .modal-head { padding: 14px 18px; background: #131c31; display: flex; justify-content: space-between; align-items: center; }
     .modal-head h3 { font-size: 16px; font-weight: 800; color: #38bdf8; }
     .x-btn { background: none; border: none; color: #94a3b8; font-size: 26px; cursor: pointer; line-height: 1; }
-    .modal-body { padding: 14px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
-    .list-item {
-      background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(255,255,255,0.1);
-      border-radius: 14px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    .modal-body { padding: 16px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+
+    .card {
+      background: rgba(30, 41, 59, 0.78); border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 14px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px;
     }
-    .list-item h4 { font-size: 14px; font-weight: 700; color: #f8fafc; }
-    .list-item p { font-size: 12px; color: #94a3b8; margin-top: 3px; }
+    .card h4 { font-size: 14px; font-weight: 700; color: #f8fafc; }
+    .card p { font-size: 12px; color: #94a3b8; margin-top: 3px; }
     .act-btn {
       background: #0284c7; color: #fff; border: none; border-radius: 10px;
-      padding: 9px 14px; font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap;
+      padding: 8px 14px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
     }
     .act-btn.green { background: #16a34a; }
-    .act-btn.gold { background: #facc15; color: #0f172a; }
+    .act-btn.gold { background: #eab308; color: #0f172a; }
+
+    .car-marker-icon {
+      width: 30px; height: 30px; display: flex; align-items: center; justify-content: center;
+      font-size: 22px; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.85));
+    }
   </style>
 </head>
-<body>
+<body class="night-map">
+  <div id="map"></div>
+
   <div id="top-bar">
-    <div class="left-hud">
-      <div class="hud-panel loc-box">
-        <span class="server-tag">🚌 МОСГОРТРАНС • ДЕПО №1</span>
-        <div class="status-title" id="ui-status">⏳ Выезд на линию...</div>
-        <div class="sub-line" id="ui-pax">Салон: 8 / 35 пасс.</div>
+    <div class="left-col">
+      <div class="glass loc-card">
+        <span class="brand-tag">🚌 МЕЖГОРОД СНГ • АВТОБУСНОЕ ДЕПО №1</span>
+        <div class="status-txt" id="ui-status">⏳ Подготовка автобуса...</div>
+        <div class="pax-txt" id="ui-pax">Салон: 12 / 42 пасс.</div>
       </div>
 
-      <div class="hud-panel" id="gps-strip">
-        <div class="gps-row">
+      <div class="glass" id="nav-card">
+        <div class="nav-row">
           <div>
-            <div style="font-size:10px; color:#94a3b8;">🧭 НАВИГАТОР МАРШРУТА №М1</div>
-            <div class="gps-dest" id="ui-stop-name">Метро «Киклауд-Сити»</div>
+            <div class="nav-title" id="ui-stop-name">Автовокзал «Дмитров»</div>
+            <div class="nav-sub" id="ui-route-info">Маршрут №310 Москва — Талдом</div>
           </div>
-          <div class="gps-dist" id="ui-gps-dist">—</div>
+          <div class="nav-dist" id="ui-gps-dist">—</div>
         </div>
       </div>
     </div>
 
-    <div class="right-hud">
-      <div class="hud-panel wallet-box">
-        <div class="money-text" id="ui-money">15 000 ₽</div>
-        <div class="player-meta" id="ui-lvl">Уровень 1 • Остановок: 0</div>
+    <div class="right-col">
+      <div class="glass wallet-card">
+        <div class="money" id="ui-money">15 000 ₽</div>
+        <div class="lvl-txt" id="ui-lvl">Уровень 1 • Остановок: 0</div>
       </div>
 
       <div class="toolbar">
-        <a href="index.html" class="tool-btn hub">🏠 Хаб</a>
-        <a href="rp.html" class="tool-btn">🏙️ В город</a>
-        <button class="tool-btn" onclick="openDepot()">🚍 Парк</button>
-        <button class="tool-btn" onclick="openSettings()">⚙️ Графика</button>
-        <button class="tool-btn" onclick="startRoute()">🗺️ Маршрут</button>
+        <a href="index.html" class="btn gold">🏠 Хаб</a>
+        <a href="rp.html" class="btn">🗺️ Карта СНГ</a>
+        <button class="btn" onclick="openDepot()">🚍 Парк</button>
+        <button class="btn" onclick="toggleMapTheme()">🌗 Карта</button>
+        <button class="btn" onclick="nextStop()">⏭️ Следующая</button>
       </div>
     </div>
   </div>
 
-  <!-- МИНИ-КАРТА МАРШРУТА С ЗУМОМ -->
-  <div id="minimap-container">
-    <canvas id="radar" width="220" height="220"></canvas>
-    <div class="map-controls">
-      <button class="zoom-btn" onclick="zoomRadar(1.3)">+</button>
-      <button class="zoom-btn" onclick="zoomRadar(0.75)">−</button>
+  <div id="doors-banner" onclick="serviceStop()">🚪 Нажмите E: Открыть двери на автовокзале</div>
+
+  <div class="glass" id="dashboard">
+    <div class="spd-block">
+      <div class="spd-num" id="ui-speed">0</div>
+      <div class="spd-unit">КМ/Ч</div>
     </div>
-    <div class="map-label" id="ui-ticket-badge">Билет: 95 ₽</div>
+    <div class="veh-info">
+      <div class="veh-name" id="ui-bus-name">ЛиАЗ-5292 Межгород</div>
+      <div class="veh-sub" id="ui-ticket-info">Билет: 180 ₽</div>
+    </div>
   </div>
 
-  <div id="doors-banner" onclick="serviceBusStop()">🚪 Нажмите E: Открыть двери и обилетить</div>
-
-  <div id="pc-hint">
-    <span><b>WASD / Стрелки</b> — Управление</span>
-    <span><b>Пробел</b> — Тормоз</span>
+  <div class="glass" id="pc-hint">
+    <span><b>W / S</b> — Газ / Тормоз</span>
+    <span><b>A / D</b> — Поворот</span>
     <span><b>E</b> — Открыть двери</span>
-  </div>
-
-  <div class="hud-panel" id="speedo-panel">
-    <div class="speed-big" id="ui-speed">0</div>
-    <div class="speed-sub">КМ/Ч</div>
-    <div class="car-title" id="ui-bus-name">ЛиАЗ-5292 Синий</div>
   </div>
 
   <div id="steer-pad" class="touch-only">
@@ -219,7 +200,7 @@
   </div>
 
   <div id="modal">
-    <div class="modal-card">
+    <div class="modal-win">
       <div class="modal-head">
         <h3 id="modal-title">Автобусное депо</h3>
         <button class="x-btn" onclick="closeModal()">&times;</button>
@@ -231,273 +212,116 @@
   <script>
     (function () {
       var statusEl = document.getElementById('ui-status');
-      var cdns = [
-        'https://' + 'cloudflare.com',
-        'https://' + 'cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js',
-        'https://' + 'unpkg.com'
-      ];
 
-      function loadThree(i) {
-        if (window.THREE) { initBusGame(); return; }
-        if (i >= cdns.length) { statusEl.innerText = '❌ Ошибка сети (Three.js)'; return; }
-        var s = document.createElement('script');
-        s.src = cdns[i];
-        s.onload = function () { window.THREE ? initBusGame() : loadThree(i + 1); };
-        s.onerror = function () { loadThree(i + 1); };
-        document.body.appendChild(s);
-      }
-      loadThree(0);
+      var css = document.createElement('link');
+      css.rel = 'stylesheet';
+      css.href = 'https://' + 'unpkg.com';
+      document.head.appendChild(css);
 
-      function initBusGame() {
+      var sLeaflet = document.createElement('script');
+      sLeaflet.src = 'https://' + 'unpkg.com';
+      sLeaflet.onload = function () {
+        var sWorld = document.createElement('script');
+        sWorld.src = 'world.js?v=16';
+        sWorld.onload = startBusSim;
+        sWorld.onerror = function () { statusEl.innerText = '❌ Ошибка world.js'; };
+        document.body.appendChild(sWorld);
+      };
+      sLeaflet.onerror = function () { statusEl.innerText = '❌ Нет сети'; };
+      document.body.appendChild(sLeaflet);
+
+      function startBusSim() {
+        var W = window.KIKLAUD_WORLD;
+
         var defaultSave = {
-          money: 15000, level: 1, xp: 0, karma: 0,
+          money: 15000, level: 1, xp: 0,
           ownedBuses: ['bus_liaz'], activeBusId: 'bus_liaz',
-          gfxQuality: 'ultra',
           stats: { jobsDone: 0 }
         };
         var state = Object.assign({}, defaultSave, JSON.parse(localStorage.getItem('kiklaud_rp_save') || '{}'));
-        if (!state.stats) state.stats = { jobsDone: 0 };
         if (!Array.isArray(state.ownedBuses)) state.ownedBuses = ['bus_liaz'];
         if (!state.activeBusId) state.activeBusId = 'bus_liaz';
-        if (!state.gfxQuality) state.gfxQuality = 'ultra';
+        if (!state.stats) state.stats = { jobsDone: 0 };
 
         var BUSES = [
-          { id: 'bus_liaz', name: 'ЛиАЗ-5292 Синий', price: 0, maxSpd: 44, accel: 20, color: 0x0284c7, cap: 35, ticket: 95, doubleDeck: false },
-          { id: 'bus_electro', name: 'Электробус КамАЗ-6282', price: 35000, maxSpd: 54, accel: 28, color: 0x1d4ed8, cap: 50, ticket: 140, doubleDeck: false },
-          { id: 'bus_express', name: 'Setra Экспресс VIP', price: 85000, maxSpd: 72, accel: 34, color: 0xfacc15, cap: 60, ticket: 220, doubleDeck: false },
-          { id: 'bus_double', name: 'Двухэтажный Лайнер', price: 150000, maxSpd: 58, accel: 24, color: 0xdc2626, cap: 95, ticket: 310, doubleDeck: true }
+          { id: 'bus_liaz', name: 'ЛиАЗ-5292 Пригородный', price: 0, maxKmh: 115, accel: 34, cap: 42, ticket: 180 },
+          { id: 'bus_electro', name: 'Электробус КамАЗ-6282', price: 35000, maxKmh: 125, accel: 42, cap: 55, ticket: 240 },
+          { id: 'bus_express', name: 'Setra Междугородний Экспресс', price: 85000, maxKmh: 155, accel: 50, cap: 62, ticket: 390 },
+          { id: 'bus_double', name: 'Двухэтажный Лайнер СНГ', price: 150000, maxKmh: 140, accel: 40, cap: 92, ticket: 520 }
         ];
 
-        var passengers = 8;
+        var STOPS = [
+          { name: 'Автовокзал «Савёловский» (Москва)', lat: 55.7942, lng: 37.5872 },
+          { name: 'Автостанция «Дмитров»', lat: 56.3439, lng: 37.5203 },
+          { name: 'Автостанция «Талдом»', lat: 56.7322, lng: 37.5289 },
+          { name: 'Автовокзал «Клин»', lat: 56.3317, lng: 36.7287 },
+          { name: 'Автовокзал «Тверь»', lat: 56.8587, lng: 35.9176 },
+          { name: 'Автовокзал «Серпухов»', lat: 54.9158, lng: 37.4111 },
+          { name: 'Автовокзал «Тула»', lat: 54.1931, lng: 37.6173 }
+        ];
+
+        var passengers = 12;
+        var lat = STOPS[0].lat;
+        var lng = STOPS[0].lng;
+        var heading = 0;
+        var stopIdx = 0;
+
+        function getBus() {
+          return BUSES.find(function (b) { return b.id === state.activeBusId; }) || BUSES[0];
+        }
 
         function save() {
           localStorage.setItem('kiklaud_rp_save', JSON.stringify(state));
+          var b = getBus();
           document.getElementById('ui-money').innerText = state.money.toLocaleString() + ' ₽';
           document.getElementById('ui-lvl').innerText = 'Уровень ' + state.level + ' • Остановок: ' + state.stats.jobsDone;
-          var curB = BUSES.find(function (b) { return b.id === state.activeBusId; }) || BUSES[0];
-          document.getElementById('ui-pax').innerText = 'Салон: ' + passengers + ' / ' + curB.cap + ' пасс.';
-          document.getElementById('ui-ticket-badge').innerText = 'Билет: ' + curB.ticket + ' ₽';
+          document.getElementById('ui-pax').innerText = 'Салон: ' + passengers + ' / ' + b.cap + ' пасс.';
+          document.getElementById('ui-bus-name').innerText = b.name;
+          document.getElementById('ui-ticket-info').innerText = 'Билет: ' + b.ticket + ' ₽';
         }
         save();
 
-        var scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x7aa8d4);
-        scene.fog = new THREE.FogExp2(0x7aa8d4, 0.00045);
+        W.initMap('map', lat, lng, '🚌', null);
+        window.toggleMapTheme = function () { document.body.classList.toggle('night-map'); };
 
-        var camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.3, 1400);
-        var renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.1;
-        document.body.appendChild(renderer.domElement);
-
-        scene.add(new THREE.HemisphereLight(0xf0f9ff, 0x1e293b, 0.95));
-        var sunLight = new THREE.DirectionalLight(0xfffbeb, 1.35);
-        sunLight.position.set(160, 260, 120);
-        sunLight.shadow.mapSize.set(2048, 2048);
-        var sd = 240;
-        sunLight.shadow.camera.left = -sd; sunLight.shadow.camera.right = sd;
-        sunLight.shadow.camera.top = sd; sunLight.shadow.camera.bottom = -sd;
-        sunLight.shadow.bias = -0.0004;
-        scene.add(sunLight);
-
-        var pmrem = new THREE.PMREMGenerator(renderer);
-        var envScene = new THREE.Scene();
-        envScene.background = new THREE.Color(0x93c5fd);
-        var envTex = pmrem.fromScene(envScene).texture;
-
-        function applyGraphicsQuality(q) {
-          state.gfxQuality = q;
-          if (q === 'low') {
-            renderer.setPixelRatio(1.0); renderer.shadowMap.enabled = false; camera.far = 650; scene.environment = null;
-          } else if (q === 'medium') {
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5)); renderer.shadowMap.enabled = true;
-            renderer.shadowMap.type = THREE.PCFShadowMap; sunLight.castShadow = true; camera.far = 1000; scene.environment = envTex;
-          } else {
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2.0)); renderer.shadowMap.enabled = true;
-            renderer.shadowMap.type = THREE.PCFSoftShadowMap; sunLight.castShadow = true; camera.far = 1500; scene.environment = envTex;
-          }
-          camera.updateProjectionMatrix();
-          save();
-        }
-        applyGraphicsQuality(state.gfxQuality);
-
-        function makeBusRoadTex() {
-          var c = document.createElement('canvas'); c.width = 256; c.height = 256;
-          var ctx = c.getContext('2d');
-          ctx.fillStyle = '#1e242d'; ctx.fillRect(0, 0, 256, 256);
-          ctx.fillStyle = '#facc15'; ctx.fillRect(126, 0, 4, 256);
-          ctx.fillStyle = '#ef4444'; ctx.fillRect(205, 0, 4, 256);
-          ctx.fillStyle = '#f8fafc'; ctx.fillRect(10, 0, 4, 256); ctx.fillRect(242, 0, 4, 256);
-          var t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 90); return t;
-        }
-
-        function makeFacadeTex(bg, win) {
-          var c = document.createElement('canvas'); c.width = 128; c.height = 128;
-          var ctx = c.getContext('2d');
-          ctx.fillStyle = bg; ctx.fillRect(0, 0, 128, 128);
-          for (var y = 8; y < 120; y += 16) {
-            for (var x = 8; x < 120; x += 16) {
-              ctx.fillStyle = Math.random() > 0.4 ? win : '#0f172a';
-              ctx.fillRect(x, y, 10, 10);
-            }
-          }
-          var t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
-        }
-
-        var ground = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), new THREE.MeshStandardMaterial({ color: 0x1e3528, roughness: 0.95 }));
-        ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-
-        var GRID = [-750, -500, -250, 0, 250, 500, 750];
-        var roadMat = new THREE.MeshStandardMaterial({ map: makeBusRoadTex(), roughness: 0.78 });
-        var colliders = [];
-
-        GRID.forEach(function (coord) {
-          var rH = new THREE.Mesh(new THREE.PlaneGeometry(1800, 24), roadMat);
-          rH.rotation.x = -Math.PI / 2; rH.rotation.z = Math.PI / 2; rH.position.set(0, 0.04, coord); rH.receiveShadow = true;
-          var rV = new THREE.Mesh(new THREE.PlaneGeometry(24, 1800), roadMat);
-          rV.rotation.x = -Math.PI / 2; rV.position.set(coord, 0.05, 0); rV.receiveShadow = true;
-          scene.add(rH, rV);
-        });
-
-        var matPanel = new THREE.MeshStandardMaterial({ map: makeFacadeTex('#475569', '#fef08a'), roughness: 0.8 });
-        var matCity = new THREE.MeshStandardMaterial({ map: makeFacadeTex('#0f172a', '#38bdf8'), roughness: 0.25, metalness: 0.7 });
-
-        for (var ix = 0; ix < GRID.length - 1; ix++) {
-          for (var iz = 0; iz < GRID.length - 1; iz++) {
-            var cx = (GRID[ix] + GRID[ix + 1]) / 2;
-            var cz = (GRID[iz] + GRID[iz + 1]) / 2;
-            var isCenter = Math.abs(cx) < 300 && Math.abs(cz) < 300;
-            var h = isCenter ? (55 + Math.random() * 65) : (24 + Math.random() * 28);
-            var w = 155, d = 155;
-            var b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), isCenter ? matCity : matPanel);
-            b.position.set(cx, h / 2, cz); b.castShadow = true; b.receiveShadow = true; scene.add(b);
-            colliders.push({ minX: cx - w / 2 - 1.5, maxX: cx + w / 2 + 1.5, minZ: cz - d / 2 - 1.5, maxZ: cz + d / 2 + 1.5 });
-          }
-        }
-
-        var playerBus = new THREE.Group();
-        var wheels = [];
-
-        function buildBusMesh() {
-          while (playerBus.children.length) playerBus.remove(playerBus.children[0]);
-          wheels = [];
-          var bData = BUSES.find(function (b) { return b.id === state.activeBusId; }) || BUSES[0];
-          document.getElementById('ui-bus-name').innerText = bData.name;
-
-          var w = 2.75;
-          var h = bData.doubleDeck ? 3.8 : 2.65;
-          var l = 9.4;
-
-          var paintMat = new THREE.MeshPhysicalMaterial({ color: bData.color, roughness: 0.2, metalness: 0.65, clearcoat: 1.0 });
-          var glassMat = new THREE.MeshPhysicalMaterial({ color: 0x090d16, roughness: 0.08, metalness: 0.9 });
-          var darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
-
-          var body = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), paintMat); body.position.y = h / 2 + 0.45; body.castShadow = true;
-          var windows = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, h * 0.46, l * 0.94), glassMat); windows.position.y = h * 0.65 + 0.45;
-          var windshield = new THREE.Mesh(new THREE.BoxGeometry(w * 0.9, h * 0.55, 0.1), glassMat); windshield.position.set(0, h * 0.62 + 0.45, l / 2 + 0.02);
-          var routeSign = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.35, 0.12), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-          routeSign.position.set(0, h + 0.25, l / 2 + 0.03);
-
-          [-1.0, 1.0].forEach(function (lx) {
-            var fl = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.22, 0.1), new THREE.MeshBasicMaterial({ color: 0xffffff })); fl.position.set(lx, 0.85, l / 2 + 0.03);
-            var rl = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.3, 0.1), new THREE.MeshBasicMaterial({ color: 0xef4444 })); rl.position.set(lx, 0.95, -l / 2 - 0.03);
-            playerBus.add(fl, rl);
+        window.nextStop = function () {
+          stopIdx = (stopIdx + 1) % STOPS.length;
+          var target = STOPS[stopIdx];
+          document.getElementById('ui-stop-name').innerText = target.name;
+          document.getElementById('ui-status').innerText = '🚌 Следуем на: ' + target.name;
+          W.buildRealRoute(lat, lng, target.lat, target.lng, false, function (km) {
+            document.getElementById('ui-route-info').innerText = 'По трассе до остановки: ~' + km + ' км';
           });
-
-          playerBus.add(body, windows, windshield, routeSign);
-
-          var wGeo = new THREE.CylinderGeometry(0.52, 0.52, 0.36, 14); wGeo.rotateZ(Math.PI / 2);
-          [[-1.36, 3.0], [1.36, 3.0], [-1.36, -2.5], [1.36, -2.5], [-1.36, -3.6], [1.36, -3.6]].forEach(function (p) {
-            var wm = new THREE.Mesh(wGeo, darkMat); wm.position.set(p[0], 0.52, p[1]); wm.castShadow = true; playerBus.add(wm); wheels.push(wm);
-          });
-          return bData;
-        }
-        var currentBus = buildBusMesh();
-        scene.add(playerBus);
-
-        var STOPS = [
-          { name: 'Автобусное депо №1', x: 0, z: 0 },
-          { name: 'Метро «Киклауд-Сити»', x: 250, z: 0 },
-          { name: 'Центральный Универмаг', x: 500, z: 250 },
-          { name: 'Бульвар Северное Тушино', x: 250, z: 500 },
-          { name: 'Парк Победы и Аллея', x: -250, z: 500 },
-          { name: 'Улица Ново-Стальская', x: -500, z: 250 },
-          { name: 'Площадь Вокзальная', x: -250, z: -250 },
-          { name: 'Проспект Авиаторов', x: 250, z: -500 }
-        ];
-
-        STOPS.forEach(function (st) {
-          var shelter = new THREE.Group();
-          var back = new THREE.Mesh(new THREE.BoxGeometry(6, 2.8, 0.2), new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.3 })); back.position.set(0, 1.4, 0);
-          var roof = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.2, 2.4), new THREE.MeshStandardMaterial({ color: 0x0f172a })); roof.position.set(0, 2.85, 0.8);
-          shelter.add(back, roof); shelter.position.set(st.x + 13.5, 0, st.z); scene.add(shelter);
-        });
-
-        var route = { active: false, stopIdx: 1, x: 250, z: 0, name: '' };
-        var stopMarker = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 5.5, 0.3, 24), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 }));
-        scene.add(stopMarker);
-
-        var arrow = new THREE.Mesh(new THREE.ConeGeometry(0.65, 1.5, 4), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
-        arrow.rotation.x = Math.PI / 2; scene.add(arrow);
-
-        window.startRoute = function () {
-          route.active = true;
-          route.stopIdx = (route.stopIdx + 1) % STOPS.length;
-          var st = STOPS[route.stopIdx];
-          route.x = st.x + 7.5; route.z = st.z; route.name = st.name;
-
-          stopMarker.position.set(route.x, 0.15, route.z); stopMarker.visible = true; arrow.visible = true;
-          document.getElementById('ui-stop-name').innerText = st.name;
-          document.getElementById('ui-status').innerText = '🚌 Следующая: ' + st.name;
         };
+        nextStop();
 
-        var atStop = false;
-        window.serviceBusStop = function () {
-          if (!atStop || Math.abs(busSpeed) > 3) return;
+        var nearStop = false;
+        window.serviceStop = function () {
+          if (!nearStop || Math.abs(speedKmh) > 8) return;
           document.getElementById('doors-banner').style.display = 'none';
 
-          var exited = Math.min(passengers, 4 + Math.floor(Math.random() * 8));
-          var entered = Math.min(currentBus.cap - (passengers - exited), 6 + Math.floor(Math.random() * 12));
-          passengers = passengers - exited + entered;
+          var b = getBus();
+          var outPax = Math.min(passengers, 5 + Math.floor(Math.random() * 10));
+          var inPax = Math.min(b.cap - (passengers - outPax), 8 + Math.floor(Math.random() * 14));
+          passengers = passengers - outPax + inPax;
 
-          var earned = entered * currentBus.ticket + 450;
-          state.money += earned; state.xp += 35; state.stats.jobsDone += 1;
+          var earned = inPax * b.ticket + 850;
+          state.money += earned;
+          state.xp += 45;
+          state.stats.jobsDone += 1;
           if (state.xp >= state.level * 100) { state.xp -= state.level * 100; state.level += 1; }
           save();
 
-          document.getElementById('ui-status').innerText = '✅ Вышло: ' + exited + ', вошло: ' + entered + ' (+' + earned + ' ₽)';
-          startRoute();
+          document.getElementById('ui-status').innerText = '✅ Вышло: ' + outPax + ', вошло: ' + inPax + ' (+' + earned.toLocaleString() + ' ₽)';
+          nextStop();
         };
-
-        function openModal(title, html) {
-          document.getElementById('modal-title').innerText = title;
-          document.getElementById('modal-body').innerHTML = html;
-          document.getElementById('modal').style.display = 'flex';
-        }
-        window.closeModal = function () { document.getElementById('modal').style.display = 'none'; };
-
-        window.openSettings = function () {
-          var levels = [
-            { id: 'low', name: 'Низкая (FPS)', desc: 'Без теней и отражений, обзор 650м.' },
-            { id: 'medium', name: 'Высокая', desc: 'Тени, PBR-отражения, обзор 1000м.' },
-            { id: 'ultra', name: 'Ультра RTX', desc: 'Мягкие тени 2048px, 2x сглаживание, обзор 1500м.' }
-          ];
-          var html = levels.map(function (l) {
-            var isCur = state.gfxQuality === l.id;
-            return '<div class="list-item"><div><h4>' + l.name + '</h4><p>' + l.desc + '</p></div>' +
-              '<button class="act-btn ' + (isCur ? 'green' : '') + '" onclick="setGfx(\'' + l.id + '\')">' + (isCur ? 'Активно' : 'Выбрать') + '</button></div>';
-          }).join('');
-          openModal('⚙️ Настройки графики', html);
-        };
-        window.setGfx = function (q) { applyGraphicsQuality(q); openSettings(); };
 
         window.openDepot = function () {
           var html = BUSES.map(function (b) {
             var owned = state.ownedBuses.includes(b.id);
             var active = state.activeBusId === b.id;
-            return '<div class="list-item"><div><h4>' + b.name + '</h4>' +
-              '<p>Мест: ' + b.cap + ' • Билет: ' + b.ticket + ' ₽ • ' + (b.price === 0 ? 'Бесплатно' : b.price.toLocaleString() + ' ₽') + '</p></div>' +
+            return '<div class="card"><div><h4>🚌 ' + b.name + '</h4>' +
+              '<p>Мест: ' + b.cap + ' • Билет: ' + b.ticket + ' ₽ • ' + (b.price === 0 ? 'В наличии' : b.price.toLocaleString() + ' ₽') + '</p></div>' +
               '<button class="act-btn ' + (owned ? 'green' : 'gold') + '" onclick="buyBus(\'' + b.id + '\')">' +
               (active ? 'На линии' : (owned ? 'Выбрать' : 'Купить')) + '</button></div>';
           }).join('');
@@ -509,25 +333,38 @@
           if (!b) return;
           if (!state.ownedBuses.includes(id)) {
             if (state.money < b.price) return alert('Недостаточно средств!');
-            state.money -= b.price; state.ownedBuses.push(id);
+            state.money -= b.price;
+            state.ownedBuses.push(id);
           }
-          state.activeBusId = id; currentBus = buildBusMesh(); save(); openDepot();
+          state.activeBusId = id;
+          save();
+          openDepot();
         };
 
+        function openModal(title, html) {
+          document.getElementById('modal-title').innerText = title;
+          document.getElementById('modal-body').innerHTML = html;
+          document.getElementById('modal').style.display = 'flex';
+        }
+        window.closeModal = function () { document.getElementById('modal').style.display = 'none'; };
+
         var input = { left: false, right: false, gas: false, brake: false };
+        var speedKmh = 0;
+
         function bindBtn(id, key) {
           var el = document.getElementById(id);
           el.addEventListener('touchstart', function (e) { e.preventDefault(); input[key] = true; }, { passive: false });
           el.addEventListener('touchend', function () { input[key] = false; });
         }
-        bindBtn('btn-left', 'left'); bindBtn('btn-right', 'right'); bindBtn('btn-gas', 'gas'); bindBtn('btn-brake', 'brake');
+        bindBtn('btn-left', 'left'); bindBtn('btn-right', 'right');
+        bindBtn('btn-gas', 'gas'); bindBtn('btn-brake', 'brake');
 
         window.addEventListener('keydown', function (e) {
           if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = true;
           if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = true;
           if (e.code === 'KeyW' || e.code === 'ArrowUp') input.gas = true;
           if (e.code === 'KeyS' || e.code === 'ArrowDown' || e.code === 'Space') input.brake = true;
-          if (e.code === 'KeyE') serviceBusStop();
+          if (e.code === 'KeyE') serviceStop();
         });
         window.addEventListener('keyup', function (e) {
           if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = false;
@@ -536,121 +373,48 @@
           if (e.code === 'KeyS' || e.code === 'ArrowDown' || e.code === 'Space') input.brake = false;
         });
 
-        var radarScale = 0.16;
-        window.zoomRadar = function (m) { radarScale = Math.max(0.06, Math.min(0.42, radarScale * m)); };
-        var radarCtx = document.getElementById('radar').getContext('2d');
+        var lastTime = performance.now();
+        function loop(now) {
+          requestAnimationFrame(loop);
+          var dt = Math.min((now - lastTime) / 1000, 0.05);
+          lastTime = now;
 
-        function drawRadar() {
-          radarCtx.fillStyle = '#070b14';
-          radarCtx.fillRect(0, 0, 220, 220);
-          var px = playerBus.position.x, pz = playerBus.position.z;
-
-          radarCtx.strokeStyle = '#334155';
-          radarCtx.lineWidth = Math.max(2, 24 * radarScale);
-          GRID.forEach(function (g) {
-            var sx = 110 + (g - px) * radarScale;
-            var sz = 110 + (g - pz) * radarScale;
-            radarCtx.beginPath(); radarCtx.moveTo(sx, 0); radarCtx.lineTo(sx, 220); radarCtx.stroke();
-            radarCtx.beginPath(); radarCtx.moveTo(0, sz); radarCtx.lineTo(220, sz); radarCtx.stroke();
-          });
-
-          // Все остановки маршрута на радаре
-          STOPS.forEach(function (st, idx) {
-            var sx = 110 + (st.x + 7.5 - px) * radarScale;
-            var sz = 110 + (st.z - pz) * radarScale;
-            if (sx > 0 && sx < 220 && sz > 0 && sz < 220) {
-              radarCtx.fillStyle = idx === route.stopIdx ? '#38bdf8' : '#64748b';
-              radarCtx.beginPath(); radarCtx.arc(sx, sz, idx === route.stopIdx ? 5.5 : 3, 0, Math.PI * 2); radarCtx.fill();
-            }
-          });
-
-          if (route.active) {
-            var rx = 110 + (route.x - px) * radarScale;
-            var rz = 110 + (route.z - pz) * radarScale;
-
-            radarCtx.strokeStyle = '#38bdf8';
-            radarCtx.lineWidth = 2.5;
-            radarCtx.setLineDash([5, 4]);
-            radarCtx.beginPath(); radarCtx.moveTo(110, 110); radarCtx.lineTo(rx, rz); radarCtx.stroke();
-            radarCtx.setLineDash([]);
-          }
-
-          radarCtx.save();
-          radarCtx.translate(110, 110);
-          radarCtx.rotate(-playerBus.rotation.y);
-          radarCtx.fillStyle = '#facc15';
-          radarCtx.beginPath(); radarCtx.moveTo(0, -7); radarCtx.lineTo(5, 6); radarCtx.lineTo(-5, 6); radarCtx.closePath(); radarCtx.fill();
-          radarCtx.restore();
-        }
-
-        var busSpeed = 0;
-        var clock = new THREE.Clock();
-        startRoute();
-
-        function animate() {
-          requestAnimationFrame(animate);
-          var dt = Math.min(clock.getDelta(), 0.05);
-
-          if (input.gas) busSpeed = Math.min(currentBus.maxSpd, busSpeed + currentBus.accel * dt);
-          else if (input.brake) busSpeed = Math.max(-18, busSpeed - currentBus.accel * 1.6 * dt);
+          var b = getBus();
+          if (input.gas) speedKmh = Math.min(b.maxKmh, speedKmh + b.accel * dt);
+          else if (input.brake) speedKmh = Math.max(-25, speedKmh - b.accel * 1.8 * dt);
           else {
-            busSpeed *= Math.pow(0.32, dt);
-            if (Math.abs(busSpeed) < 0.2) busSpeed = 0;
+            speedKmh *= Math.pow(0.42, dt);
+            if (Math.abs(speedKmh) < 0.5) speedKmh = 0;
           }
 
-          if (Math.abs(busSpeed) > 0.5) {
-            var dir = busSpeed > 0 ? 1 : -1;
-            if (input.left) playerBus.rotation.y += 1.75 * dt * dir;
-            if (input.right) playerBus.rotation.y -= 1.75 * dt * dir;
+          if (Math.abs(speedKmh) > 1) {
+            var dir = speedKmh > 0 ? 1 : -1;
+            if (input.left) heading -= 80 * dt * dir;
+            if (input.right) heading += 80 * dt * dir;
           }
 
-          var nx = playerBus.position.x + Math.sin(playerBus.rotation.y) * busSpeed * dt;
-          var nz = playerBus.position.z + Math.cos(playerBus.rotation.y) * busSpeed * dt;
+          var simKmh = speedKmh * 28;
+          var distKm = (simKmh / 3600) * dt;
+          var rad = heading * Math.PI / 180;
 
-          var hit = Math.abs(nx) > 850 || Math.abs(nz) > 850;
-          if (!hit) {
-            for (var i = 0; i < colliders.length; i++) {
-              var c = colliders[i];
-              if (nx > c.minX && nx < c.maxX && nz > c.minZ && nz < c.maxZ) { hit = true; break; }
-            }
-          }
+          lat += (distKm / 111.32) * Math.cos(rad);
+          lng += (distKm / (111.32 * Math.cos(lat * Math.PI / 180))) * Math.sin(rad);
 
-          if (!hit) { playerBus.position.x = nx; playerBus.position.z = nz; }
-          else { busSpeed = -busSpeed * 0.35; }
+          W.updatePlayer(lat, lng, heading);
+          document.getElementById('ui-speed').innerText = Math.round(Math.abs(speedKmh));
 
-          wheels.forEach(function (w) { w.rotation.x += busSpeed * dt * 1.5; });
+          var target = STOPS[stopIdx];
+          var remKm = W.calcKm(lat, lng, target.lat, target.lng);
+          document.getElementById('ui-gps-dist').innerText = remKm >= 1
+            ? (remKm.toFixed(1) + ' км')
+            : (Math.round(remKm * 1000) + ' м');
 
-          document.getElementById('ui-speed').innerText = Math.round(Math.abs(busSpeed) * 2.8);
-          if (route.active) {
-            arrow.position.set(playerBus.position.x, 4.5, playerBus.position.z);
-            arrow.lookAt(route.x, 4.5, route.z);
-            var dist = Math.round(Math.hypot(route.x - playerBus.position.x, route.z - playerBus.position.z));
-            document.getElementById('ui-gps-dist').innerText = dist + ' м';
-
-            atStop = dist < 9.5;
-            var doorsBtn = document.getElementById('doors-banner');
-            if (atStop && Math.abs(busSpeed) < 3) {
-              doorsBtn.style.display = 'block';
-            } else {
-              doorsBtn.style.display = 'none';
-            }
-          }
-
-          var camX = playerBus.position.x - Math.sin(playerBus.rotation.y) * 16.5;
-          var camZ = playerBus.position.z - Math.cos(playerBus.rotation.y) * 16.5;
-          camera.position.lerp(new THREE.Vector3(camX, 8.2, camZ), 0.14);
-          camera.lookAt(playerBus.position.x, 2.2, playerBus.position.z);
-
-          drawRadar();
-          renderer.render(scene, camera);
+          nearStop = remKm < 2.2;
+          var banner = document.getElementById('doors-banner');
+          if (nearStop && Math.abs(speedKmh) < 8) banner.style.display = 'block';
+          else banner.style.display = 'none';
         }
-        animate();
-
-        window.addEventListener('resize', function () {
-          camera.aspect = window.innerWidth / window.innerHeight;
-          camera.updateProjectionMatrix();
-          renderer.setSize(window.innerWidth, window.innerHeight);
-        });
+        requestAnimationFrame(loop);
       }
     })();
   </script>
