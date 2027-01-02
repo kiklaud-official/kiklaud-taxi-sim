@@ -232,10 +232,10 @@
       }
       function loadCity() {
         var sl = document.createElement('script');
-        sl.src = 'life3d.js?v=5';
+        sl.src = 'life3d.js?v=10';
         sl.onload = function () {
           var sc = document.createElement('script');
-          sc.src = 'city3d.js?v=20';
+          sc.src = 'city3d.js?v=25';
           sc.onload = function () { if (window.startCis3D) window.startCis3D(); };
           document.body.appendChild(sc);
         };
@@ -485,10 +485,13 @@
       var input = { left: false, right: false, gas: false, brake: false };
       function bindBtn(id, key) {
         var el = document.getElementById(id);
-        el.addEventListener('touchstart', function (e) { e.preventDefault(); input[key] = true; }, { passive: false 
-                  el.addEventListener('touchend', function () { input[key] = false; });
+        el.addEventListener('touchstart', function (e) { e.preventDefault(); input[key] = true; }, { passive: false });
+        el.addEventListener('touchend', function () { input[key] = false; });
       }
-      bindBtn('btn-left', 'left'); bindBtn('btn-right', 'right'); bindBtn('btn-gas', 'gas'); bindBtn('btn-brake', 'brake');
+            bindBtn('btn-left', 'left');
+      bindBtn('btn-right', 'right');
+      bindBtn('btn-gas', 'gas');
+      bindBtn('btn-brake', 'brake');
 
       window.addEventListener('keydown', function (e) {
         if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = true;
@@ -547,4 +550,3 @@
   </script>
 </body>
 </html>
-
