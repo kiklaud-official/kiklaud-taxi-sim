@@ -5,12 +5,10 @@ window.KIKLAUD_PANO = (function () {
   var lastFetchLng = 0;
   var loading = false;
 
-  // Поиск ближайшего реального уличного кадра по координатам через открытый API KartaView
   function updatePanoramaFrame(lat, lng, heading, callback) {
-    if (loading) return;
-    // Обновляем кадр каждые ~40 метров движения
+    if (loading || !window.KIKLAUD_WORLD) return;
     var movedKm = window.KIKLAUD_WORLD.calcKm(lat, lng, lastFetchLat, lastFetchLng);
-    if (movedKm < 0.04 && currentPhotoUrl) {
+    if (movedKm < 0.035 && currentPhotoUrl) {
       if (callback) callback(currentPhotoUrl);
       return;
     }
@@ -19,11 +17,11 @@ window.KIKLAUD_PANO = (function () {
     lastFetchLat = lat;
     lastFetchLng = lng;
 
-    var d = 0.004; // радиус ~400м
+    var d = 0.0045;
     var proto = 'https:' + '//';
     var host = ['api', '.openstreetcam', '.org/2.0/photo/'].join('');
     var url = proto + host + '?bbTopLeft=' + (lat + d) + ',' + (lng - d) +
-              '&bbBottomRight=' + (lat - d) + ',' + (lng + d) + '&ipp=10';
+              '&bbBottomRight=' + (lat - d) + ',' + (lng + d) + '&ipp=12';
 
     fetch(url)
       .then(function (r) { return r.json(); })
@@ -31,7 +29,6 @@ window.KIKLAUD_PANO = (function () {
         loading = false;
         if (res && res.result && res.result.data && res.result.data.length > 0) {
           var list = res.result.data;
-          // Выбираем фото, которое ближе всего по направлению движения (heading)
           var best = list[0];
           var bestDiff = 999;
           for (var i = 0; i < list.length; i++) {
