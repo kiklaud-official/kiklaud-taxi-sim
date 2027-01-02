@@ -131,3 +131,408 @@
     .act-btn.red { background: #e11d48; }
   </style>
 </head>
+<body>
+  <div id="world-3d" style="position:fixed; inset:0; z-index:1;"></div>
+
+  <div id="top-bar">
+    <div class="left-col">
+      <div class="glass loc-card">
+        <div class="tag-row">
+          <span class="brand-tag">🏙️ KIKLAUD СНГ • МЕГАПОЛИС RP</span>
+          <span class="rep-badge" id="ui-rep">Репутация: 100%</span>
+        </div>
+        <div class="city-name" id="ui-city">📍 г. Москва • Центральный округ</div>
+        <div class="job-sub" id="ui-status">Откройте Телефон [P] или заезжайте в здания</div>
+        <div class="bars-row">
+          <div class="pill"><span>🍔 Сытость:</span> <b id="ui-hunger">100%</b></div>
+          <div class="pill fuel"><span>⛽ Бак:</span> <b id="ui-fuel">100%</b></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="right-col">
+      <div class="glass wallet-card">
+        <div class="money" id="ui-money">15 000 ₽</div>
+        <div class="lvl-txt" id="ui-lvl">Уровень 1 • Рейсов: 0</div>
+      </div>
+      <div class="top-btns">
+        <button class="btn" onclick="togglePhone()">📱 Телефон [P]</button>
+        <a href="index.html" class="btn gold">🏠 В меню</a>
+      </div>
+    </div>
+  </div>
+
+  <div id="radar-wrap">
+    <canvas id="radar-canvas" width="138" height="138"></canvas>
+  </div>
+
+  <div id="hub-banner">🚪 Нажмите E или кликните: Войти в здание</div>
+
+  <div class="glass" id="dashboard">
+    <div class="spd-block">
+      <div class="spd-num" id="ui-speed">0</div>
+      <div class="spd-unit">КМ/Ч</div>
+    </div>
+    <div class="veh-info">
+      <div class="veh-name" id="ui-veh-name">Lada Vesta Столичная</div>
+      <div class="veh-sub" id="ui-veh-type">Авто • Множитель: ×1.0</div>
+    </div>
+    <button class="mode-btn" id="btn-walk" onclick="toggleWalkMode()">🚶 Выйти пешком</button>
+  </div>
+
+  <div class="glass" id="pc-hint">
+    <span><b>W/S</b> Газ/Тормоз</span>
+    <span><b>A/D</b> Руль</span>
+    <span><b>P</b> Телефон</span>
+    <span><b>E</b> Здание</span>
+    <span><b>F</b> Пешком</span>
+  </div>
+
+  <!-- СМАРТФОН ИГРОКА -->
+  <div id="phone-ui">
+    <div class="phone-head">
+      <h4 id="phone-title">📱 Смартфон Kiklaud</h4>
+      <button class="x-btn" onclick="togglePhone()">&times;</button>
+    </div>
+    <div class="phone-body" id="phone-body"></div>
+  </div>
+
+  <div id="steer-pad" class="touch-only">
+    <button class="ctrl" id="btn-left">◀</button>
+    <button class="ctrl" id="btn-right">▶</button>
+  </div>
+
+  <div id="pedal-pad" class="touch-only">
+    <button class="ctrl" id="btn-brake">ТОРМ</button>
+    <button class="ctrl" id="btn-gas">ГАЗ</button>
+  </div>
+
+  <div id="modal">
+    <div class="modal-win">
+      <div class="modal-head">
+        <h3 id="modal-title">Здание</h3>
+        <button class="x-btn" onclick="closeModal()">&times;</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var proto = 'https:' + '//';
+      var urls = [
+        proto + ['cdnjs', '.cloudflare', '.com/ajax/libs/three.js/r128/three.min.js'].join(''),
+        proto + ['cdn', '.jsdelivr', '.net/npm/three@0.128.0/build/three.min.js'].join('')
+      ];
+      function loadThree(idx) {
+        if (window.THREE) { loadCity(); return; }
+        if (idx >= urls.length) return;
+        var s = document.createElement('script');
+        s.src = urls[idx];
+        s.onload = function () { window.THREE ? loadCity() : loadThree(idx + 1); };
+        s.onerror = function () { loadThree(idx + 1); };
+        document.body.appendChild(s);
+      }
+      function loadCity() {
+        var sc = document.createElement('script');
+        sc.src = 'city3d.js?v=12';
+        sc.onload = function () { if (window.startCis3D) window.startCis3D(); };
+        document.body.appendChild(sc);
+      }
+      loadThree(0);
+    })();
+  </script>
+
+  <script>
+    window.startCis3D = function () {
+      var Engine = window.KIKLAUD_3D;
+      if (!Engine || !window.THREE) return;
+
+      Engine.init('world-3d');
+      var radarCanvas = document.getElementById('radar-canvas');
+
+      var defaultSave = {
+        money: 15000, level: 1, xp: 0, karma: 100, fuel: 100, hunger: 100,
+        ownedCisCars: ['vesta'], activeCisCar: 'vesta',
+        stats: { jobsDone: 0 }
+      };
+      var state = Object.assign({}, defaultSave, JSON.parse(localStorage.getItem('kiklaud_rp_save') || '{}'));
+      if (!Array.isArray(state.ownedCisCars)) state.ownedCisCars = ['vesta'];
+      if (!state.activeCisCar) state.activeCisCar = 'vesta';
+      if (!state.stats) state.stats = { jobsDone: 0 };
+
+      var VEHICLES = [
+        { id: 'vesta', name: 'Lada Vesta Столичная', cat: 'Легковой / Такси', price: 0, payMult: 1.0 },
+        { id: 'gazelle', name: 'ГАЗель NEXT Фургон', cat: 'Коммерческий транспорт', price: 24000, payMult: 1.45 },
+        { id: 'kia_k5', name: 'Kia K5 Комфорт+', cat: 'Бизнес-такси', price: 42000, payMult: 1.75 },
+        { id: 'kamaz', name: 'КАМАЗ-54901 Neo Фура', cat: 'Магистральный тягач', price: 85000, payMult: 2.5 }
+      ];
+
+      var onFoot = false;
+      var currentLocation = null;
+      var activeJob = null;
+      var taxiNavActive = false;
+
+      function getActiveVeh() { return VEHICLES.find(function (v) { return v.id === state.activeCisCar; }) || VEHICLES[0]; }
+
+      function save() {
+        localStorage.setItem('kiklaud_rp_save', JSON.stringify(state));
+        document.getElementById('ui-money').innerText = state.money.toLocaleString() + ' ₽';
+        document.getElementById('ui-lvl').innerText = 'Уровень ' + state.level + ' • Рейсов: ' + state.stats.jobsDone;
+        document.getElementById('ui-rep').innerText = 'Репутация: ' + Math.round(state.karma) + '%';
+        document.getElementById('ui-hunger').innerText = Math.round(state.hunger) + '%';
+        document.getElementById('ui-fuel').innerText = Math.round(state.fuel) + '%';
+        var v = getActiveVeh();
+        document.getElementById('ui-veh-name').innerText = onFoot ? 'Пешком по городу' : v.name;
+        document.getElementById('ui-veh-type').innerText = onFoot ? 'Входите в здания' : (v.cat + ' • ×' + v.payMult);
+      }
+      save();
+
+      window.toggleWalkMode = function () {
+        onFoot = !onFoot;
+        document.getElementById('btn-walk').innerText = onFoot ? '🚗 Сесть в авто' : '🚶 Выйти пешком';
+        save();
+      };
+
+      // СМАРТФОН ИГРОКА И ПРИЛОЖЕНИЯ (ТАКСИ С НАВИГАТОРОМ, ЗАКАЗЫ, ОБЪЕКТЫ)
+      window.togglePhone = function () {
+        var ph = document.getElementById('phone-ui');
+        if (ph.style.display === 'flex') {
+          ph.style.display = 'none';
+        } else {
+          ph.style.display = 'flex';
+          openPhoneHome();
+        }
+      };
+
+      window.openPhoneHome = function () {
+        document.getElementById('phone-title').innerText = '📱 Смартфон Kiklaud';
+        document.getElementById('phone-body').innerHTML =
+          '<div class="app-grid">' +
+          '<div class="app-tile" onclick="openAppTaxi()"><div class="app-ico">🚕</div><div class="app-lbl">Такси + GPS</div></div>' +
+          '<div class="app-tile" onclick="openAppJobs()"><div class="app-ico">📦</div><div class="app-lbl">Заказы / Биржа</div></div>' +
+          '<div class="app-tile" onclick="openAppMapPoints()"><div class="app-ico">🏢</div><div class="app-lbl">Здания города</div></div>' +
+          '<div class="app-tile" onclick="openAppBank()"><div class="app-ico">💳</div><div class="app-lbl">Киклауд Банк</div></div>' +
+          '</div>' +
+          (activeJob ? '<div class="card" style="margin-top:8px;"><div><h4>Активный заказ:</h4><p>' + activeJob.dest + ' (' + activeJob.pay.toLocaleString() + ' ₽)</p></div></div>' : '');
+      };
+
+      // Приложение Такси со встроенным навигатором
+      window.openAppTaxi = function () {
+        document.getElementById('phone-title').innerText = '🚕 Яндекс.Такси + Навигатор';
+        var locs = Engine.getLocations();
+        var html = '<button class="act-btn" style="width:100%;" onclick="openPhoneHome()">← Назад на экран</button>';
+        html += locs.map(function (l) {
+          var pay = Math.round((3200 + Math.abs(l.x) * 4 + Math.abs(l.z) * 3) * getActiveVeh().payMult);
+          return '<div class="card"><div><h4>Заказ до: ' + l.name + '</h4><p>Навигатор проложит линию на радаре</p></div>' +
+            '<button class="act-btn gold" onclick="startTaxiOrder(\'' + l.name + '\',' + l.x + ',' + l.z + ',' + pay + ')">' + pay.toLocaleString() + ' ₽</button></div>';
+        }).join('');
+        document.getElementById('phone-body').innerHTML = html;
+      };
+
+      window.startTaxiOrder = function (name, x, z, pay) {
+        activeJob = { dest: 'Такси → ' + name, pay: pay, isGrey: false, targetId: name };
+        taxiNavActive = true;
+        Engine.setNavTarget(x, z);
+        document.getElementById('ui-status').innerText = '🚕 Везём пассажира: ' + name + ' (Навигатор включён)';
+        document.getElementById('phone-ui').style.display = 'none';
+      };
+
+      window.openAppJobs = function () {
+        document.getElementById('phone-title').innerText = '📦 Биржа и Подработки';
+        var html = '<button class="act-btn" style="width:100%;" onclick="openPhoneHome()">← Назад</button>' +
+          '<div class="card"><div><h4>📋 Официальные рейсы</h4><p>Подъезжайте к Логистическому Терминалу</p></div>' +
+          '<button class="act-btn green" onclick="markBuilding(-48,-280,\'Логистический Терминал\')">Метка</button></div>' +
+          '<div class="card grey"><div><h4>🕵️ Серый нал (ВторЧерМет)</h4><p>Без оформления, высокая оплата</p></div>' +
+          '<button class="act-btn red" onclick="markBuilding(-320,-420,\'База ВторЧерМет\')">Метка</button></div>';
+        document.getElementById('phone-body').innerHTML = html;
+      };
+
+      window.openAppMapPoints = function () {
+        document.getElementById('phone-title').innerText = '🏢 Здания мегаполиса';
+        var locs = Engine.getLocations();
+        var html = '<button class="act-btn" style="width:100%;" onclick="openPhoneHome()">← Назад</button>';
+        html += locs.map(function (l) {
+          return '<div class="card"><div><h4>' + l.name + '</h4></div>' +
+            '<button class="act-btn green" onclick="markBuilding(' + l.x + ',' + l.z + ',\'' + l.name + '\')">На радар</button></div>';
+        }).join('');
+        document.getElementById('phone-body').innerHTML = html;
+      };
+
+      window.markBuilding = function (x, z, name) {
+        taxiNavActive = true;
+        Engine.setNavTarget(x, z);
+        document.getElementById('ui-status').innerText = '🧭 Метка на радаре: ' + name;
+        document.getElementById('phone-ui').style.display = 'none';
+      };
+
+      window.openAppBank = function () {
+        document.getElementById('phone-title').innerText = '💳 Киклауд Банк';
+        document.getElementById('phone-body').innerHTML =
+          '<button class="act-btn" style="width:100%;" onclick="openPhoneHome()">← Назад</button>' +
+          '<div class="card"><div><h4>Баланс счёта</h4><p style="color:#4ade80; font-size:16px; font-weight:800;">' + state.money.toLocaleString() + ' ₽</p></div></div>' +
+          '<div class="card"><div><h4>Репутация гражданина</h4><p>' + Math.round(state.karma) + '%</p></div></div>';
+      };
+
+      // Вход в физические здания на карте
+      function enterBuilding(loc) {
+        if (!loc) return;
+        if (loc.action === 'services') openServices();
+        if (loc.action === 'jobs_white') openJobs(false);
+        if (loc.action === 'jobs_grey') openJobs(true);
+        if (loc.action === 'garage') openGarage();
+        if (loc.action === 'cities') openCitiesMenu();
+        if (loc.action === 'taxi') openAppTaxi();
+      }
+
+      function openJobs(isGrey) {
+        var veh = getActiveVeh();
+        var routes = isGrey ? [
+          { dest: 'База «ВторЧерМет» (Вывоз цветмета без накладных)', base: 9800, tx: -320, tz: -420 },
+          { dest: 'АЗС «Южная» (Серый груз мимо контроля)', base: 14800, tx: -320, tz: 240 }
+        ] : [
+          { dest: 'Автосалон (Доставка запчастей ТК)', base: 7200, tx: 320, tz: -240 },
+          { dest: 'ЖК «Столичный» (Официальный груз)', base: 8600, tx: 320, tz: -580 }
+        ];
+
+        var html = routes.map(function (r) {
+          var pay = Math.round(r.base * veh.payMult);
+          return '<div class="card ' + (isGrey ? 'grey' : '') + '"><div><h4>' + r.dest + '</h4>' +
+            '<p>' + (isGrey ? '⚠️ Серый нал без оформления' : '✅ Официальная оплата (+репутация)') + '</p></div>' +
+            '<button class="act-btn ' + (isGrey ? 'red' : 'green') + '" onclick="acceptJob(\'' + r.dest + '\',' + pay + ',' + isGrey + ',' + r.tx + ',' + r.tz + ')">' +
+            pay.toLocaleString() + ' ₽</button></div>';
+        }).join('');
+        openModal(isGrey ? '🕵️ База «ВторЧерМет» — Серые заказы' : '📋 Логистический Терминал — Рейсы', html);
+      }
+
+      window.acceptJob = function (dest, pay, isGrey, tx, tz) {
+        activeJob = { dest: dest, pay: pay, isGrey: isGrey };
+        taxiNavActive = false; // Навигатор скрыт в обычных рейсах, включён только в такси
+        Engine.setNavTarget(tx, tz);
+        document.getElementById('ui-status').innerText = '📦 В пути: ' + dest + ' (' + pay.toLocaleString() + ' ₽)';
+        closeModal();
+      };
+
+      function openGarage() {
+        var html = VEHICLES.map(function (v) {
+          var owned = state.ownedCisCars.includes(v.id);
+          var active = state.activeCisCar === v.id;
+          return '<div class="card"><div><h4>' + v.name + '</h4><p>' + v.cat + ' • ' + (v.price === 0 ? 'В наличии' : v.price.toLocaleString() + ' ₽') + '</p></div>' +
+            '<button class="act-btn ' + (owned ? 'green' : 'gold') + '" onclick="buyVeh(\'' + v.id + '\')">' +
+            (active ? 'Выбрано' : (owned ? 'Сесть' : 'Купить')) + '</button></div>';
+        }).join('');
+        html += '<div class="card grey"><div><h4>🤝 Сделка Перекупа: Выкуп Б/У авто</h4><p>Вложить 18 000 ₽ и перепродать за 24 500 ₽ (+6 500 ₽)</p></div>' +
+          '<button class="act-btn gold" onclick="perekup()">Сделка</button></div>';
+        openModal('🚛 Автосалон и Перекуп', html);
+      }
+
+      window.buyVeh = function (id) {
+        var v = VEHICLES.find(function (x) { return x.id === id; });
+        if (!v) return;
+        if (!state.ownedCisCars.includes(id)) {
+          if (state.money < v.price) return alert('Недостаточно денег!');
+          state.money -= v.price; state.ownedCisCars.push(id);
+        }
+        state.activeCisCar = id; save(); openGarage();
+      };
+
+      window.perekup = function () {
+        if (state.money < 18000) return alert('Нужно 18 000 ₽!');
+        state.money += 6500; state.karma = Math.max(0, state.karma - 2); save(); openGarage();
+      };
+
+            function openServices() {
+        var html =
+          '<div class="card"><div><h4>⛽ Заправить полный бак (100%)</h4><p>АЗС «Киклауд-Нефть»</p></div>' +
+          '<button class="act-btn gold" onclick="buyFuel()">1 500 ₽</button></div>' +
+          '<div class="card"><div><h4>🍲 Обед в придорожном кафе</h4><p>Сытость 100%</p></div>' +
+          '<button class="act-btn green" onclick="buyMeal()">650 ₽</button></div>';
+        openModal('⛽ АЗС и Кафе', html);
+      }
+
+      window.buyFuel = function () { if (state.money < 1500) return alert('Нет денег!'); state.money -= 1500; state.fuel = 100; save(); closeModal(); };
+      window.buyMeal = function () { if (state.money < 650) return alert('Нет денег!'); state.money -= 650; state.hunger = 100; save(); closeModal(); };
+
+      function openCitiesMenu() {
+        var districts = [
+          { name: 'Москва • Центральный округ', x: 0, z: 0 },
+          { name: 'Промзона Север • ВторЧерМет', x: -280, z: -400 },
+          { name: 'Деловой Сити • Автосалон', x: 280, z: -240 },
+          { name: 'Южный район • Таксопарк', x: 0, z: 280 }
+        ];
+        var html = districts.map(function (d) {
+          return '<div class="card"><div><h4>🏙️ ' + d.name + '</h4><p>Быстрый переезд по мегаполису</p></div>' +
+            '<button class="act-btn green" onclick="moveDistrict(\'' + d.name + '\',' + d.x + ',' + d.z + ')">Переехать</button></div>';
+        }).join('');
+        openModal('🏢 ЖК «Столичный» — Выбор района', html);
+      }
+
+      window.moveDistrict = function (name, x, z) {
+        document.getElementById('ui-city').innerText = '📍 ' + name;
+        Engine.teleport(x, z);
+        closeModal();
+      };
+
+      function openModal(title, html) { document.getElementById('modal-title').innerText = title; document.getElementById('modal-body').innerHTML = html; document.getElementById('modal').style.display = 'flex'; }
+      window.closeModal = function () { document.getElementById('modal').style.display = 'none'; };
+
+      var input = { left: false, right: false, gas: false, brake: false };
+      function bindBtn(id, key) {
+        var el = document.getElementById(id);
+        el.addEventListener('touchstart', function (e) { e.preventDefault(); input[key] = true; }, { passive: false });
+        el.addEventListener('touchend', function () { input[key] = false; });
+      }
+      bindBtn('btn-left', 'left'); bindBtn('btn-right', 'right'); bindBtn('btn-gas', 'gas'); bindBtn('btn-brake', 'brake');
+
+      window.addEventListener('keydown', function (e) {
+        if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = true;
+        if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = true;
+        if (e.code === 'KeyW' || e.code === 'ArrowUp') input.gas = true;
+        if (e.code === 'KeyS' || e.code === 'ArrowDown' || e.code === 'Space') input.brake = true;
+        if (e.code === 'KeyF') toggleWalkMode();
+        if (e.code === 'KeyP') togglePhone();
+        if (e.code === 'KeyE' && currentLocation) enterBuilding(currentLocation);
+      });
+      window.addEventListener('keyup', function (e) {
+        if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = false;
+        if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = false;
+        if (e.code === 'KeyW' || e.code === 'ArrowUp') input.gas = false;
+        if (e.code === 'KeyS' || e.code === 'ArrowDown' || e.code === 'Space') input.brake = false;
+      });
+
+      var banner = document.getElementById('hub-banner');
+      banner.onclick = function () { if (currentLocation) enterBuilding(currentLocation); };
+
+      var lastTime = performance.now();
+      function loop(now) {
+        requestAnimationFrame(loop);
+        var dt = Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+
+        var kmh = Engine.update(dt, input, onFoot, radarCanvas, taxiNavActive, function (loc) {
+          currentLocation = loc;
+          if (loc) {
+            banner.style.display = 'block';
+            banner.innerText = '🚪 [E] Войти: ' + loc.name;
+            if (activeJob) {
+              state.money += activeJob.pay;
+              state.stats.jobsDone += 1;
+              state.karma = Math.max(0, Math.min(100, state.karma + (activeJob.isGrey ? -5 : 4)));
+              document.getElementById('ui-status').innerText = '✅ Заказ выполнен! +' + activeJob.pay.toLocaleString() + ' ₽';
+              activeJob = null;
+              taxiNavActive = false;
+              Engine.setNavTarget(null, null);
+              save();
+            }
+          } else {
+            banner.style.display = 'none';
+          }
+        });
+
+        document.getElementById('ui-speed').innerText = kmh;
+      }
+      requestAnimationFrame(loop);
+    };
+  </script>
+</body>
+</html>
