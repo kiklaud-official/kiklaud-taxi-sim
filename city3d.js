@@ -435,6 +435,11 @@ window.KIKLAUD_3D = (function () {
   function update(dt, input, isOnFoot, radarCanvas, showRouteLine, onNearLocation) {
     if (!scene) return 0;
 
+    if (window.KIKLAUD_INTERIOR && window.KIKLAUD_INTERIOR.isInside()) {
+      window.KIKLAUD_INTERIOR.update(dt, input, renderer, window.KIKLAUD_ON_INT_ZONE);
+      return 0;
+    }
+
     var maxSpd = isOnFoot ? 6.5 : 42;
     var accel = isOnFoot ? 18 : 17;
 
@@ -513,12 +518,18 @@ window.KIKLAUD_3D = (function () {
   function setNavTarget(x, z) { navTarget = (x !== null) ? { x: x, z: z } : null; }
   function teleport(x, z) { player.x = x; player.z = z; player.speed = 0; }
   function getLocations() { return LOCATIONS; }
+  function enterInterior(loc) { if (window.KIKLAUD_INTERIOR) window.KIKLAUD_INTERIOR.enter(loc); }
+  function exitInterior() { if (window.KIKLAUD_INTERIOR) window.KIKLAUD_INTERIOR.exit(); }
+  function isInsideInterior() { return !!(window.KIKLAUD_INTERIOR && window.KIKLAUD_INTERIOR.isInside()); }
 
   return {
     init: init,
     update: update,
     teleport: teleport,
     setNavTarget: setNavTarget,
-    getLocations: getLocations
+    getLocations: getLocations,
+    enterInterior: enterInterior,
+    exitInterior: exitInterior,
+    isInsideInterior: isInsideInterior
   };
 })();
