@@ -20,7 +20,7 @@
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65); pointer-events: auto;
     }
 
-    .left-col { display: flex; flex-direction: column; gap: 8px; width: 295px; max-width: 50vw; }
+    .left-col { display: flex; flex-direction: column; gap: 8px; width: 320px; max-width: 52vw; }
     .loc-card { padding: 10px 14px; }
     .tag-row { display: flex; justify-content: space-between; align-items: center; }
     .brand-tag { font-size: 10px; font-weight: 900; color: #38bdf8; letter-spacing: 0.6px; }
@@ -28,10 +28,10 @@
     .city-name { font-size: 14px; font-weight: 800; color: #f8fafc; margin-top: 3px; }
     .job-sub { font-size: 11px; color: #cbd5e1; margin-top: 2px; }
 
-    .bars-row { display: flex; gap: 6px; margin-top: 8px; }
+    .bars-row { display: flex; gap: 5px; margin-top: 8px; }
     .pill {
       flex: 1; background: rgba(15, 23, 42, 0.95); border: 1px solid rgba(255,255,255,0.1);
-      border-radius: 8px; padding: 4px 7px; font-size: 10px; font-weight: 700;
+      border-radius: 8px; padding: 4px 6px; font-size: 10px; font-weight: 700;
       display: flex; justify-content: space-between;
     }
     .pill span { color: #94a3b8; }
@@ -144,6 +144,7 @@
         <div class="bars-row">
           <div class="pill"><span>🍔 Сытость:</span> <b id="ui-hunger">100%</b></div>
           <div class="pill fuel"><span>⛽ Бак:</span> <b id="ui-fuel">100%</b></div>
+          <div class="pill"><span>🔧 Авто:</span> <b id="ui-hp">100%</b></div>
         </div>
       </div>
     </div>
@@ -231,15 +232,20 @@
         document.body.appendChild(s);
       }
       function loadCity() {
-        var sl = document.createElement('script');
-        sl.src = 'life3d.js?v=10';
-        sl.onload = function () {
-          var sc = document.createElement('script');
-          sc.src = 'city3d.js?v=25';
-          sc.onload = function () { if (window.startCis3D) window.startCis3D(); };
-          document.body.appendChild(sc);
+        var sp = document.createElement('script');
+        sp.src = 'physics3d.js?v=5';
+        sp.onload = function () {
+          var sl = document.createElement('script');
+          sl.src = 'life3d.js?v=12';
+          sl.onload = function () {
+            var sc = document.createElement('script');
+            sc.src = 'city3d.js?v=30';
+            sc.onload = function () { if (window.startCis3D) window.startCis3D(); };
+            document.body.appendChild(sc);
+          };
+          document.body.appendChild(sl);
         };
-        document.body.appendChild(sl);
+        document.body.appendChild(sp);
       }
       loadThree(0);
     })();
@@ -254,7 +260,7 @@
       var radarCanvas = document.getElementById('radar-canvas');
 
       var defaultSave = {
-        money: 15000, level: 1, xp: 0, karma: 100, fuel: 100, hunger: 100,
+        money: 15000, level: 1, xp: 0, karma: 100, fuel: 100, hunger: 100, carHp: 100,
         ownedCisCars: ['vesta'], activeCisCar: 'vesta',
         stats: { jobsDone: 0 }
       };
@@ -262,6 +268,7 @@
       if (!Array.isArray(state.ownedCisCars)) state.ownedCisCars = ['vesta'];
       if (!state.activeCisCar) state.activeCisCar = 'vesta';
       if (!state.stats) state.stats = { jobsDone: 0 };
+      if (typeof state.carHp !== 'number') state.carHp = 100;
 
       var VEHICLES = [
         { id: 'vesta', name: 'Lada Vesta Столичная', cat: 'Легковой / Такси', price: 0, payMult: 1.0 },
@@ -283,6 +290,7 @@
         document.getElementById('ui-lvl').innerText = 'Уровень ' + state.level + ' • Рейсов: ' + state.stats.jobsDone;
         document.getElementById('ui-hunger').innerText = Math.round(state.hunger) + '%';
         document.getElementById('ui-fuel').innerText = Math.round(state.fuel) + '%';
+        document.getElementById('ui-hp').innerText = Math.round(state.carHp) + '%';
         var v = getActiveVeh();
         document.getElementById('ui-veh-name').innerText = onFoot ? 'Пешком по городу' : v.name;
         document.getElementById('ui-veh-type').innerText = onFoot ? 'Входите в здания' : (v.cat + ' • ×' + v.payMult);
@@ -294,6 +302,12 @@
         if (state.money >= fine) state.money -= fine;
         state.karma = Math.max(0, state.karma - 5);
         document.getElementById('ui-status').innerText = '🚨 ' + reason + ' Штраф ' + fine.toLocaleString() + ' ₽';
+        save();
+      };
+
+      window.KIKLAUD_ON_CRASH = function (dmg, spd) {
+        state.carHp = Math.max(0, state.carHp - dmg);
+        document.getElementById('ui-status').innerText = '💥 ДТП на ' + spd + ' км/ч! Состояние авто −' + dmg + '% (Ремонт на АЗС/СТО)';
         save();
       };
 
@@ -439,7 +453,7 @@
           if (state.money < v.price) return alert('Недостаточно денег!');
           state.money -= v.price; state.ownedCisCars.push(id);
         }
-        state.activeCisCar = id; save(); openGarage();
+        state.activeCisCar = id; state.carHp = 100; save(); openGarage();
       };
 
       window.perekup = function () {
@@ -451,13 +465,34 @@
         var html =
           '<div class="card"><div><h4>⛽ Заправить полный бак (100%)</h4><p>АЗС «Киклауд-Нефть»</p></div>' +
           '<button class="act-btn gold" onclick="buyFuel()">1 500 ₽</button></div>' +
+          '<div class="card"><div><h4>🔧 Капитальный ремонт на СТО</h4><p>Восстановить кузов и двигатель до 100% (Сейчас: ' + Math.round(state.carHp) + '%)</p></div>' +
+          '<button class="act-btn" onclick="buyRepair()">2 200 ₽</button></div>' +
           '<div class="card"><div><h4>🍲 Обед в придорожном кафе</h4><p>Сытость 100%</p></div>' +
           '<button class="act-btn green" onclick="buyMeal()">650 ₽</button></div>';
-        openModal('⛽ АЗС и Кафе', html);
+        openModal('⛽ АЗС, СТО и Кафе', html);
       }
 
-      window.buyFuel = function () { if (state.money < 1500) return alert('Нет денег!'); state.money -= 1500; state.fuel = 100; save(); closeModal(); };
-      window.buyMeal = function () { if (state.money < 650) return alert('Нет денег!'); state.money -= 650; state.hunger = 100; save(); closeModal(); };
+            window.buyFuel = function () {
+        if (state.money < 1500) return alert('Нет денег!');
+        state.money -= 1500;
+        state.fuel = 100;
+        save();
+        closeModal();
+      };
+      window.buyRepair = function () {
+        if (state.money < 2200) return alert('Нет денег!');
+        state.money -= 2200;
+        state.carHp = 100;
+        save();
+        closeModal();
+      };
+      window.buyMeal = function () {
+        if (state.money < 650) return alert('Нет денег!');
+        state.money -= 650;
+        state.hunger = 100;
+        save();
+        closeModal();
+      };
 
       function openCitiesMenu() {
         var districts = [
@@ -479,8 +514,14 @@
         closeModal();
       };
 
-      function openModal(title, html) { document.getElementById('modal-title').innerText = title; document.getElementById('modal-body').innerHTML = html; document.getElementById('modal').style.display = 'flex'; }
-      window.closeModal = function () { document.getElementById('modal').style.display = 'none'; };
+      function openModal(title, html) {
+        document.getElementById('modal-title').innerText = title;
+        document.getElementById('modal-body').innerHTML = html;
+        document.getElementById('modal').style.display = 'flex';
+      }
+      window.closeModal = function () {
+        document.getElementById('modal').style.display = 'none';
+      };
 
       var input = { left: false, right: false, gas: false, brake: false };
       function bindBtn(id, key) {
@@ -488,7 +529,7 @@
         el.addEventListener('touchstart', function (e) { e.preventDefault(); input[key] = true; }, { passive: false });
         el.addEventListener('touchend', function () { input[key] = false; });
       }
-            bindBtn('btn-left', 'left');
+      bindBtn('btn-left', 'left');
       bindBtn('btn-right', 'right');
       bindBtn('btn-gas', 'gas');
       bindBtn('btn-brake', 'brake');
@@ -550,3 +591,4 @@
   </script>
 </body>
 </html>
+
