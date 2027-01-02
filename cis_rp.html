@@ -51,7 +51,6 @@
     }
     .btn.gold { border-color: rgba(250, 204, 21, 0.5); color: #facc15; }
 
-    /* Круглый GPS-радар в левом нижнем углу */
     #radar-wrap {
       position: fixed; bottom: 52px; left: 16px; width: 138px; height: 138px;
       border-radius: 50%; border: 3px solid rgba(56, 189, 248, 0.65);
@@ -84,7 +83,6 @@
     #pc-hint { position: fixed; bottom: 14px; left: 16px; z-index: 1000; padding: 6px 10px; font-size: 10px; color: #cbd5e1; display: flex; gap: 8px; }
     #pc-hint b { color: #38bdf8; }
 
-    /* Смартфон игрока справа */
     #phone-ui {
       display: none; position: fixed; right: 18px; bottom: 20px; width: 310px; height: 500px;
       background: #090d16; border: 3px solid #334155; border-radius: 32px;
@@ -139,7 +137,7 @@
       <div class="glass loc-card">
         <div class="tag-row">
           <span class="brand-tag">🏙️ KIKLAUD СНГ • МЕГАПОЛИС RP</span>
-          <span class="rep-badge" id="ui-rep">Репутация: 100%</span>
+          <span class="rep-badge" id="ui-rep">🕒 10:30 • Реп: 100%</span>
         </div>
         <div class="city-name" id="ui-city">📍 г. Москва • Центральный округ</div>
         <div class="job-sub" id="ui-status">Откройте Телефон [P] или заезжайте в здания</div>
@@ -188,7 +186,6 @@
     <span><b>F</b> Пешком</span>
   </div>
 
-  <!-- СМАРТФОН ИГРОКА -->
   <div id="phone-ui">
     <div class="phone-head">
       <h4 id="phone-title">📱 Смартфон Kiklaud</h4>
@@ -234,10 +231,15 @@
         document.body.appendChild(s);
       }
       function loadCity() {
-        var sc = document.createElement('script');
-        sc.src = 'city3d.js?v=12';
-        sc.onload = function () { if (window.startCis3D) window.startCis3D(); };
-        document.body.appendChild(sc);
+        var sl = document.createElement('script');
+        sl.src = 'life3d.js?v=5';
+        sl.onload = function () {
+          var sc = document.createElement('script');
+          sc.src = 'city3d.js?v=20';
+          sc.onload = function () { if (window.startCis3D) window.startCis3D(); };
+          document.body.appendChild(sc);
+        };
+        document.body.appendChild(sl);
       }
       loadThree(0);
     })();
@@ -279,7 +281,6 @@
         localStorage.setItem('kiklaud_rp_save', JSON.stringify(state));
         document.getElementById('ui-money').innerText = state.money.toLocaleString() + ' ₽';
         document.getElementById('ui-lvl').innerText = 'Уровень ' + state.level + ' • Рейсов: ' + state.stats.jobsDone;
-        document.getElementById('ui-rep').innerText = 'Репутация: ' + Math.round(state.karma) + '%';
         document.getElementById('ui-hunger').innerText = Math.round(state.hunger) + '%';
         document.getElementById('ui-fuel').innerText = Math.round(state.fuel) + '%';
         var v = getActiveVeh();
@@ -288,13 +289,20 @@
       }
       save();
 
+      window.KIKLAUD_ON_POLICE = function (reason) {
+        var fine = (activeJob && activeJob.isGrey) ? 3500 : 1500;
+        if (state.money >= fine) state.money -= fine;
+        state.karma = Math.max(0, state.karma - 5);
+        document.getElementById('ui-status').innerText = '🚨 ' + reason + ' Штраф ' + fine.toLocaleString() + ' ₽';
+        save();
+      };
+
       window.toggleWalkMode = function () {
         onFoot = !onFoot;
         document.getElementById('btn-walk').innerText = onFoot ? '🚗 Сесть в авто' : '🚶 Выйти пешком';
         save();
       };
 
-      // СМАРТФОН ИГРОКА И ПРИЛОЖЕНИЯ (ТАКСИ С НАВИГАТОРОМ, ЗАКАЗЫ, ОБЪЕКТЫ)
       window.togglePhone = function () {
         var ph = document.getElementById('phone-ui');
         if (ph.style.display === 'flex') {
@@ -317,7 +325,6 @@
           (activeJob ? '<div class="card" style="margin-top:8px;"><div><h4>Активный заказ:</h4><p>' + activeJob.dest + ' (' + activeJob.pay.toLocaleString() + ' ₽)</p></div></div>' : '');
       };
 
-      // Приложение Такси со встроенным навигатором
       window.openAppTaxi = function () {
         document.getElementById('phone-title').innerText = '🚕 Яндекс.Такси + Навигатор';
         var locs = Engine.getLocations();
@@ -331,7 +338,7 @@
       };
 
       window.startTaxiOrder = function (name, x, z, pay) {
-        activeJob = { dest: 'Такси → ' + name, pay: pay, isGrey: false, targetId: name };
+        activeJob = { dest: 'Такси → ' + name, pay: pay, isGrey: false };
         taxiNavActive = true;
         Engine.setNavTarget(x, z);
         document.getElementById('ui-status').innerText = '🚕 Везём пассажира: ' + name + ' (Навигатор включён)';
@@ -374,7 +381,6 @@
           '<div class="card"><div><h4>Репутация гражданина</h4><p>' + Math.round(state.karma) + '%</p></div></div>';
       };
 
-      // Вход в физические здания на карте
       function enterBuilding(loc) {
         if (!loc) return;
         if (loc.action === 'services') openServices();
@@ -407,7 +413,7 @@
 
       window.acceptJob = function (dest, pay, isGrey, tx, tz) {
         activeJob = { dest: dest, pay: pay, isGrey: isGrey };
-        taxiNavActive = false; // Навигатор скрыт в обычных рейсах, включён только в такси
+        taxiNavActive = false;
         Engine.setNavTarget(tx, tz);
         document.getElementById('ui-status').innerText = '📦 В пути: ' + dest + ' (' + pay.toLocaleString() + ' ₽)';
         closeModal();
@@ -441,7 +447,7 @@
         state.money += 6500; state.karma = Math.max(0, state.karma - 2); save(); openGarage();
       };
 
-            function openServices() {
+      function openServices() {
         var html =
           '<div class="card"><div><h4>⛽ Заправить полный бак (100%)</h4><p>АЗС «Киклауд-Нефть»</p></div>' +
           '<button class="act-btn gold" onclick="buyFuel()">1 500 ₽</button></div>' +
@@ -479,8 +485,8 @@
       var input = { left: false, right: false, gas: false, brake: false };
       function bindBtn(id, key) {
         var el = document.getElementById(id);
-        el.addEventListener('touchstart', function (e) { e.preventDefault(); input[key] = true; }, { passive: false });
-        el.addEventListener('touchend', function () { input[key] = false; });
+        el.addEventListener('touchstart', function (e) { e.preventDefault(); input[key] = true; }, { passive: false 
+                  el.addEventListener('touchend', function () { input[key] = false; });
       }
       bindBtn('btn-left', 'left'); bindBtn('btn-right', 'right'); bindBtn('btn-gas', 'gas'); bindBtn('btn-brake', 'brake');
 
@@ -509,6 +515,11 @@
         var dt = Math.min((now - lastTime) / 1000, 0.05);
         lastTime = now;
 
+        window.KIKLAUD_IS_GREY_JOB = !!(activeJob && activeJob.isGrey);
+        if (window.KIKLAUD_TIME_STR) {
+          document.getElementById('ui-rep').innerText = '🕒 ' + window.KIKLAUD_TIME_STR + ' • Реп: ' + Math.round(state.karma) + '%';
+        }
+
         var kmh = Engine.update(dt, input, onFoot, radarCanvas, taxiNavActive, function (loc) {
           currentLocation = loc;
           if (loc) {
@@ -536,3 +547,4 @@
   </script>
 </body>
 </html>
+
