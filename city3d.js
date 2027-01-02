@@ -8,7 +8,7 @@ window.KIKLAUD_3D = (function () {
   var navTarget = null;
 
   var LOCATIONS = [
-    { id: 'azs', name: 'АЗС «Киклауд-Нефть» и Кафе', x: 44, z: -120, w: 32, d: 26, h: 10, color: 0xeab308, action: 'services' },
+    { id: 'azs', name: 'АЗС «Киклауд-Нефть» и СТО', x: 44, z: -120, w: 32, d: 26, h: 10, color: 0xeab308, action: 'services' },
     { id: 'birzha', name: 'Логистический Терминал (Офиц. рейсы)', x: -48, z: -280, w: 42, d: 34, h: 18, color: 0x0284c7, action: 'jobs_white' },
     { id: 'salon', name: 'Автосалон и Перекуп Б/У', x: 320, z: -240, w: 44, d: 32, h: 16, color: 0x16a34a, action: 'garage' },
     { id: 'grey', name: 'База «ВторЧерМет» (Серый нал)', x: -320, z: -420, w: 40, d: 32, h: 14, color: 0xe11d48, action: 'jobs_grey' },
@@ -83,6 +83,9 @@ window.KIKLAUD_3D = (function () {
     if (window.KIKLAUD_LIFE) {
       window.KIKLAUD_LIFE.initLife(scene);
     }
+    if (window.KIKLAUD_PHYS) {
+      window.KIKLAUD_PHYS.buildTrafficLights(scene);
+    }
 
     window.addEventListener('resize', function () {
       camera.aspect = window.innerWidth / window.innerHeight;
@@ -98,6 +101,10 @@ window.KIKLAUD_3D = (function () {
     );
     ground.rotation.x = -Math.PI / 2;
     scene.add(ground);
+
+    if (window.KIKLAUD_PHYS) {
+      window.KIKLAUD_PHYS.clearColliders();
+    }
 
     var roadMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
     var lineMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
@@ -170,6 +177,10 @@ window.KIKLAUD_3D = (function () {
           bMesh.position.set(bx, bh / 2 + 0.25, bz);
           scene.add(bMesh);
 
+          if (window.KIKLAUD_PHYS) {
+            window.KIKLAUD_PHYS.registerBoxCollider(bx, bz, bw, bd);
+          }
+
           var treeTrunk = new THREE.Mesh(
             new THREE.CylinderGeometry(0.3, 0.4, 4),
             new THREE.MeshLambertMaterial({ color: 0x451a03 })
@@ -225,6 +236,10 @@ window.KIKLAUD_3D = (function () {
       group.add(pad);
 
       scene.add(group);
+      if (window.KIKLAUD_PHYS) {
+        window.KIKLAUD_PHYS.registerBoxCollider(loc.x, loc.z, loc.w, loc.d);
+      }
+
       buildings.push({
         data: loc,
         entryX: loc.x + faceDir * (loc.w / 2 + 12),
@@ -441,8 +456,14 @@ window.KIKLAUD_3D = (function () {
       player.yaw += player.steer * turnRate * dt * dir;
     }
 
+    var prevX = player.x;
+    var prevZ = player.z;
     player.x -= Math.sin(player.yaw) * player.speed * dt;
     player.z -= Math.cos(player.yaw) * player.speed * dt;
+
+    if (window.KIKLAUD_PHYS) {
+      window.KIKLAUD_PHYS.updatePhysics(dt, player, prevX, prevZ, trafficCars, isOnFoot, window.KIKLAUD_ON_CRASH);
+    }
 
     camera.position.set(player.x, isOnFoot ? 1.75 : 1.45, player.z);
     camera.rotation.order = 'YXZ';
