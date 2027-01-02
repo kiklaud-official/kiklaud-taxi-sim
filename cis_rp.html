@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Kiklaud СНГ — Дорога и Жизнь RP</title>
+  <title>Kiklaud СНГ — Дорога, Здания и Жизнь RP</title>
   <link rel="manifest" href="manifest.json" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
@@ -208,8 +208,8 @@
     </div>
   </div>
 
-  <script src="world.js?v=50"></script>
-  <script src="panorama.js?v=15"></script>
+  <script src="world.js?v=55"></script>
+  <script src="panorama.js?v=25"></script>
   <script>
     (function () {
       var W = window.KIKLAUD_WORLD;
@@ -239,6 +239,8 @@
       ];
 
       var onFoot = false;
+      window.insideBuilding = null;
+
       function getActiveVeh() { return VEHICLES.find(function (v) { return v.id === state.activeCisCar; }) || VEHICLES[0]; }
 
       function save() {
@@ -274,7 +276,7 @@
 
       window.teleportCity = function (lat, lng, name) {
         state.lat = lat; state.lng = lng; speedKmh = 0;
-        activeJob = null;
+        activeJob = null; window.insideBuilding = null;
         document.getElementById('nav-card').style.display = 'none';
         document.getElementById('ui-status').innerText = 'Вы прибыли в г. ' + name;
         save(); closeModal();
@@ -314,6 +316,7 @@
 
       window.acceptJob = function (cityName, lat, lng, pay, isGrey) {
         if (onFoot) toggleWalkMode();
+        window.insideBuilding = null;
         activeJob = { city: cityName, lat: lat, lng: lng, pay: pay, isGrey: isGrey };
         var navCard = document.getElementById('nav-card');
         navCard.style.display = 'block';
@@ -417,6 +420,18 @@
         var dt = Math.min((now - lastTime) / 1000, 0.05);
         lastTime = now;
 
+        if (window.insideBuilding) {
+          P.renderInterior(window.insideBuilding);
+          var hubBanner = document.getElementById('hub-banner');
+          hubBanner.style.display = 'block';
+          hubBanner.innerText = '🚪 Выйти из здания на улицу';
+          hubBanner.onclick = function () {
+            window.insideBuilding = null;
+            closeModal();
+          };
+          return;
+        }
+
         var veh = getActiveVeh();
         var maxSpd = onFoot ? 14 : (state.fuel > 0 ? veh.maxKmh : 35);
         var accelVal = onFoot ? 40 : veh.accel;
@@ -463,6 +478,8 @@
             hubBanner.style.display = 'block';
             hubBanner.innerText = '🚪 Войти в здание: ' + bld.name;
             hubBanner.onclick = function () {
+              speedKmh = 0;
+              window.insideBuilding = bld;
               if (bld.action === 'services') openServices();
               if (bld.action === 'jobs_white') openJobs(false);
               if (bld.action === 'jobs_grey') openJobs(true);
