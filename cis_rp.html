@@ -222,30 +222,31 @@
         proto + ['cdnjs', '.cloudflare', '.com/ajax/libs/three.js/r128/three.min.js'].join(''),
         proto + ['cdn', '.jsdelivr', '.net/npm/three@0.128.0/build/three.min.js'].join('')
       ];
+      function loadScript(src, cb) {
+        var s = document.createElement('script');
+        s.src = src;
+        s.onload = cb;
+        document.body.appendChild(s);
+      }
       function loadThree(idx) {
-        if (window.THREE) { loadCity(); return; }
+        if (window.THREE) { loadModules(); return; }
         if (idx >= urls.length) return;
         var s = document.createElement('script');
         s.src = urls[idx];
-        s.onload = function () { window.THREE ? loadCity() : loadThree(idx + 1); };
+        s.onload = function () { window.THREE ? loadModules() : loadThree(idx + 1); };
         s.onerror = function () { loadThree(idx + 1); };
         document.body.appendChild(s);
       }
-      function loadCity() {
-        var sp = document.createElement('script');
-        sp.src = 'physics3d.js?v=5';
-        sp.onload = function () {
-          var sl = document.createElement('script');
-          sl.src = 'life3d.js?v=12';
-          sl.onload = function () {
-            var sc = document.createElement('script');
-            sc.src = 'city3d.js?v=30';
-            sc.onload = function () { if (window.startCis3D) window.startCis3D(); };
-            document.body.appendChild(sc);
-          };
-          document.body.appendChild(sl);
-        };
-        document.body.appendChild(sp);
+      function loadModules() {
+        loadScript('physics3d.js?v=8', function () {
+          loadScript('life3d.js?v=15', function () {
+            loadScript('interior3d.js?v=5', function () {
+              loadScript('city3d.js?v=40', function () {
+                if (window.startCis3D) window.startCis3D();
+              });
+            });
+          });
+        });
       }
       loadThree(0);
     })();
@@ -279,6 +280,7 @@
 
       var onFoot = false;
       var currentLocation = null;
+      var currentIntZone = null;
       var activeJob = null;
       var taxiNavActive = false;
 
@@ -307,8 +309,21 @@
 
       window.KIKLAUD_ON_CRASH = function (dmg, spd) {
         state.carHp = Math.max(0, state.carHp - dmg);
-        document.getElementById('ui-status').innerText = '💥 ДТП на ' + spd + ' км/ч! Состояние авто −' + dmg + '% (Ремонт на АЗС/СТО)';
+        document.getElementById('ui-status').innerText = '💥 ДТП на ' + spd + ' км/ч! Состояние авто −' + dmg + '% (Ремонт на СТО)';
         save();
+      };
+
+      window.KIKLAUD_ON_INT_ZONE = function (zone, loc) {
+        currentIntZone = zone;
+        if (zone === 'desk') {
+          banner.style.display = 'block';
+          banner.innerText = '💬 [E] Поговорить с менеджером (' + loc.name + ')';
+        } else if (zone === 'exit') {
+          banner.style.display = 'block';
+          banner.innerText = '🚪 [E] Выйти на улицу';
+        } else {
+          banner.style.display = 'none';
+        }
       };
 
       window.toggleWalkMode = function () {
@@ -395,7 +410,7 @@
           '<div class="card"><div><h4>Репутация гражданина</h4><p>' + Math.round(state.karma) + '%</p></div></div>';
       };
 
-      function enterBuilding(loc) {
+      function openLocationMenu(loc) {
         if (!loc) return;
         if (loc.action === 'services') openServices();
         if (loc.action === 'jobs_white') openJobs(false);
@@ -403,6 +418,26 @@
         if (loc.action === 'garage') openGarage();
         if (loc.action === 'cities') openCitiesMenu();
         if (loc.action === 'taxi') openAppTaxi();
+      }
+
+      function enterBuilding(loc) {
+        if (!loc) return;
+        Engine.enterInterior(loc);
+        document.getElementById('ui-status').innerText = '🏢 Вы внутри: ' + loc.name + ' (Подойдите к стойке)';
+      }
+
+      function handleInteractKey() {
+        if (Engine.isInsideInterior()) {
+          var loc = window.KIKLAUD_INTERIOR.getActiveLoc();
+          if (currentIntZone === 'desk') openLocationMenu(loc);
+          if (currentIntZone === 'exit') {
+            Engine.exitInterior();
+            banner.style.display = 'none';
+            document.getElementById('ui-status').innerText = 'Вы вышли на улицу';
+          }
+          return;
+        }
+        if (currentLocation) enterBuilding(currentLocation);
       }
 
       function openJobs(isGrey) {
@@ -429,6 +464,7 @@
         activeJob = { dest: dest, pay: pay, isGrey: isGrey };
         taxiNavActive = false;
         Engine.setNavTarget(tx, tz);
+        Engine.exitInterior();
         document.getElementById('ui-status').innerText = '📦 В пути: ' + dest + ' (' + pay.toLocaleString() + ' ₽)';
         closeModal();
       };
@@ -441,7 +477,7 @@
             '<button class="act-btn ' + (owned ? 'green' : 'gold') + '" onclick="buyVeh(\'' + v.id + '\')">' +
             (active ? 'Выбрано' : (owned ? 'Сесть' : 'Купить')) + '</button></div>';
         }).join('');
-        html += '<div class="card grey"><div><h4>🤝 Сделка Перекупа: Выкуп Б/У авто</h4><p>Вложить 18 000 ₽ и перепродать за 24 500 ₽ (+6 500 ₽)</p></div>' +
+                html += '<div class="card grey"><div><h4>🤝 Сделка Перекупа: Выкуп Б/У авто</h4><p>Вложить 18 000 ₽ и перепродать за 24 500 ₽ (+6 500 ₽)</p></div>' +
           '<button class="act-btn gold" onclick="perekup()">Сделка</button></div>';
         openModal('🚛 Автосалон и Перекуп', html);
       }
@@ -472,27 +508,9 @@
         openModal('⛽ АЗС, СТО и Кафе', html);
       }
 
-            window.buyFuel = function () {
-        if (state.money < 1500) return alert('Нет денег!');
-        state.money -= 1500;
-        state.fuel = 100;
-        save();
-        closeModal();
-      };
-      window.buyRepair = function () {
-        if (state.money < 2200) return alert('Нет денег!');
-        state.money -= 2200;
-        state.carHp = 100;
-        save();
-        closeModal();
-      };
-      window.buyMeal = function () {
-        if (state.money < 650) return alert('Нет денег!');
-        state.money -= 650;
-        state.hunger = 100;
-        save();
-        closeModal();
-      };
+      window.buyFuel = function () { if (state.money < 1500) return alert('Нет денег!'); state.money -= 1500; state.fuel = 100; save(); closeModal(); };
+      window.buyRepair = function () { if (state.money < 2200) return alert('Нет денег!'); state.money -= 2200; state.carHp = 100; save(); closeModal(); };
+      window.buyMeal = function () { if (state.money < 650) return alert('Нет денег!'); state.money -= 650; state.hunger = 100; save(); closeModal(); };
 
       function openCitiesMenu() {
         var districts = [
@@ -510,18 +528,13 @@
 
       window.moveDistrict = function (name, x, z) {
         document.getElementById('ui-city').innerText = '📍 ' + name;
+        Engine.exitInterior();
         Engine.teleport(x, z);
         closeModal();
       };
 
-      function openModal(title, html) {
-        document.getElementById('modal-title').innerText = title;
-        document.getElementById('modal-body').innerHTML = html;
-        document.getElementById('modal').style.display = 'flex';
-      }
-      window.closeModal = function () {
-        document.getElementById('modal').style.display = 'none';
-      };
+      function openModal(title, html) { document.getElementById('modal-title').innerText = title; document.getElementById('modal-body').innerHTML = html; document.getElementById('modal').style.display = 'flex'; }
+      window.closeModal = function () { document.getElementById('modal').style.display = 'none'; };
 
       var input = { left: false, right: false, gas: false, brake: false };
       function bindBtn(id, key) {
@@ -541,7 +554,7 @@
         if (e.code === 'KeyS' || e.code === 'ArrowDown' || e.code === 'Space') input.brake = true;
         if (e.code === 'KeyF') toggleWalkMode();
         if (e.code === 'KeyP') togglePhone();
-        if (e.code === 'KeyE' && currentLocation) enterBuilding(currentLocation);
+        if (e.code === 'KeyE') handleInteractKey();
       });
       window.addEventListener('keyup', function (e) {
         if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = false;
@@ -551,7 +564,7 @@
       });
 
       var banner = document.getElementById('hub-banner');
-      banner.onclick = function () { if (currentLocation) enterBuilding(currentLocation); };
+      banner.onclick = handleInteractKey;
 
       var lastTime = performance.now();
       function loop(now) {
@@ -591,4 +604,3 @@
   </script>
 </body>
 </html>
-
