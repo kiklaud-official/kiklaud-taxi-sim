@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Kiklaud СНГ — Открытый 3D-Мегаполис RP</title>
+  <title>Kiklaud СНГ — Открытый 3D-Мегаполис и Аэропорт RP</title>
   <link rel="manifest" href="manifest.json" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
@@ -136,7 +136,7 @@
     <div class="left-col">
       <div class="glass loc-card">
         <div class="tag-row">
-          <span class="brand-tag">🏙️ KIKLAUD СНГ • МЕГАПОЛИС RP</span>
+          <span class="brand-tag">🏙️ KIKLAUD СНГ • МЕГАПОЛИС И АЭРОПОРТ</span>
           <span class="rep-badge" id="ui-rep">🕒 10:30 • Реп: 100%</span>
         </div>
         <div class="city-name" id="ui-city">📍 г. Москва • Центральный округ</div>
@@ -238,11 +238,13 @@
         document.body.appendChild(s);
       }
       function loadModules() {
-        loadScript('physics3d.js?v=8', function () {
-          loadScript('life3d.js?v=15', function () {
-            loadScript('interior3d.js?v=5', function () {
-              loadScript('city3d.js?v=40', function () {
-                if (window.startCis3D) window.startCis3D();
+        loadScript('physics3d.js?v=10', function () {
+          loadScript('life3d.js?v=18', function () {
+            loadScript('interior3d.js?v=8', function () {
+              loadScript('airport_zone3d.js?v=3', function () {
+                loadScript('city3d.js?v=50', function () {
+                  if (window.startCis3D) window.startCis3D();
+                });
               });
             });
           });
@@ -379,6 +381,8 @@
         var html = '<button class="act-btn" style="width:100%;" onclick="openPhoneHome()">← Назад</button>' +
           '<div class="card"><div><h4>📋 Официальные рейсы</h4><p>Подъезжайте к Логистическому Терминалу</p></div>' +
           '<button class="act-btn green" onclick="markBuilding(-48,-280,\'Логистический Терминал\')">Метка</button></div>' +
+          '<div class="card"><div><h4>✈️ Авиапочта и VIP-рейсы</h4><p>Северное шоссе → Аэропорт «Северный»</p></div>' +
+          '<button class="act-btn" onclick="markBuilding(-55,-1830,\'Аэропорт Северный\')">Метка</button></div>' +
           '<div class="card grey"><div><h4>🕵️ Серый нал (ВторЧерМет)</h4><p>Без оформления, высокая оплата</p></div>' +
           '<button class="act-btn red" onclick="markBuilding(-320,-420,\'База ВторЧерМет\')">Метка</button></div>';
         document.getElementById('phone-body').innerHTML = html;
@@ -418,6 +422,7 @@
         if (loc.action === 'garage') openGarage();
         if (loc.action === 'cities') openCitiesMenu();
         if (loc.action === 'taxi') openAppTaxi();
+        if (loc.action === 'airport') openAirportTerminal();
       }
 
       function enterBuilding(loc) {
@@ -440,14 +445,29 @@
         if (currentLocation) enterBuilding(currentLocation);
       }
 
+      function openAirportTerminal() {
+        var veh = getActiveVeh();
+        var airOrders = [
+          { dest: 'Авиапочта в Логистический Терминал (Центр)', base: 16500, tx: -48, tz: -280 },
+          { dest: 'VIP-багаж в ЖК «Столичный»', base: 19200, tx: 320, tz: -580 }
+        ];
+        var html = airOrders.map(function (r) {
+          var pay = Math.round(r.base * veh.payMult);
+          return '<div class="card"><div><h4>✈️ ' + r.dest + '</h4><p>Срочный авиагруз с ВПП</p></div>' +
+            '<button class="act-btn gold" onclick="acceptJob(\'' + r.dest + '\',' + pay + ',false,' + r.tx + ',' + r.tz + ')">' +
+            pay.toLocaleString() + ' ₽</button></div>';
+        }).join('');
+        openModal('✈️ Аэропорт «Северный» — Диспетчерская', html);
+      }
+
       function openJobs(isGrey) {
         var veh = getActiveVeh();
         var routes = isGrey ? [
           { dest: 'База «ВторЧерМет» (Вывоз цветмета без накладных)', base: 9800, tx: -320, tz: -420 },
-          { dest: 'АЗС «Южная» (Серый груз мимо контроля)', base: 14800, tx: -320, tz: 240 }
+                    { dest: 'АЗС «Южная» (Серый груз мимо контроля)', base: 14800, tx: -320, tz: 240 }
         ] : [
           { dest: 'Автосалон (Доставка запчастей ТК)', base: 7200, tx: 320, tz: -240 },
-          { dest: 'ЖК «Столичный» (Официальный груз)', base: 8600, tx: 320, tz: -580 }
+          { dest: 'Аэропорт «Северный» (Грузовой терминал ВПП)', base: 15800, tx: -55, tz: -1830 }
         ];
 
         var html = routes.map(function (r) {
@@ -477,7 +497,7 @@
             '<button class="act-btn ' + (owned ? 'green' : 'gold') + '" onclick="buyVeh(\'' + v.id + '\')">' +
             (active ? 'Выбрано' : (owned ? 'Сесть' : 'Купить')) + '</button></div>';
         }).join('');
-                html += '<div class="card grey"><div><h4>🤝 Сделка Перекупа: Выкуп Б/У авто</h4><p>Вложить 18 000 ₽ и перепродать за 24 500 ₽ (+6 500 ₽)</p></div>' +
+        html += '<div class="card grey"><div><h4>🤝 Сделка Перекупа: Выкуп Б/У авто</h4><p>Вложить 18 000 ₽ и перепродать за 24 500 ₽ (+6 500 ₽)</p></div>' +
           '<button class="act-btn gold" onclick="perekup()">Сделка</button></div>';
         openModal('🚛 Автосалон и Перекуп', html);
       }
@@ -515,12 +535,13 @@
       function openCitiesMenu() {
         var districts = [
           { name: 'Москва • Центральный округ', x: 0, z: 0 },
+          { name: 'Аэропорт «Северный» • ВПП', x: 0, z: -1830 },
           { name: 'Промзона Север • ВторЧерМет', x: -280, z: -400 },
           { name: 'Деловой Сити • Автосалон', x: 280, z: -240 },
           { name: 'Южный район • Таксопарк', x: 0, z: 280 }
         ];
         var html = districts.map(function (d) {
-          return '<div class="card"><div><h4>🏙️ ' + d.name + '</h4><p>Быстрый переезд по мегаполису</p></div>' +
+          return '<div class="card"><div><h4>🏙️ ' + d.name + '</h4><p>Быстрый переезд по карте</p></div>' +
             '<button class="act-btn green" onclick="moveDistrict(\'' + d.name + '\',' + d.x + ',' + d.z + ')">Переехать</button></div>';
         }).join('');
         openModal('🏢 ЖК «Столичный» — Выбор района', html);
