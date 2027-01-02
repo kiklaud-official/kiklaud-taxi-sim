@@ -1,4 +1,4 @@
-window.KIKLAUD_3D = (function () {
+юwindow.KIKLAUD_3D = (function () {
   var scene, camera, renderer;
   var player = { x: 0, z: 0, yaw: 0, speed: 0, steer: 0 };
   var cockpitGroup, wheelMesh;
@@ -7,7 +7,6 @@ window.KIKLAUD_3D = (function () {
   var roadWorks = [];
   var navTarget = null;
 
-  // Крупные здания и базы по всему мегаполису
   var LOCATIONS = [
     { id: 'azs', name: 'АЗС «Киклауд-Нефть» и Кафе', x: 44, z: -120, w: 32, d: 26, h: 10, color: 0xeab308, action: 'services' },
     { id: 'birzha', name: 'Логистический Терминал (Офиц. рейсы)', x: -48, z: -280, w: 42, d: 34, h: 18, color: 0x0284c7, action: 'jobs_white' },
@@ -81,6 +80,10 @@ window.KIKLAUD_3D = (function () {
     buildCockpit();
     buildTraffic();
 
+    if (window.KIKLAUD_LIFE) {
+      window.KIKLAUD_LIFE.initLife(scene);
+    }
+
     window.addEventListener('resize', function () {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
@@ -89,7 +92,6 @@ window.KIKLAUD_3D = (function () {
   }
 
   function buildMegaCity() {
-    // Огромная территория 6000 x 6000 метров
     var ground = new THREE.Mesh(
       new THREE.PlaneGeometry(6000, 6000),
       new THREE.MeshLambertMaterial({ color: 0x14532d })
@@ -101,22 +103,18 @@ window.KIKLAUD_3D = (function () {
     var lineMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
     var sidewalkMat = new THREE.MeshLambertMaterial({ color: 0x475569 });
 
-    // Сетка широких проспектов (шаг 280 метров, длина 4200 метров)
     var avenues = [-1120, -840, -560, -280, 0, 280, 560, 840, 1120];
     avenues.forEach(function (pos) {
-      // Продольные проспекты (север-юг)
       var rZ = new THREE.Mesh(new THREE.PlaneGeometry(26, 4200), roadMat);
       rZ.rotation.x = -Math.PI / 2;
       rZ.position.set(pos, 0.03, 0);
       scene.add(rZ);
 
-      // Поперечные проспекты (запад-восток)
       var rX = new THREE.Mesh(new THREE.PlaneGeometry(4200, 26), roadMat);
       rX.rotation.x = -Math.PI / 2;
       rX.position.set(0, 0.035, pos);
       scene.add(rX);
 
-      // Осевая разметка на главных магистралях
       if (Math.abs(pos) <= 560) {
         for (var d = -1800; d <= 1800; d += 24) {
           var dashZ = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 10), lineMat);
@@ -132,26 +130,22 @@ window.KIKLAUD_3D = (function () {
       }
     });
 
-    // Разнообразные текстуры фасадов (стеклянный небоскрёб, панелька, кирпич, ТЦ)
     var facades = [
-      new THREE.MeshLambertMaterial({ map: createFacadeTexture('#1e293b', '#fde047', 4, 12) }), // Жилая высотка
-      new THREE.MeshLambertMaterial({ map: createFacadeTexture('#0f172a', '#38bdf8', 6, 18) }), // Стеклянный бизнес-центр
-      new THREE.MeshLambertMaterial({ map: createFacadeTexture('#334155', '#fed7aa', 5, 7) }),  // Кирпичный дом
-      new THREE.MeshLambertMaterial({ map: createFacadeTexture('#1e1b4b', '#c084fc', 3, 4) })   // Торговый центр
+      new THREE.MeshLambertMaterial({ map: createFacadeTexture('#1e293b', '#fde047', 4, 12) }),
+      new THREE.MeshLambertMaterial({ map: createFacadeTexture('#0f172a', '#38bdf8', 6, 18) }),
+      new THREE.MeshLambertMaterial({ map: createFacadeTexture('#334155', '#fed7aa', 5, 7) }),
+      new THREE.MeshLambertMaterial({ map: createFacadeTexture('#1e1b4b', '#c084fc', 3, 4) })
     ];
 
-    // Застройка кварталов разнообразными зданиями, деревьями и фонарями
     for (var gx = -1120; gx < 1120; gx += 280) {
       for (var gz = -1120; gz < 1120; gz += 280) {
         var blockCenterX = gx + 140;
         var blockCenterZ = gz + 140;
 
-        // Тротуарный остров квартала
         var island = new THREE.Mesh(new THREE.BoxGeometry(246, 0.25, 246), sidewalkMat);
         island.position.set(blockCenterX, 0.12, blockCenterZ);
         scene.add(island);
 
-        // 4 разных здания по углам квартала
         var offsets = [
           { dx: -68, dz: -68 }, { dx: 68, dz: -68 },
           { dx: -68, dz: 68 },  { dx: 68, dz: 68 }
@@ -176,7 +170,6 @@ window.KIKLAUD_3D = (function () {
           bMesh.position.set(bx, bh / 2 + 0.25, bz);
           scene.add(bMesh);
 
-          // Деревья вдоль тротуаров
           var treeTrunk = new THREE.Mesh(
             new THREE.CylinderGeometry(0.3, 0.4, 4),
             new THREE.MeshLambertMaterial({ color: 0x451a03 })
@@ -194,7 +187,6 @@ window.KIKLAUD_3D = (function () {
       }
     }
 
-    // Интерактивные здания (АЗС, Биржа, Автосалон, Приёмка, ЖК, Таксопарк)
     LOCATIONS.forEach(function (loc) {
       var group = new THREE.Group();
       group.position.set(loc.x, 0, loc.z);
@@ -241,12 +233,11 @@ window.KIKLAUD_3D = (function () {
     });
   }
   function buildRoadWorks() {
-    // Ремонтные работы на дорогах и стройплощадки с башенными кранами
     var sites = [
-      { x: 6.5, z: -210, title: 'РЕМОНТ ДОРОГИ' },
-      { x: -6.5, z: 180, title: 'СТРОЙКА РАЗВЯЗКИ' },
-      { x: 286.5, z: -120, title: 'ДОРОЖНЫЕ РАБОТЫ' },
-      { x: -286.5, z: -310, title: 'УКЛАДКА АСФАЛЬТА' }
+      { x: 6.5, z: -210 },
+      { x: -6.5, z: 180 },
+      { x: 286.5, z: -120 },
+      { x: -286.5, z: -310 }
     ];
 
     var barrierMat1 = new THREE.MeshBasicMaterial({ color: 0xef4444 });
@@ -257,7 +248,6 @@ window.KIKLAUD_3D = (function () {
       var g = new THREE.Group();
       g.position.set(s.x, 0, s.z);
 
-      // Красно-белые дорожные блоки вдоль перекрытой полосы
       for (var bz = -18; bz <= 18; bz += 3) {
         var block = new THREE.Mesh(
           new THREE.BoxGeometry(1.4, 1.1, 2.6),
@@ -267,7 +257,6 @@ window.KIKLAUD_3D = (function () {
         g.add(block);
       }
 
-      // Жёлтый башенный кран рядом со стройкой
       var tower = new THREE.Mesh(new THREE.BoxGeometry(2.2, 48, 2.2), craneMat);
       tower.position.set(s.x > 0 ? 18 : -18, 24, 0);
       g.add(tower);
@@ -276,7 +265,6 @@ window.KIKLAUD_3D = (function () {
       jib.position.set(s.x > 0 ? 10 : -10, 47, 0);
       g.add(jib);
 
-      // Мигающий оранжевый маячок
       var beacon = new THREE.Mesh(
         new THREE.SphereGeometry(0.55),
         new THREE.MeshBasicMaterial({ color: 0xf97316 })
@@ -386,7 +374,6 @@ window.KIKLAUD_3D = (function () {
     rCtx.translate(cx, cy);
     rCtx.rotate(player.yaw);
 
-    // Сетка улиц на радаре
     rCtx.strokeStyle = '#334155';
     rCtx.lineWidth = 4;
     var avenues = [-1120, -840, -560, -280, 0, 280, 560, 840, 1120];
@@ -399,7 +386,6 @@ window.KIKLAUD_3D = (function () {
       rCtx.stroke();
     });
 
-    // Здания на радаре
     LOCATIONS.forEach(function (loc) {
       var lx = (loc.x - player.x) * scale;
       var lz = (loc.z - player.z) * scale;
@@ -409,7 +395,6 @@ window.KIKLAUD_3D = (function () {
       rCtx.fill();
     });
 
-    // Линия навигатора (активна только когда включен навигатор в Такси или выбран объект)
     if (navTarget && showRouteLine) {
       var tx = (navTarget.x - player.x) * scale;
       var tz = (navTarget.z - player.z) * scale;
@@ -423,7 +408,6 @@ window.KIKLAUD_3D = (function () {
 
     rCtx.restore();
 
-    // Стрелка игрока в центре радара
     rCtx.fillStyle = '#ffffff';
     rCtx.beginPath();
     rCtx.moveTo(cx, cy - 7);
@@ -468,7 +452,6 @@ window.KIKLAUD_3D = (function () {
     if (cockpitGroup) cockpitGroup.visible = !isOnFoot;
     if (wheelMesh) wheelMesh.rotation.z = player.steer * 0.9;
 
-    // Мигание маячков на дорожных стройках
     var blink = Math.sin(performance.now() * 0.008) > 0;
     for (var rw = 0; rw < roadWorks.length; rw++) {
       roadWorks[rw].visible = blink;
@@ -492,10 +475,18 @@ window.KIKLAUD_3D = (function () {
       }
     }
 
+    var kmh = Math.round(Math.abs(player.speed) * 3.6);
+    if (window.KIKLAUD_LIFE) {
+      window.KIKLAUD_TIME_STR = window.KIKLAUD_LIFE.updateLife(
+        dt, scene, player, kmh,
+        window.KIKLAUD_IS_GREY_JOB, window.KIKLAUD_ON_POLICE
+      );
+    }
+
     drawRadar(radarCanvas, showRouteLine);
     if (onNearLocation) onNearLocation(foundLoc);
     renderer.render(scene, camera);
-    return Math.round(Math.abs(player.speed) * 3.6);
+    return kmh;
   }
 
   function setNavTarget(x, z) { navTarget = (x !== null) ? { x: x, z: z } : null; }
