@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Kiklaud СНГ — Открытый 3D-Город RP</title>
+  <title>Kiklaud СНГ — Открытый 3D-Мегаполис RP</title>
   <link rel="manifest" href="manifest.json" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
@@ -20,7 +20,7 @@
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65); pointer-events: auto;
     }
 
-    .left-col { display: flex; flex-direction: column; gap: 8px; width: 300px; max-width: 52vw; }
+    .left-col { display: flex; flex-direction: column; gap: 8px; width: 295px; max-width: 50vw; }
     .loc-card { padding: 10px 14px; }
     .tag-row { display: flex; justify-content: space-between; align-items: center; }
     .brand-tag { font-size: 10px; font-weight: 900; color: #38bdf8; letter-spacing: 0.6px; }
@@ -38,24 +38,24 @@
     .pill b { color: #4ade80; }
     .pill.fuel b { color: #facc15; }
 
-    #nav-card {
-      display: none; padding: 10px 14px;
-      background: linear-gradient(135deg, rgba(2, 132, 199, 0.35), rgba(10, 15, 28, 0.95));
-      border-color: rgba(56, 189, 248, 0.55);
-    }
-    #nav-card.grey-job { background: linear-gradient(135deg, rgba(225, 29, 72, 0.3), rgba(10, 15, 28, 0.95)); border-color: rgba(251, 113, 133, 0.55); }
-    .nav-title { font-size: 12px; font-weight: 800; color: #f8fafc; }
-    .nav-pay { font-size: 11px; color: #4ade80; font-weight: 700; margin-top: 2px; }
-
     .right-col { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
     .wallet-card { padding: 10px 16px; text-align: right; min-width: 175px; }
     .money { font-size: 20px; font-weight: 900; color: #4ade80; }
     .lvl-txt { font-size: 11px; color: #94a3b8; margin-top: 2px; }
 
+    .top-btns { display: flex; gap: 6px; pointer-events: auto; }
     .btn {
-      background: rgba(15, 23, 42, 0.94); border: 1px solid rgba(250, 204, 21, 0.5);
-      color: #facc15; border-radius: 12px; padding: 8px 14px; font-size: 12px; font-weight: 700;
+      background: rgba(15, 23, 42, 0.94); border: 1px solid rgba(56, 189, 248, 0.5);
+      color: #38bdf8; border-radius: 12px; padding: 8px 13px; font-size: 12px; font-weight: 700;
       cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .btn.gold { border-color: rgba(250, 204, 21, 0.5); color: #facc15; }
+
+    /* Круглый GPS-радар в левом нижнем углу */
+    #radar-wrap {
+      position: fixed; bottom: 52px; left: 16px; width: 138px; height: 138px;
+      border-radius: 50%; border: 3px solid rgba(56, 189, 248, 0.65);
+      box-shadow: 0 8px 25px rgba(0,0,0,0.75); z-index: 1000; overflow: hidden;
     }
 
     #hub-banner {
@@ -81,15 +81,33 @@
       border-radius: 10px; padding: 7px 10px; font-size: 11px; font-weight: 800; cursor: pointer;
     }
 
-    #pc-hint { position: fixed; bottom: 16px; left: 16px; z-index: 1000; padding: 8px 12px; font-size: 11px; color: #cbd5e1; display: flex; gap: 10px; }
+    #pc-hint { position: fixed; bottom: 14px; left: 16px; z-index: 1000; padding: 6px 10px; font-size: 10px; color: #cbd5e1; display: flex; gap: 8px; }
     #pc-hint b { color: #38bdf8; }
+
+    /* Смартфон игрока справа */
+    #phone-ui {
+      display: none; position: fixed; right: 18px; bottom: 20px; width: 310px; height: 500px;
+      background: #090d16; border: 3px solid #334155; border-radius: 32px;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.9); z-index: 2100; flex-direction: column; overflow: hidden;
+    }
+    .phone-head { padding: 14px 18px; background: #131c31; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); }
+    .phone-head h4 { font-size: 14px; font-weight: 800; color: #38bdf8; }
+    .phone-body { padding: 14px; flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .app-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .app-tile {
+      background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 16px; padding: 14px 10px; text-align: center; cursor: pointer;
+    }
+    .app-tile:hover { border-color: #38bdf8; background: #1e293b; }
+    .app-ico { font-size: 26px; margin-bottom: 6px; }
+    .app-lbl { font-size: 12px; font-weight: 700; color: #f8fafc; }
 
     .touch-only { display: none; }
     @media (pointer: coarse) {
       .touch-only { display: flex; }
       #pc-hint { display: none; }
+      #radar-wrap { bottom: 95px; width: 110px; height: 110px; }
       #dashboard { bottom: 96px; padding: 8px 12px; gap: 10px; }
-      #hub-banner { bottom: 162px; }
     }
     #steer-pad { position: fixed; bottom: 16px; left: 16px; gap: 10px; z-index: 1000; }
     .ctrl { width: 62px; height: 62px; border-radius: 18px; border: 2px solid rgba(255,255,255,0.22); background: rgba(15, 23, 42, 0.92); color: #fff; font-size: 20px; font-weight: 900; align-items: center; justify-content: center; }
@@ -105,318 +123,11 @@
     .modal-body { padding: 16px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
     .card { background: rgba(30, 41, 59, 0.78); border: 1px solid rgba(255,255,255,0.09); border-radius: 14px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
     .card.grey { border-color: rgba(251, 113, 133, 0.35); background: rgba(45, 22, 34, 0.65); }
-    .card h4 { font-size: 14px; font-weight: 700; color: #f8fafc; }
-    .card p { font-size: 12px; color: #94a3b8; margin-top: 3px; }
-    .act-btn { background: #2563eb; color: #fff; border: none; border-radius: 10px; padding: 8px 14px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .card h4 { font-size: 13px; font-weight: 700; color: #f8fafc; }
+    .card p { font-size: 11px; color: #94a3b8; margin-top: 3px; }
+    .act-btn { background: #2563eb; color: #fff; border: none; border-radius: 10px; padding: 8px 12px; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; }
     .act-btn.green { background: #16a34a; }
     .act-btn.gold { background: #eab308; color: #0f172a; }
     .act-btn.red { background: #e11d48; }
   </style>
 </head>
-<body>
-  <div id="world-3d" style="position:fixed; inset:0; z-index:1;"></div>
-
-  <div id="top-bar">
-    <div class="left-col">
-      <div class="glass loc-card">
-        <div class="tag-row">
-          <span class="brand-tag">🏙️ KIKLAUD СНГ • 3D ГОРОД RP</span>
-          <span class="rep-badge" id="ui-rep">Репутация: 100%</span>
-        </div>
-        <div class="city-name" id="ui-city">📍 г. Москва • Проспект Мира</div>
-        <div class="job-sub" id="ui-status">Подъезжайте к зданиям с вывесками вдоль проспекта</div>
-        <div class="bars-row">
-          <div class="pill"><span>🍔 Сытость:</span> <b id="ui-hunger">100%</b></div>
-          <div class="pill fuel"><span>⛽ Бак:</span> <b id="ui-fuel">100%</b></div>
-        </div>
-      </div>
-      <div class="glass" id="nav-card">
-        <div class="nav-title" id="ui-nav-dest">Активный заказ</div>
-        <div class="nav-pay" id="ui-nav-pay">Оплата: 12 500 ₽</div>
-      </div>
-    </div>
-
-    <div class="right-col">
-      <div class="glass wallet-card">
-        <div class="money" id="ui-money">15 000 ₽</div>
-        <div class="lvl-txt" id="ui-lvl">Уровень 1 • Рейсов: 0</div>
-      </div>
-      <a href="index.html" class="btn">🏠 В меню</a>
-    </div>
-  </div>
-
-  <div id="hub-banner">🚪 Нажмите E или кликните: Войти в здание</div>
-
-  <div class="glass" id="dashboard">
-    <div class="spd-block">
-      <div class="spd-num" id="ui-speed">0</div>
-      <div class="spd-unit">КМ/Ч</div>
-    </div>
-    <div class="veh-info">
-      <div class="veh-name" id="ui-veh-name">Lada Vesta Столичная</div>
-      <div class="veh-sub" id="ui-veh-type">Авто • Множитель: ×1.0</div>
-    </div>
-    <button class="mode-btn" id="btn-walk" onclick="toggleWalkMode()">🚶 Выйти пешком</button>
-  </div>
-
-  <div class="glass" id="pc-hint">
-    <span><b>W / S</b> — Вперёд / Назад</span>
-    <span><b>A / D</b> — Поворот / Разворот</span>
-    <span><b>E</b> — Войти в здание</span>
-    <span><b>F</b> — Пешком / В авто</span>
-  </div>
-
-  <div id="steer-pad" class="touch-only">
-    <button class="ctrl" id="btn-left">◀</button>
-    <button class="ctrl" id="btn-right">▶</button>
-  </div>
-
-  <div id="pedal-pad" class="touch-only">
-    <button class="ctrl" id="btn-brake">ТОРМ</button>
-    <button class="ctrl" id="btn-gas">ГАЗ</button>
-  </div>
-
-  <div id="modal">
-    <div class="modal-win">
-      <div class="modal-head">
-        <h3 id="modal-title">Здание</h3>
-        <button class="x-btn" onclick="closeModal()">&times;</button>
-      </div>
-      <div class="modal-body" id="modal-body"></div>
-    </div>
-  </div>
-
-  <script>
-    (function () {
-      var proto = 'https:' + '//';
-      var urls = [
-        proto + ['cdnjs', '.cloudflare', '.com/ajax/libs/three.js/r128/three.min.js'].join(''),
-        proto + ['cdn', '.jsdelivr', '.net/npm/three@0.128.0/build/three.min.js'].join('')
-      ];
-      function loadThree(idx) {
-        if (window.THREE) { loadCity(); return; }
-        if (idx >= urls.length) {
-          document.getElementById('ui-status').innerText = '❌ Не удалось загрузить 3D-движок';
-          return;
-        }
-        var s = document.createElement('script');
-        s.src = urls[idx];
-        s.onload = function () { window.THREE ? loadCity() : loadThree(idx + 1); };
-        s.onerror = function () { loadThree(idx + 1); };
-        document.body.appendChild(s);
-      }
-      function loadCity() {
-        var sc = document.createElement('script');
-        sc.src = 'city3d.js?v=5';
-        sc.onload = function () { if (window.startCis3D) window.startCis3D(); };
-        document.body.appendChild(sc);
-      }
-      loadThree(0);
-    })();
-  </script>
-
-  <script>
-    window.startCis3D = function () {
-      var Engine = window.KIKLAUD_3D;
-      if (!Engine || !window.THREE) return;
-
-      Engine.init('world-3d');
-
-      var defaultSave = {
-        money: 15000, level: 1, xp: 0, karma: 100, fuel: 100, hunger: 100,
-        ownedCisCars: ['vesta'], activeCisCar: 'vesta',
-        stats: { jobsDone: 0 }
-      };
-      var state = Object.assign({}, defaultSave, JSON.parse(localStorage.getItem('kiklaud_rp_save') || '{}'));
-      if (!Array.isArray(state.ownedCisCars)) state.ownedCisCars = ['vesta'];
-      if (!state.activeCisCar) state.activeCisCar = 'vesta';
-      if (!state.stats) state.stats = { jobsDone: 0 };
-
-      var VEHICLES = [
-        { id: 'vesta', name: 'Lada Vesta Столичная', cat: 'Легковой / Такси', price: 0, payMult: 1.0 },
-        { id: 'gazelle', name: 'ГАЗель NEXT Фургон', cat: 'Коммерческий транспорт', price: 24000, payMult: 1.45 },
-        { id: 'kia_k5', name: 'Kia K5 Комфорт+', cat: 'Бизнес-такси', price: 42000, payMult: 1.75 },
-        { id: 'kamaz', name: 'КАМАЗ-54901 Neo Фура', cat: 'Магистральный тягач', price: 85000, payMult: 2.5 }
-      ];
-
-      var onFoot = false;
-      var currentLocation = null;
-      var activeJob = null;
-
-      function getActiveVeh() { return VEHICLES.find(function (v) { return v.id === state.activeCisCar; }) || VEHICLES[0]; }
-
-      function save() {
-        localStorage.setItem('kiklaud_rp_save', JSON.stringify(state));
-        document.getElementById('ui-money').innerText = state.money.toLocaleString() + ' ₽';
-        document.getElementById('ui-lvl').innerText = 'Уровень ' + state.level + ' • Рейсов: ' + state.stats.jobsDone;
-        document.getElementById('ui-rep').innerText = 'Репутация: ' + Math.round(state.karma) + '%';
-        document.getElementById('ui-hunger').innerText = Math.round(state.hunger) + '%';
-        document.getElementById('ui-fuel').innerText = Math.round(state.fuel) + '%';
-        var v = getActiveVeh();
-        document.getElementById('ui-veh-name').innerText = onFoot ? 'Пешком по городу' : v.name;
-        document.getElementById('ui-veh-type').innerText = onFoot ? 'Входите в здания и общайтесь' : (v.cat + ' • ×' + v.payMult);
-      }
-      save();
-
-      window.toggleWalkMode = function () {
-        onFoot = !onFoot;
-        document.getElementById('btn-walk').innerText = onFoot ? '🚗 Сесть в авто' : '🚶 Выйти пешком';
-        save();
-      };
-
-      function enterBuilding(loc) {
-        if (!loc) return;
-        if (loc.action === 'services') openServices();
-        if (loc.action === 'jobs_white') openJobs(false);
-        if (loc.action === 'jobs_grey') openJobs(true);
-        if (loc.action === 'garage') openGarage();
-        if (loc.action === 'cities') openCitiesMenu();
-      }
-
-      function openJobs(isGrey) {
-        var veh = getActiveVeh();
-        var routes = isGrey ? [
-          { dest: 'Промзона Север (Вывоз цветмета без накладных)', base: 9500 },
-          { dest: 'Граница области (Серый груз мимо контроля)', base: 14500 }
-        ] : [
-          { dest: 'Терминал Тверь (Официальный груз ТК)', base: 6800 },
-          { dest: 'Склад Дмитров (Экспресс-доставка)', base: 5200 }
-        ];
-
-        var html = routes.map(function (r) {
-          var pay = Math.round(r.base * veh.payMult);
-          return '<div class="card ' + (isGrey ? 'grey' : '') + '"><div><h4>' + r.dest + '</h4>' +
-            '<p>' + (isGrey ? '⚠️ Серый нал без оформления' : '✅ Официальная оплата (+репутация)') + '</p></div>' +
-            '<button class="act-btn ' + (isGrey ? 'red' : 'green') + '" onclick="acceptJob(\'' + r.dest + '\',' + pay + ',' + isGrey + ')">' +
-            pay.toLocaleString() + ' ₽</button></div>';
-        }).join('');
-        openModal(isGrey ? '🕵️ База «ВторЧерМет» — Серые заказы' : '📋 Логистический Терминал — Рейсы', html);
-      }
-
-      window.acceptJob = function (dest, pay, isGrey) {
-        activeJob = { dest: dest, pay: pay, isGrey: isGrey };
-        var navCard = document.getElementById('nav-card');
-        navCard.style.display = 'block';
-        if (isGrey) navCard.classList.add('grey-job'); else navCard.classList.remove('grey-job');
-        document.getElementById('ui-nav-dest').innerText = dest;
-        document.getElementById('ui-nav-pay').innerText = 'Оплата по прибытии: ' + pay.toLocaleString() + ' ₽';
-        document.getElementById('ui-status').innerText = 'Везём груз: вернитесь на базу после круга по проспекту';
-        closeModal();
-      };
-
-      function openGarage() {
-        var html = VEHICLES.map(function (v) {
-          var owned = state.ownedCisCars.includes(v.id);
-          var active = state.activeCisCar === v.id;
-          return '<div class="card"><div><h4>' + v.name + '</h4><p>' + v.cat + ' • ' + (v.price === 0 ? 'В наличии' : v.price.toLocaleString() + ' ₽') + '</p></div>' +
-            '<button class="act-btn ' + (owned ? 'green' : 'gold') + '" onclick="buyVeh(\'' + v.id + '\')">' +
-            (active ? 'Выбрано' : (owned ? 'Сесть' : 'Купить')) + '</button></div>';
-        }).join('');
-        html += '<div class="card grey"><div><h4>🤝 Сделка Перекупа: Выкуп Б/У авто</h4><p>Вложить 18 000 ₽ и перепродать за 24 500 ₽ (+6 500 ₽)</p></div>' +
-          '<button class="act-btn gold" onclick="perekup()">Сделка</button></div>';
-        openModal('🚛 Автосалон и Перекуп', html);
-      }
-
-      window.buyVeh = function (id) {
-        var v = VEHICLES.find(function (x) { return x.id === id; });
-        if (!v) return;
-        if (!state.ownedCisCars.includes(id)) {
-          if (state.money < v.price) return alert('Недостаточно денег!');
-          state.money -= v.price; state.ownedCisCars.push(id);
-        }
-        state.activeCisCar = id; save(); openGarage();
-      };
-
-      window.perekup = function () {
-        if (state.money < 18000) return alert('Нужно 18 000 ₽!');
-        state.money += 6500; state.karma = Math.max(0, state.karma - 2); save(); openGarage();
-      };
-
-      function openServices() {
-        var html =
-          '<div class="card"><div><h4>⛽ Заправить полный бак (100%)</h4><p>АЗС «Киклауд-Нефть»</p></div>' +
-          '<button class="act-btn gold" onclick="buyFuel()">1 500 ₽</button></div>' +
-          '<div class="card"><div><h4>🍲 Обед в придорожном кафе</h4><p>Сытость 100%</p></div>' +
-          '<button class="act-btn green" onclick="buyMeal()">650 ₽</button></div>';
-        openModal('⛽ АЗС и Кафе', html);
-      }
-
-      window.buyFuel = function () { if (state.money < 1500) return alert('Нет денег!'); state.money -= 1500; state.fuel = 100; save(); closeModal(); };
-      window.buyMeal = function () { if (state.money < 650) return alert('Нет денег!'); state.money -= 650; state.hunger = 100; save(); closeModal(); };
-
-      function openCitiesMenu() {
-        var cities = ['Москва • Проспект Мира', 'Талдом • Северный тракт', 'Дмитров • Центральная', 'Минск • Проспект Независимости'];
-        var html = cities.map(function (c) {
-          return '<div class="card"><div><h4>🏙️ ' + c + '</h4><p>Переезд в район</p></div>' +
-            '<button class="act-btn green" onclick="moveCity(\'' + c + '\')">Переехать</button></div>';
-        }).join('');
-        openModal('🏢 ЖК «Столичный» — Выбор района', html);
-      }
-
-      window.moveCity = function (name) {
-        document.getElementById('ui-city').innerText = '📍 ' + name;
-        Engine.teleport(0, 0);
-        closeModal();
-      };
-
-      function openModal(title, html) { document.getElementById('modal-title').innerText = title; document.getElementById('modal-body').innerHTML = html; document.getElementById('modal').style.display = 'flex'; }
-      window.closeModal = function () { document.getElementById('modal').style.display = 'none'; };
-
-      var input = { left: false, right: false, gas: false, brake: false };
-      function bindBtn(id, key) {
-        var el = document.getElementById(id);
-        el.addEventListener('touchstart', function (e) { e.preventDefault(); input[key] = true; }, { passive: false });
-        el.addEventListener('touchend', function () { input[key] = false; });
-      }
-      bindBtn('btn-left', 'left'); bindBtn('btn-right', 'right'); bindBtn('btn-gas', 'gas'); bindBtn('btn-brake', 'brake');
-
-      window.addEventListener('keydown', function (e) {
-        if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = true;
-        if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = true;
-        if (e.code === 'KeyW' || e.code === 'ArrowUp') input.gas = true;
-        if (e.code === 'KeyS' || e.code === 'ArrowDown' || e.code === 'Space') input.brake = true;
-        if (e.code === 'KeyF') toggleWalkMode();
-        if (e.code === 'KeyE' && currentLocation) enterBuilding(currentLocation);
-      });
-      window.addEventListener('keyup', function (e) {
-        if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = false;
-        if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = false;
-        if (e.code === 'KeyW' || e.code === 'ArrowUp') input.gas = false;
-        if (e.code === 'KeyS' || e.code === 'ArrowDown' || e.code === 'Space') input.brake = false;
-      });
-
-      var banner = document.getElementById('hub-banner');
-      banner.onclick = function () { if (currentLocation) enterBuilding(currentLocation); };
-
-      var lastTime = performance.now();
-      function loop(now) {
-        requestAnimationFrame(loop);
-        var dt = Math.min((now - lastTime) / 1000, 0.05);
-        lastTime = now;
-
-        var kmh = Engine.update(dt, input, onFoot, function (loc) {
-          currentLocation = loc;
-          if (loc) {
-            banner.style.display = 'block';
-            banner.innerText = '🚪 [E] Войти: ' + loc.name;
-            if (activeJob && (loc.action === 'jobs_white' || loc.action === 'jobs_grey')) {
-              state.money += activeJob.pay;
-              state.stats.jobsDone += 1;
-              state.karma = Math.max(0, Math.min(100, state.karma + (activeJob.isGrey ? -5 : 4)));
-              document.getElementById('ui-status').innerText = '✅ Рейс выполнен! +' + activeJob.pay.toLocaleString() + ' ₽';
-              document.getElementById('nav-card').style.display = 'none';
-              activeJob = null;
-              save();
-            }
-          } else {
-            banner.style.display = 'none';
-          }
-        });
-
-        document.getElementById('ui-speed').innerText = kmh;
-      }
-      requestAnimationFrame(loop);
-    };
-  </script>
-</body>
-</html>
