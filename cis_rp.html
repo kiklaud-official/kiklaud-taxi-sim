@@ -127,17 +127,16 @@
   </style>
 </head>
 <body>
-  <div id="map"></div>
-
-  <!-- РЕЖИМ ПАНОРАМЫ ОТ 1-ГО ЛИЦА -->
-  <div id="pano-view" style="display:none; position:fixed; inset:0; z-index:2; background:#090d16; overflow:hidden;">
-    <img id="pano-img" src="" style="width:100%; height:100%; object-fit:cover;" />
-    <svg viewBox="0 0 200 200" style="position:fixed; bottom:60px; left:50%; transform:translateX(-50%); width:220px; height:220px; pointer-events:none;">
-      <path d="M92 200 L97 65 L103 65 L108 200 Z" fill="rgba(99, 102, 241, 0.78)" />
-      <polygon points="100,45 78,78 100,70 122,78" fill="#ffffff" stroke="#1e293b" stroke-width="2" />
+  <!-- ЖИВОЙ ВИД ПО УЛИЦАМ И ДОМАМ ОТ 1-ГО ЛИЦА -->
+  <div id="pano-view" style="position:fixed; inset:0; z-index:1; background:#090d16; overflow:hidden;">
+    <img id="pano-img" src="" style="width:100%; height:100%; object-fit:cover; transition:transform 0.2s ease-out;" />
+    <!-- Синяя полоса маршрута и белая стрелка движения по дороге -->
+    <svg viewBox="0 0 200 200" style="position:fixed; bottom:62px; left:50%; transform:translateX(-50%); width:230px; height:230px; pointer-events:none;">
+      <path d="M91 200 L97 65 L103 65 L109 200 Z" fill="rgba(99, 102, 241, 0.82)" />
+      <polygon points="100,42 76,78 100,69 124,78" fill="#ffffff" stroke="#0f172a" stroke-width="2" />
     </svg>
-    <div id="pano-road-label" style="position:fixed; bottom:185px; left:50%; transform:translateX(-50%); color:#fff; font-size:17px; font-weight:800; text-shadow:0 2px 8px #000; pointer-events:none;">
-      Движение по дороге
+    <div id="pano-road-label" style="position:fixed; bottom:188px; left:50%; transform:translateX(-50%); color:#fff; font-size:18px; font-weight:800; text-shadow:0 2px 10px #000; pointer-events:none; white-space:nowrap;">
+      Движение по улице
     </div>
   </div>
 
@@ -145,7 +144,7 @@
     <div class="left-col">
       <div class="glass loc-card">
         <div class="tag-row">
-          <span class="brand-tag">🛰️ KIKLAUD СНГ • СПУТНИК</span>
+          <span class="brand-tag">🚘 KIKLAUD RP • РЕАЛЬНЫЕ УЛИЦЫ</span>
           <span class="rep-badge" id="ui-rep">Репутация: 100%</span>
         </div>
         <div class="city-name" id="ui-city">📍 Москва / Подмосковье</div>
@@ -178,15 +177,8 @@
         <button class="btn" onclick="openGarage()">🚛 Гараж</button>
         <button class="btn" onclick="openServices()">⛽ АЗС / Еда</button>
         <button class="btn green" onclick="openCitiesMenu()">🌍 Города</button>
-        <button class="btn gold" id="btn-pano" onclick="togglePanoView()">👁️ 1-е лицо</button>
-        <button class="btn" id="btn-layer" onclick="switchLayer()">🛰️ Спутник</button>
       </div>
     </div>
-  </div>
-
-  <div id="zoom-box">
-    <button class="z-btn" onclick="zoomMap(1)">+</button>
-    <button class="z-btn" onclick="zoomMap(-1)">−</button>
   </div>
 
   <div id="hub-banner" onclick="openServices()">⛽ Придорожный комплекс — Заправиться / Поесть</div>
@@ -205,10 +197,9 @@
   </div>
 
   <div class="glass" id="pc-hint">
-    <span><b>W / S</b> — Идти / Ехать</span>
-    <span><b>A / D</b> — Поворот</span>
+    <span><b>W / S</b> — Вперёд / Тормоз</span>
+    <span><b>A / D</b> — Поворот по улице</span>
     <span><b>F</b> — Пешком / В авто</span>
-    <span><b>Колёсико</b> — Масштаб</span>
   </div>
 
   <div id="steer-pad" class="touch-only">
@@ -218,7 +209,7 @@
 
   <div id="pedal-pad" class="touch-only">
     <button class="ctrl" id="btn-brake">ТОРМ</button>
-    <button class="ctrl" id="btn-gas">ГАЗ / ИДТИ</button>
+    <button class="ctrl" id="btn-gas">ВПЕРЁД</button>
   </div>
 
   <div id="modal">
@@ -231,12 +222,13 @@
     </div>
   </div>
 
-  <script src="world.js?v=40"></script>
-  <script src="panorama.js?v=2"></script>
+  <script src="world.js?v=45"></script>
+  <script src="panorama.js?v=5"></script>
   <script>
     (function () {
       var W = window.KIKLAUD_WORLD;
-      if (!W) return;
+      var P = window.KIKLAUD_PANO;
+      if (!W || !P) return;
 
       var defaultSave = {
         money: 15000, level: 1, xp: 0, karma: 100, fuel: 100, hunger: 100,
@@ -276,49 +268,38 @@
       }
       save();
 
-      var activeJob = null;
-      W.initMap('map', state.lat, state.lng, getActiveVeh().icon, function (clickLat, clickLng) {
-        if (activeJob) return;
-        W.buildRealRoute(state.lat, state.lng, clickLat, clickLng, false, onFoot, function (km) {
-          document.getElementById('ui-status').innerText = '🧭 Маршрут: ' + (km >= 1 ? (km.toFixed(1) + ' км') : (Math.round(km * 1000) + ' м'));
-        });
+      // Сразу загружаем первый кадр улицы при старте
+      P.updatePanoramaFrame(state.lat, state.lng, state.heading, true, function (url) {
+        document.getElementById('pano-img').src = url;
       });
 
-      window.zoomMap = function (d) { W.changeZoom(d); };
-      window.switchLayer = function () { document.getElementById('btn-layer').innerText = W.cycleMapLayer(); };
-
-      window.togglePanoView = function () {
-        var P = window.KIKLAUD_PANO;
-        if (!P) return;
-        var next = !P.isActive();
-        P.setActive(next);
-        document.getElementById('pano-view').style.display = next ? 'block' : 'none';
-        document.getElementById('btn-pano').innerText = next ? '🛰️ Спутник' : '👁️ 1-е лицо';
-      };
+      var activeJob = null;
 
       window.toggleWalkMode = function () {
         onFoot = !onFoot;
         speedKmh = 0; cruiseOn = false;
         document.getElementById('btn-cruise').classList.remove('active');
-        var btn = document.getElementById('btn-walk');
-        if (onFoot) { btn.innerText = '🚗 В авто'; W.setZoom(18); }
-        else { btn.innerText = '🚶 Пешком'; W.setZoom(16); }
+        document.getElementById('btn-walk').innerText = onFoot ? '🚗 В авто' : '🚶 Пешком';
         save();
       };
 
       window.openCitiesMenu = function () {
         var html = W.CITIES.map(function (c) {
-          return '<div class="card"><div><h4>🏙️ ' + c.name + '</h4><p>Координаты: ' + c.lat.toFixed(2) + ', ' + c.lng.toFixed(2) + '</p></div>' +
-            '<button class="act-btn green" onclick="teleportCity(' + c.lat + ',' + c.lng + ',\'' + c.name + '\')">Переместиться</button></div>';
+          return '<div class="card"><div><h4>🏙️ ' + c.name + '</h4><p>Переместиться на улицы города</p></div>' +
+            '<button class="act-btn green" onclick="teleportCity(' + c.lat + ',' + c.lng + ',\'' + c.name + '\')">Перейти</button></div>';
         }).join('');
-        openModal('🌍 Города СНГ и Подмосковья', html);
+        openModal('🌍 Выберите город СНГ', html);
       };
 
       window.teleportCity = function (lat, lng, name) {
         state.lat = lat; state.lng = lng; speedKmh = 0;
-        W.clearRoute(); activeJob = null;
+        activeJob = null;
         document.getElementById('nav-card').style.display = 'none';
-        document.getElementById('ui-status').innerText = 'Вы прибыли в г. ' + name;
+        document.getElementById('ui-status').innerText = 'Вы в г. ' + name;
+        P.resetCache();
+        P.updatePanoramaFrame(state.lat, state.lng, state.heading, true, function (url) {
+          document.getElementById('pano-img').src = url;
+        });
         save(); closeModal();
       };
 
@@ -362,15 +343,12 @@
         if (isGrey) navCard.classList.add('grey-job'); else navCard.classList.remove('grey-job');
         document.getElementById('ui-nav-dest').innerText = (isGrey ? '🕵️ Серый рейс → ' : '🚛 Рейс → ') + cityName;
         document.getElementById('ui-nav-pay').innerText = 'Оплата: ' + pay.toLocaleString() + ' ₽';
-        document.getElementById('ui-status').innerText = 'Прокладка маршрута в г. ' + cityName + '...';
+        document.getElementById('ui-status').innerText = 'Держите курс на г. ' + cityName;
         closeModal();
-        W.buildRealRoute(state.lat, state.lng, lat, lng, isGrey, false, function (roadKm) {
-          document.getElementById('ui-status').innerText = 'В пути в г. ' + cityName + ' (' + Math.round(roadKm) + ' км по трассе)';
-        });
       };
 
       function finishJob() {
-        var job = activeJob; activeJob = null; W.clearRoute();
+        var job = activeJob; activeJob = null;
         document.getElementById('nav-card').style.display = 'none';
         speedKmh = 0; cruiseOn = false;
         document.getElementById('btn-cruise').classList.remove('active');
@@ -481,11 +459,11 @@
         if (Math.abs(speedKmh) > 0.5) {
           var dir = speedKmh > 0 ? 1 : -1;
           var turnRate = onFoot ? 140 : 85;
-          if (input.left) state.heading -= turnRate * dt * dir;
-          if (input.right) state.heading += turnRate * dt * dir;
+          if (input.left) state.heading = (state.heading - turnRate * dt * dir + 360) % 360;
+          if (input.right) state.heading = (state.heading + turnRate * dt * dir) % 360;
         }
 
-        var scaleMult = onFoot ? 3 : 30;
+        var scaleMult = onFoot ? 3 : 22;
         var simKmh = speedKmh * scaleMult;
         var distKm = (simKmh / 3600) * dt;
         var rad = (state.heading * Math.PI) / 180;
@@ -493,8 +471,24 @@
         state.lat += (distKm / 111.32) * Math.cos(rad);
         state.lng += (distKm / (111.32 * Math.cos((state.lat * Math.PI) / 180))) * Math.sin(rad);
 
-        W.renderMap(state.lat, state.lng, state.heading, onFoot ? '🚶' : veh.icon);
         document.getElementById('ui-speed').innerText = Math.round(Math.abs(speedKmh));
+
+        // Эффект движения вперёд на кадре улицы
+        var imgEl = document.getElementById('pano-img');
+        if (imgEl) {
+          var zoomScale = 1 + Math.min(0.14, Math.abs(speedKmh) / 900);
+          imgEl.style.transform = 'scale(' + zoomScale.toFixed(3) + ')';
+        }
+
+        var near = W.getNearestCity(state.lat, state.lng);
+        document.getElementById('ui-city').innerText = near.distKm < 15
+          ? ('📍 ' + near.city.name)
+          : ('🛣️ Трасса СНГ (до ' + near.city.name + ': ' + Math.round(near.distKm) + ' км)');
+        document.getElementById('pano-road-label').innerText = near.city.name;
+
+        P.updatePanoramaFrame(state.lat, state.lng, state.heading, false, function (url) {
+          if (imgEl && imgEl.src !== url) imgEl.src = url;
+        });
 
         if (!onFoot) {
           var hitPost = W.checkSpeedCheckpoints(state.lat, state.lng, speedKmh, activeJob && activeJob.isGrey, dt);
@@ -510,18 +504,6 @@
         var hubBanner = document.getElementById('hub-banner');
         if (hub) { hubBanner.style.display = 'block'; hubBanner.innerText = '⛽ ' + hub.name + ' — Нажмите для заправки / обеда'; }
         else { hubBanner.style.display = 'none'; }
-
-        var near = W.getNearestCity(state.lat, state.lng);
-        document.getElementById('ui-city').innerText = near.distKm < 15
-          ? ('📍 ' + near.city.name)
-          : ('🛣️ Трасса СНГ (до ' + near.city.name + ': ' + Math.round(near.distKm) + ' км)');
-
-        if (window.KIKLAUD_PANO && window.KIKLAUD_PANO.isActive()) {
-          window.KIKLAUD_PANO.updatePanoramaFrame(state.lat, state.lng, state.heading, function (url) {
-            document.getElementById('pano-img').src = url;
-          });
-          document.getElementById('pano-road-label').innerText = near.city.name;
-        }
 
         if (activeJob) {
           var remKm = W.calcKm(state.lat, state.lng, activeJob.lat, activeJob.lng);
