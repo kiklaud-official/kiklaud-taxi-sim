@@ -413,7 +413,6 @@ window.KIKLAUD_3D = (function () {
       rCtx.stroke();
     });
 
-    // Северное шоссе в Аэропорт на радаре
     var hx = (0 - player.x) * scale;
     rCtx.beginPath();
     rCtx.moveTo(hx, (-1120 - player.z) * scale);
@@ -451,7 +450,7 @@ window.KIKLAUD_3D = (function () {
     rCtx.fill();
   }
 
-  function update(dt, input, isOnFoot, radarCanvas, showRouteLine, onNearLocation) {
+  function update(dt, input, isOnFoot, radarCanvas, showRouteLine, onNearLocation, speedCapKmh) {
     if (!scene) return 0;
 
     if (window.KIKLAUD_INTERIOR && window.KIKLAUD_INTERIOR.isInside()) {
@@ -459,11 +458,11 @@ window.KIKLAUD_3D = (function () {
       return 0;
     }
 
-    var maxSpd = isOnFoot ? 6.5 : 44;
+    var baseMax = isOnFoot ? 6.5 : (speedCapKmh ? (speedCapKmh / 3.6) : 44);
     var accel = isOnFoot ? 18 : 18;
 
     if (input.gas) {
-      player.speed = Math.min(maxSpd, player.speed + accel * dt);
+      player.speed = Math.min(baseMax, player.speed + accel * dt);
     } else if (input.brake) {
       player.speed = Math.max(-12, player.speed - accel * 1.8 * dt);
     } else {
@@ -543,6 +542,8 @@ window.KIKLAUD_3D = (function () {
   function enterInterior(loc) { if (window.KIKLAUD_INTERIOR) window.KIKLAUD_INTERIOR.enter(loc); }
   function exitInterior() { if (window.KIKLAUD_INTERIOR) window.KIKLAUD_INTERIOR.exit(); }
   function isInsideInterior() { return !!(window.KIKLAUD_INTERIOR && window.KIKLAUD_INTERIOR.isInside()); }
+  function getScene() { return scene; }
+  function getPlayerState() { return player; }
 
   return {
     init: init,
@@ -552,6 +553,8 @@ window.KIKLAUD_3D = (function () {
     getLocations: getLocations,
     enterInterior: enterInterior,
     exitInterior: exitInterior,
-    isInsideInterior: isInsideInterior
+    isInsideInterior: isInsideInterior,
+    getScene: getScene,
+    getPlayerState: getPlayerState
   };
 })();
