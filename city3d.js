@@ -59,9 +59,9 @@ window.KIKLAUD_3D = (function () {
 
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0x1e293b);
-    scene.fog = new THREE.FogExp2(0x1e293b, 0.0014);
+    scene.fog = new THREE.FogExp2(0x1e293b, 0.0012);
 
-    camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.2, 950);
+    camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.2, 1100);
     scene.add(camera);
 
     renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -96,7 +96,7 @@ window.KIKLAUD_3D = (function () {
 
   function buildMegaCity() {
     var ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(6000, 6000),
+      new THREE.PlaneGeometry(7500, 7500),
       new THREE.MeshLambertMaterial({ color: 0x14532d })
     );
     ground.rotation.x = -Math.PI / 2;
@@ -112,18 +112,18 @@ window.KIKLAUD_3D = (function () {
 
     var avenues = [-1120, -840, -560, -280, 0, 280, 560, 840, 1120];
     avenues.forEach(function (pos) {
-      var rZ = new THREE.Mesh(new THREE.PlaneGeometry(26, 4200), roadMat);
+      var rZ = new THREE.Mesh(new THREE.PlaneGeometry(26, 2400), roadMat);
       rZ.rotation.x = -Math.PI / 2;
       rZ.position.set(pos, 0.03, 0);
       scene.add(rZ);
 
-      var rX = new THREE.Mesh(new THREE.PlaneGeometry(4200, 26), roadMat);
+      var rX = new THREE.Mesh(new THREE.PlaneGeometry(2400, 26), roadMat);
       rX.rotation.x = -Math.PI / 2;
       rX.position.set(0, 0.035, pos);
       scene.add(rX);
 
       if (Math.abs(pos) <= 560) {
-        for (var d = -1800; d <= 1800; d += 24) {
+        for (var d = -1120; d <= 1120; d += 24) {
           var dashZ = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 10), lineMat);
           dashZ.rotation.x = -Math.PI / 2;
           dashZ.position.set(pos, 0.05, d);
@@ -246,6 +246,18 @@ window.KIKLAUD_3D = (function () {
         entryZ: loc.z
       });
     });
+
+    if (window.KIKLAUD_AIRPORT_ZONE) {
+      var airLoc = window.KIKLAUD_AIRPORT_ZONE.buildAirportZone(
+        scene,
+        buildings,
+        window.KIKLAUD_PHYS ? window.KIKLAUD_PHYS.registerBoxCollider : null,
+        createSignTexture
+      );
+      if (airLoc && !LOCATIONS.some(function (x) { return x.id === 'airport'; })) {
+        LOCATIONS.push(airLoc);
+      }
+    }
   }
   function buildRoadWorks() {
     var sites = [
@@ -359,7 +371,7 @@ window.KIKLAUD_3D = (function () {
       var ave = avenues[i % avenues.length];
       var dir = i % 2 === 0 ? 1 : -1;
       var laneX = ave + (dir === 1 ? -6.5 : 6.5);
-      var startZ = -1200 + i * 70;
+      var startZ = -1100 + i * 65;
       carGroup.position.set(laneX, 0, startZ);
       if (dir === -1) carGroup.rotation.y = Math.PI;
 
@@ -375,7 +387,7 @@ window.KIKLAUD_3D = (function () {
     var h = radarCanvas.height;
     var cx = w / 2;
     var cy = h / 2;
-    var scale = 0.16;
+    var scale = 0.14;
 
     rCtx.clearRect(0, 0, w, h);
     rCtx.save();
@@ -400,6 +412,13 @@ window.KIKLAUD_3D = (function () {
       rCtx.moveTo(-600, rz); rCtx.lineTo(600, rz);
       rCtx.stroke();
     });
+
+    // Северное шоссе в Аэропорт на радаре
+    var hx = (0 - player.x) * scale;
+    rCtx.beginPath();
+    rCtx.moveTo(hx, (-1120 - player.z) * scale);
+    rCtx.lineTo(hx, (-2300 - player.z) * scale);
+    rCtx.stroke();
 
     LOCATIONS.forEach(function (loc) {
       var lx = (loc.x - player.x) * scale;
@@ -440,8 +459,8 @@ window.KIKLAUD_3D = (function () {
       return 0;
     }
 
-    var maxSpd = isOnFoot ? 6.5 : 42;
-    var accel = isOnFoot ? 18 : 17;
+    var maxSpd = isOnFoot ? 6.5 : 44;
+    var accel = isOnFoot ? 18 : 18;
 
     if (input.gas) {
       player.speed = Math.min(maxSpd, player.speed + accel * dt);
@@ -482,12 +501,15 @@ window.KIKLAUD_3D = (function () {
     for (var rw = 0; rw < roadWorks.length; rw++) {
       roadWorks[rw].visible = blink;
     }
+    if (window.KIKLAUD_AIRPORT_ZONE) {
+      window.KIKLAUD_AIRPORT_ZONE.updateLights();
+    }
 
     for (var i = 0; i < trafficCars.length; i++) {
       var tc = trafficCars[i];
       tc.mesh.position.z += tc.dir * tc.speed * dt;
-      if (tc.mesh.position.z > 1400) tc.mesh.position.z = -1400;
-      if (tc.mesh.position.z < -1400) tc.mesh.position.z = 1400;
+      if (tc.mesh.position.z > 1200) tc.mesh.position.z = -1200;
+      if (tc.mesh.position.z < -1200) tc.mesh.position.z = 1200;
     }
 
     var foundLoc = null;
