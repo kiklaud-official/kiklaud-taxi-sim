@@ -180,11 +180,12 @@
   </div>
 
   <div class="glass" id="pc-hint">
-    <span><b>W/S</b> Газ/Тормоз</span>
+    <span><b>W/S</b> Газ</span>
     <span><b>A/D</b> Руль</span>
     <span><b>P</b> Телефон</span>
     <span><b>E</b> Здание</span>
     <span><b>F</b> Пешком</span>
+    <span><b>H</b> Гудок</span>
   </div>
 
   <div id="phone-ui">
@@ -238,12 +239,14 @@
         document.body.appendChild(s);
       }
       function loadModules() {
-        loadScript('physics3d.js?v=10', function () {
-          loadScript('life3d.js?v=18', function () {
-            loadScript('interior3d.js?v=8', function () {
-              loadScript('airport_zone3d.js?v=3', function () {
-                loadScript('city3d.js?v=50', function () {
-                  if (window.startCis3D) window.startCis3D();
+        loadScript('physics3d.js?v=12', function () {
+          loadScript('life3d.js?v=20', function () {
+            loadScript('interior3d.js?v=10', function () {
+              loadScript('airport_zone3d.js?v=5', function () {
+                loadScript('veh_world3d.js?v=2', function () {
+                  loadScript('city3d.js?v=60', function () {
+                    if (window.startCis3D) window.startCis3D();
+                  });
                 });
               });
             });
@@ -257,6 +260,7 @@
   <script>
     window.startCis3D = function () {
       var Engine = window.KIKLAUD_3D;
+      var VehWorld = window.KIKLAUD_VEH_WORLD;
       if (!Engine || !window.THREE) return;
 
       Engine.init('world-3d');
@@ -272,12 +276,13 @@
       if (!state.activeCisCar) state.activeCisCar = 'vesta';
       if (!state.stats) state.stats = { jobsDone: 0 };
       if (typeof state.carHp !== 'number') state.carHp = 100;
+      if (typeof state.fuel !== 'number') state.fuel = 100;
 
       var VEHICLES = [
-        { id: 'vesta', name: 'Lada Vesta Столичная', cat: 'Легковой / Такси', price: 0, payMult: 1.0 },
-        { id: 'gazelle', name: 'ГАЗель NEXT Фургон', cat: 'Коммерческий транспорт', price: 24000, payMult: 1.45 },
-        { id: 'kia_k5', name: 'Kia K5 Комфорт+', cat: 'Бизнес-такси', price: 42000, payMult: 1.75 },
-        { id: 'kamaz', name: 'КАМАЗ-54901 Neo Фура', cat: 'Магистральный тягач', price: 85000, payMult: 2.5 }
+        { id: 'vesta', name: 'Lada Vesta Столичная', cat: 'Легковой / Такси', price: 0, payMult: 1.0, maxKmh: 158 },
+        { id: 'gazelle', name: 'ГАЗель NEXT Фургон', cat: 'Коммерческий транспорт', price: 24000, payMult: 1.45, maxKmh: 132 },
+        { id: 'kia_k5', name: 'Kia K5 Комфорт+', cat: 'Бизнес-такси', price: 42000, payMult: 1.75, maxKmh: 195 },
+        { id: 'kamaz', name: 'КАМАЗ-54901 Neo Фура', cat: 'Магистральный тягач', price: 85000, payMult: 2.5, maxKmh: 122 }
       ];
 
       var onFoot = false;
@@ -297,7 +302,7 @@
         document.getElementById('ui-hp').innerText = Math.round(state.carHp) + '%';
         var v = getActiveVeh();
         document.getElementById('ui-veh-name').innerText = onFoot ? 'Пешком по городу' : v.name;
-        document.getElementById('ui-veh-type').innerText = onFoot ? 'Входите в здания' : (v.cat + ' • ×' + v.payMult);
+        document.getElementById('ui-veh-type').innerText = onFoot ? 'Подойдите к авто [F]' : (v.cat + ' • ×' + v.payMult);
       }
       save();
 
@@ -329,8 +334,27 @@
       };
 
       window.toggleWalkMode = function () {
-        onFoot = !onFoot;
-        document.getElementById('btn-walk').innerText = onFoot ? '🚗 Сесть в авто' : '🚶 Выйти пешком';
+        if (Engine.isInsideInterior()) return;
+        var p = Engine.getPlayerState();
+        var sc = Engine.getScene();
+
+        if (!onFoot) {
+          onFoot = true;
+          if (VehWorld) VehWorld.spawnParkedCar(sc, p.x, p.z, p.yaw, state.activeCisCar);
+          p.x += Math.cos(p.yaw) * 2.6;
+          p.z -= Math.sin(p.yaw) * 2.6;
+          document.getElementById('btn-walk').innerText = '🚗 Сесть в авто';
+          document.getElementById('ui-status').innerText = '🚶 Вы вышли из машины (она припаркована рядом)';
+        } else {
+          if (VehWorld && !VehWorld.isNearParkedCar(p.x, p.z)) {
+            document.getElementById('ui-status').innerText = '⚠️ Подойдите ближе к своей припаркованной машине!';
+            return;
+          }
+          onFoot = false;
+          if (VehWorld) VehWorld.removeParkedCar(sc);
+          document.getElementById('btn-walk').innerText = '🚶 Выйти пешком';
+          document.getElementById('ui-status').innerText = '🚗 Вы сели за руль: ' + getActiveVeh().name;
+        }
         save();
       };
 
@@ -420,7 +444,7 @@
         if (loc.action === 'jobs_white') openJobs(false);
         if (loc.action === 'jobs_grey') openJobs(true);
         if (loc.action === 'garage') openGarage();
-        if (loc.action === 'cities') openCitiesMenu();
+                if (loc.action === 'cities') openCitiesMenu();
         if (loc.action === 'taxi') openAppTaxi();
         if (loc.action === 'airport') openAirportTerminal();
       }
@@ -464,7 +488,7 @@
         var veh = getActiveVeh();
         var routes = isGrey ? [
           { dest: 'База «ВторЧерМет» (Вывоз цветмета без накладных)', base: 9800, tx: -320, tz: -420 },
-                    { dest: 'АЗС «Южная» (Серый груз мимо контроля)', base: 14800, tx: -320, tz: 240 }
+          { dest: 'АЗС «Южная» (Серый груз мимо контроля)', base: 14800, tx: -320, tz: 240 }
         ] : [
           { dest: 'Автосалон (Доставка запчастей ТК)', base: 7200, tx: 320, tz: -240 },
           { dest: 'Аэропорт «Северный» (Грузовой терминал ВПП)', base: 15800, tx: -55, tz: -1830 }
@@ -550,6 +574,9 @@
       window.moveDistrict = function (name, x, z) {
         document.getElementById('ui-city').innerText = '📍 ' + name;
         Engine.exitInterior();
+        if (VehWorld) VehWorld.removeParkedCar(Engine.getScene());
+        onFoot = false;
+        document.getElementById('btn-walk').innerText = '🚶 Выйти пешком';
         Engine.teleport(x, z);
         closeModal();
       };
@@ -576,6 +603,7 @@
         if (e.code === 'KeyF') toggleWalkMode();
         if (e.code === 'KeyP') togglePhone();
         if (e.code === 'KeyE') handleInteractKey();
+        if (e.code === 'KeyH' && !onFoot && VehWorld) VehWorld.playHorn();
       });
       window.addEventListener('keyup', function (e) {
         if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = false;
@@ -588,6 +616,7 @@
       banner.onclick = handleInteractKey;
 
       var lastTime = performance.now();
+      var saveTick = 0;
       function loop(now) {
         requestAnimationFrame(loop);
         var dt = Math.min((now - lastTime) / 1000, 0.05);
@@ -597,6 +626,9 @@
         if (window.KIKLAUD_TIME_STR) {
           document.getElementById('ui-rep').innerText = '🕒 ' + window.KIKLAUD_TIME_STR + ' • Реп: ' + Math.round(state.karma) + '%';
         }
+
+        var veh = getActiveVeh();
+        var capKmh = (state.fuel <= 0 || state.carHp < 15) ? 25 : veh.maxKmh;
 
         var kmh = Engine.update(dt, input, onFoot, radarCanvas, taxiNavActive, function (loc) {
           currentLocation = loc;
@@ -616,7 +648,16 @@
           } else {
             banner.style.display = 'none';
           }
-        });
+        }, capKmh);
+
+        if (!onFoot && kmh > 5 && state.fuel > 0) {
+          state.fuel = Math.max(0, state.fuel - dt * 0.22);
+        }
+        saveTick += dt;
+        if (saveTick > 2.0) {
+          saveTick = 0;
+          save();
+        }
 
         document.getElementById('ui-speed').innerText = kmh;
       }
@@ -625,3 +666,5 @@
   </script>
 </body>
 </html>
+
+        
