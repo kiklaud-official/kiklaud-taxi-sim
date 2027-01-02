@@ -1,4 +1,4 @@
-юwindow.KIKLAUD_3D = (function () {
+window.KIKLAUD_3D = (function () {
   var scene, camera, renderer;
   var player = { x: 0, z: 0, yaw: 0, speed: 0, steer: 0 };
   var cockpitGroup, wheelMesh;
